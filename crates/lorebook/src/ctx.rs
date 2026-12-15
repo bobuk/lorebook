@@ -12,6 +12,8 @@ pub const CONFIG: &str = "lorebook.toml";
 
 /// An open memory.
 pub struct Ctx {
+    /// The folder of lorebook.toml.
+    pub repo: PathBuf,
     pub cfg: Config,
     /// The export root.
     pub root: PathBuf,
@@ -66,5 +68,30 @@ pub fn open(dir: Option<&Path>) -> Result<Ctx> {
     let root = repo.join(&cfg.root);
     let mut store = Store::open(&store_path(&repo)?, &cfg)?;
     store.sync(&cfg, &root)?;
-    Ok(Ctx { cfg, root, store })
+    Ok(Ctx { repo, cfg, root, store })
+}
+
+/// A path given on the command line, relative to the folder of lorebook.toml, with `.`
+/// and `..` resolved by their names (the file need not exist yet).
+pub fn repo_relative(repo: &Path, cwd: &Path, p: &Path) -> Option<String> {
+    use std::path::Component;
+    let abs = if p.is_absolute() { p.to_path_buf() } else { cwd.join(p) };
+    let mut parts: Vec<std::ffi::OsString> = Vec::new();
+    for c in abs.components() {
+        match c {
+            Component::ParentDir => {
+                parts.pop();
+            }
+            Component::Normal(x) => parts.push(x.to_os_string()),
+            _ => {}
+        }
+    }
+    let norm: PathBuf = parts.iter().collect();
+    let repo_parts: PathBuf = repo
+        .components()
+        .filter(|c| matches!(c, Component::Normal(_)))
+        .collect();
+    norm.strip_prefix(&repo_parts)
+        .ok()
+        .map(|r| r.to_string_lossy().replace('\\', "/"))
 }

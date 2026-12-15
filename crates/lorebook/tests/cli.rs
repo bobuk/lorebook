@@ -166,3 +166,31 @@ fn no_config_is_not_found() {
     let d = tempfile::tempdir().unwrap();
     assert_eq!(lb(d.path(), &["list"]).status.code(), Some(3));
 }
+
+#[test]
+fn search_and_context() {
+    let d = project();
+    let p = d.path();
+    ok(
+        p,
+        &[
+            "add",
+            "--area",
+            "core",
+            "--title",
+            "Deploy only from main",
+            "--text",
+            "No deploys from branches.",
+            "--ref",
+            "src/deploy.rs",
+        ],
+    );
+    let found = json(p, &["search", "deploying"]);
+    assert_eq!(found["hits"][0]["key"], "d-0001");
+    std::fs::create_dir_all(p.join("src")).unwrap();
+    let ctx = json(&p.join("src"), &["context", "deploy.rs", "--budget", "200"]);
+    assert_eq!(ctx["areas"][0], "core");
+    assert_eq!(ctx["pieces"][0]["key"], "d-0001");
+    assert!(ctx["tokens"].as_u64().unwrap() <= 200);
+    assert_eq!(lb(p, &["context", "README.md"]).status.code(), Some(6));
+}

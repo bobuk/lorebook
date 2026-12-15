@@ -10,23 +10,29 @@
 
 mod chunk;
 mod config;
+mod context;
 mod date;
 mod error;
 mod export;
 mod head;
 mod model;
 mod schema;
+mod search;
+mod stems;
 mod store;
 mod tokens;
 mod validate;
 
 pub use chunk::{Chunk, ChunkKind, cut};
 pub use config::{Config, INIT_TEXT, KindDef, Template, Var, default_kinds, slug};
+pub use context::{Ask, Context, Piece, Reason, areas_of, render_piece};
 pub use date::{date_of_unix, is_date};
 pub use error::{Error, Result};
 pub use export::{File, Finding, Loaded, adopt, area_path, check, hash, parse, read_files, record_path};
 pub use head::{read_area, read_record, write_area, write_record};
 pub use model::{Area, Record, State};
+pub use search::{Hit, Query};
+pub use stems::{stem, stems, words};
 pub use store::{Backlink, Change, Edit, Filter, New, Store};
 pub use tokens::count;
 pub use validate::{Problem, validate};

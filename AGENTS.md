@@ -4,6 +4,7 @@ lorebook keeps the memory of a project for coding agents; its command is `lb` (`
 
 - The Spec of lorebook lives in lorebook itself: lorebook.toml and .lorebook/. Read and write it only through lb (decision 19); never open files under .lorebook/.
 - Build lb first: `cargo build`, then use `./target/debug/lb`.
+- Before work: `lb context <files you will change>` (add `--query "<topic>"`); before you change behaviour: `lb search <words>`.
 - Read: `lb area` lists the areas; `lb area show <area>`; `lb show spec-<area> --full` before you change an area's behaviour; `lb list --area <area>`; `lb show d-NNNN` (its short part), `lb show d-NNNN#2` (one chunk), `--full` (all).
 - Write: `lb add --area <area> --title "…" --text "…"` (a decision by default; `--why d-NNNN`, `--ref <path>`, `--replaces d-NNNN` when it changes an earlier one); `lb edit <key> --base <version from lb show> …`; then add a bullet to the area spec with `lb edit spec-<area>`.
 - `lb check` must say "memory ok" before you finish.

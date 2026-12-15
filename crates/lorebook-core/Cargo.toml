@@ -9,9 +9,11 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+globset.workspace = true
 hex.workspace = true
 rusqlite.workspace = true
 rusqlite_migration.workspace = true
+rust-stemmers.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
