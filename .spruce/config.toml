@@ -1,0 +1,46 @@
+# spruce configuration. Personal overrides go to .git/spruce/config.toml (not committed).
+
+main = "remote"             # remote: main lives only on the remote, merges push it | local: main is a local branch
+
+[checkpoint]
+message = ""                # message of checkpoint commits; empty = no message, like Oak
+
+[journal]
+enabled = true              # record every agent step into refs/spruce/journal/<session>
+push = "all"                # all | metadata (events without tool output, thinking, transcript, snapshots) | none
+fetch = "all"               # all | none: fetch teammates' journals (whatever they push) on every fetch and clone
+snapshots = true            # snapshot the working tree after each step (enables `spruce restore --step N`)
+# folders never snapshotted unless committed (on top of .gitignore); the default list:
+# snapshot_ignore = ["__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".venv", "node_modules",
+#                    "dist", ".next", "target", "vendor"]
+record_messages = true      # agent text replies
+record_thinking = false     # agent reasoning blocks
+record_tool_output = true   # tool results (truncated to max_output_bytes)
+max_output_bytes = 16384
+redact = true               # mask things that look like secrets
+redact_patterns = []        # extra regexes to mask; a (?P<secret>...) group masks only that part
+attach_transcript = true    # store the full session transcript at session end
+auto_start = true           # start a branch when an agent gets a prompt outside of a branch
+checkpoint_on_stop = true   # checkpoint and push at the end of every agent turn
+warn_conflicts = true       # tell an agent right after an edit that would conflict with another open task
+
+[worktree]
+dir = "../{repo}-{branch}"   # where `spruce start --worktree` / `spruce agent run` put worktrees (relative to the main one)
+rules = []                  # how to prepare a new worktree: uv, pip, node, bundler, go, cargo; [] = detect from files
+prepare = ""                # a command run in every new worktree after the rules (for anything else)
+copy = []                   # more ignored folders to clone copy-on-write from the main worktree into new ones
+fsmonitor = true            # enable git's file-system monitor and untracked cache (fast status and snapshots)
+auto_pull = true            # after `spruce merge` and at the end of every agent turn, merge a new main into task worktrees when clean
+
+[merge]
+structural = "builtin"      # source files both sides changed: builtin (merge by declarations, see `spruce merge-driver code`) | mergiraf (if installed) | off
+
+[locks]
+required = []               # paths that need `spruce lock` before a branch may change them, e.g. ["*.png", "assets/**"]
+
+# [pricing."<model>"]         # `spruce usage`: USD per million tokens, over the built-in table
+# input = 4.0
+# output = 20.0
+[agent]
+command = ["claude"]        # what `spruce agent run` launches in the new worktree; the task is appended
+headless = ["claude", "-p", "--permission-mode", "auto"]  # what `spruce agent run --detach` launches
