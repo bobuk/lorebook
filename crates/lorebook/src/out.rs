@@ -1,6 +1,6 @@
 //! The output of lb: short text for agents, or JSON with --json.
 
-use lorebook_core::{Area, Backlink, Chunk, Finding, Hit, Record, State, count};
+use lorebook_core::{Area, Backlink, Chunk, Finding, Hit, Record, State};
 use serde_json::Value;
 
 pub struct Out {
@@ -89,7 +89,7 @@ pub fn record_show(r: &Record, chunks: &[Chunk], back: &[Backlink], full: bool) 
     s
 }
 
-pub fn record_list(recs: &[Record]) -> String {
+pub fn record_list(recs: &[Record], tokens: &std::collections::BTreeMap<String, usize>) -> String {
     let mut s = String::new();
     for r in recs {
         let mark = if r.state == State::Replaced { " (replaced)" } else { "" };
@@ -99,7 +99,7 @@ pub fn record_list(recs: &[Record]) -> String {
             r.area.as_deref().unwrap_or("—"),
             r.title,
             mark,
-            count(&r.short) + count(&r.body)
+            tokens.get(&r.key).copied().unwrap_or(0)
         );
     }
     if recs.is_empty() {

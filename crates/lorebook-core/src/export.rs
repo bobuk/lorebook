@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 use crate::config::Config;
 use crate::head::{read_area, read_record, write_area, write_record};
 use crate::model::{Area, Record};
-use crate::store::{Filter, Store};
+use crate::store::{FileState, Filter, Store};
 use crate::validate::validate;
 use crate::{Error, Result};
 
@@ -190,7 +190,7 @@ impl Store {
     /// Writes export files that differ from the disk and remembers them; returns the written paths.
     pub fn write_export(&mut self, root: &Path, files: &[File]) -> Result<Vec<String>> {
         let mut written = Vec::new();
-        let mut hashes = BTreeMap::new();
+        let mut states = BTreeMap::new();
         for f in files {
             let path = root.join(&f.path);
             if std::fs::read_to_string(&path).ok().as_deref() != Some(f.text.as_str()) {
@@ -200,20 +200,66 @@ impl Store {
                 std::fs::write(&path, &f.text)?;
                 written.push(f.path.clone());
             }
-            hashes.insert(f.path.clone(), hash(&f.text));
+            let (size, mtime) = stat(&path)?;
+            states.insert(
+                f.path.clone(),
+                FileState {
+                    hash: hash(&f.text),
+                    size,
+                    mtime,
+                },
+            );
         }
-        self.remember_files(&hashes, false)?;
+        self.remember_files(&states, false)?;
         Ok(written)
     }
 
-    /// Brings the store up to the export on disk (decision 17): when any export file differs
-    /// from what the store last wrote or read, the whole memory is loaded again. Returns
-    /// whether it was.
+    /// Brings the store up to the export on disk: files whose size and modification time
+    /// are as the store last saw them are not read; when any file's text differs, the whole
+    /// memory is loaded again. Returns whether it was.
     pub fn sync(&mut self, cfg: &Config, root: &Path) -> Result<bool> {
-        let files = read_files(root)?;
-        let hashes: BTreeMap<String, String> = files.iter().map(|(p, t)| (p.clone(), hash(t))).collect();
-        if hashes == self.file_hashes()? {
+        let stats = stat_files(root)?;
+        let known = self.file_states()?;
+        let same_stats = stats.len() == known.len()
+            && stats
+                .iter()
+                .all(|(p, (size, mtime))| known.get(p).is_some_and(|k| k.size == *size && k.mtime == *mtime));
+        if same_stats {
             return Ok(false);
+        }
+        let files = read_files(root)?;
+        let states: BTreeMap<String, FileState> = files
+            .iter()
+            .map(|(p, t)| {
+                let (size, mtime) = stats.get(p).copied().unwrap_or((-1, -1));
+                (
+                    p.clone(),
+                    FileState {
+                        hash: hash(t),
+                        size,
+                        mtime,
+                    },
+                )
+            })
+            .collect();
+        let same_text = states.len() == known.len()
+            && states
+                .iter()
+                .all(|(p, s)| known.get(p).is_some_and(|k| k.hash == s.hash));
+        if same_text {
+            self.remember_files(&states, true)?;
+            return Ok(false);
+        }
+        let marked: Vec<&str> = files
+            .iter()
+            .filter(|(_, t)| crate::branch::has_markers(t))
+            .map(|(p, _)| p.as_str())
+            .collect();
+        if !marked.is_empty() {
+            return Err(Error::Rule(format!(
+                "conflict markers in {}: lb renumber settles two new records with one number, lb status shows the rest",
+                marked.join(", ")
+            )));
         }
         let l = parse(cfg, &files);
         if let Some(f) = l.bad.first() {
@@ -224,9 +270,43 @@ impl Store {
             )));
         }
         self.load(cfg, &l.areas, &l.records)?;
-        self.remember_files(&hashes, true)?;
+        self.remember_files(&states, true)?;
         Ok(true)
     }
+}
+
+fn stat(path: &Path) -> Result<(i64, i64)> {
+    let m = std::fs::metadata(path)?;
+    let mtime = m
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos() as i64)
+        .unwrap_or(-1);
+    Ok((m.len() as i64, mtime))
+}
+
+/// The size and modification time of every export file.
+fn stat_files(root: &Path) -> Result<BTreeMap<String, (i64, i64)>> {
+    let mut out = BTreeMap::new();
+    if !root.exists() {
+        return Ok(out);
+    }
+    for dir in std::fs::read_dir(root)? {
+        let dir = dir?;
+        if !dir.file_type()?.is_dir() {
+            continue;
+        }
+        let folder = dir.file_name().to_string_lossy().to_string();
+        for f in std::fs::read_dir(dir.path())? {
+            let f = f?;
+            let name = f.file_name().to_string_lossy().to_string();
+            if f.file_type()?.is_file() && name.ends_with(".md") {
+                out.insert(format!("{folder}/{name}"), stat(&f.path())?);
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// Checks an export (decision 18): every file is readable and in its place, byte for byte

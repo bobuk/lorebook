@@ -14,6 +14,14 @@ use crate::stems::stems;
 use crate::validate::validate;
 use crate::{Error, Result};
 
+/// An export file as the store saw it: its hash, size and modification time (ns).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileState {
+    pub hash: String,
+    pub size: i64,
+    pub mtime: i64,
+}
+
 /// One memory store.
 pub struct Store {
     pub(crate) conn: Connection,
@@ -604,23 +612,61 @@ impl Store {
         Ok(())
     }
 
-    /// The export files as the store last wrote or read them: path → hash.
-    pub fn file_hashes(&self) -> Result<BTreeMap<String, String>> {
-        let mut st = self.conn.prepare("SELECT path, hash FROM files")?;
-        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    /// A store in memory that only searches: records go in as they are, without checks and
+    /// without numbers (records of other branches may share keys' numbers with this one).
+    pub fn scratch(cfg: &Config, areas: &[Area], records: &[Record]) -> Result<Store> {
+        let mut s = Store::in_memory(cfg)?;
+        let limit = s.limit;
+        let tx = s.conn.transaction()?;
+        for a in areas {
+            Self::insert_area(&tx, a)?;
+        }
+        for r in records {
+            let mut r = r.clone();
+            r.number = None;
+            Self::insert_version(&tx, limit, &r, None)?;
+        }
+        tx.commit()?;
+        Ok(s)
+    }
+
+    /// The tokens of each record's current version: the sum of its chunks.
+    pub fn token_totals(&self) -> Result<BTreeMap<String, usize>> {
+        let mut st = self.conn.prepare(
+            "SELECT r.key, SUM(c.tokens) FROM records r \
+             JOIN versions v ON v.record_id = r.id AND v.seq = (SELECT MAX(seq) FROM versions WHERE record_id = r.id) \
+             JOIN chunks c ON c.version_id = v.id GROUP BY r.key",
+        )?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)? as usize)))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Remembers the hashes of export files; `replace` forgets every other file.
-    pub fn remember_files(&mut self, files: &BTreeMap<String, String>, replace: bool) -> Result<()> {
+    /// The export files as the store last wrote or read them.
+    pub fn file_states(&self) -> Result<BTreeMap<String, FileState>> {
+        let mut st = self.conn.prepare("SELECT path, hash, size, mtime FROM files")?;
+        let rows = st.query_map([], |r| {
+            Ok((
+                r.get(0)?,
+                FileState {
+                    hash: r.get(1)?,
+                    size: r.get(2)?,
+                    mtime: r.get(3)?,
+                },
+            ))
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Remembers export files; `replace` forgets every other file.
+    pub fn remember_files(&mut self, files: &BTreeMap<String, FileState>, replace: bool) -> Result<()> {
         let tx = self.conn.transaction()?;
         if replace {
             tx.execute("DELETE FROM files", [])?;
         }
-        for (p, h) in files {
+        for (p, f) in files {
             tx.execute(
-                "INSERT OR REPLACE INTO files (path, hash) VALUES (?1, ?2)",
-                params![p, h],
+                "INSERT OR REPLACE INTO files (path, hash, size, mtime) VALUES (?1, ?2, ?3, ?4)",
+                params![p, f.hash, f.size, f.mtime],
             )?;
         }
         tx.commit()?;
