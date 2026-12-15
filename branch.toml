@@ -4,6 +4,14 @@ author = "Grigory Bakunov"
 created = "2026-12-15T22:03:25Z"
 base = "778e413568d0fe776fd60e9beebead09c936b965"
 status = "open"
-head = "778e413568d0fe776fd60e9beebead09c936b965"
+head = "b4727d8ef3d0a39e973a4686bc60f0b383ece8f9"
+ready_head = "b4727d8ef3d0a39e973a4686bc60f0b383ece8f9"
 parent = "stage-1-workspace-sqlite-store-chunks"
 parent_head = "778e413568d0fe776fd60e9beebead09c936b965"
+
+[[revisions]]
+n = 1
+head = "b4727d8ef3d0a39e973a4686bc60f0b383ece8f9"
+base = "c138ddf8da1dd135d7bbb9e4c78d06e42122d315"
+time = "2026-12-15T22:29:14Z"
+desc = "c237da6730411db1"
