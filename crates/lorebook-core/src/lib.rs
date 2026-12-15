@@ -13,6 +13,7 @@ mod chunk;
 mod config;
 mod context;
 mod date;
+mod defrag;
 mod error;
 mod export;
 mod git;
@@ -35,6 +36,7 @@ pub use config::{
 };
 pub use context::{Ask, Context, Piece, Reason, areas_of, render_piece};
 pub use date::{date_of_unix, is_date};
+pub use defrag::{Hint, cited_numbers, hints};
 pub use error::{Error, Result};
 pub use export::{File, Finding, Loaded, adopt, area_path, check, hash, parse, read_files, record_path};
 pub use git::{Commit, Git, blob_id};
