@@ -1,0 +1,1 @@
+Stage 3a: git-aware memory: main from git objects, lb status, renumbering, history, stale, --pending

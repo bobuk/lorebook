@@ -1,0 +1,9 @@
+format = 1
+name = "stage-3a-git-aware-memory-main-from-git"
+author = "Grigory Bakunov"
+created = "2026-12-15T22:41:51Z"
+base = "b4727d8ef3d0a39e973a4686bc60f0b383ece8f9"
+status = "open"
+head = "b4727d8ef3d0a39e973a4686bc60f0b383ece8f9"
+parent = "stage-2-fts5-search-over-chunks-and-lb"
+parent_head = "b4727d8ef3d0a39e973a4686bc60f0b383ece8f9"
