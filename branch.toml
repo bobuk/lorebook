@@ -1,0 +1,9 @@
+format = 1
+name = "stage-4-agents-lb-agent-install-skill"
+author = "Grigory Bakunov"
+created = "2026-12-15T23:30:42Z"
+base = "03d3c8ec23bd96902ba5f59a3015d00ad271c219"
+status = "open"
+head = "03d3c8ec23bd96902ba5f59a3015d00ad271c219"
+parent = "stage-3b-include-other-repositories"
+parent_head = "03d3c8ec23bd96902ba5f59a3015d00ad271c219"
