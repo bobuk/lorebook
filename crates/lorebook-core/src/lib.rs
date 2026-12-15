@@ -1,0 +1,32 @@
+//! lorebook-core: the memory of a project for coding agents.
+//!
+//! The [`Store`] (SQLite) is the truth (decision 14). Records are cut into [`Chunk`]s with
+//! token counts (decisions 15, 24), so agents read pieces, never whole files. The export
+//! is one deterministic text file per record and area (decision 18): it carries the memory
+//! through git, and [`Store::sync`] loads it back when git changed it.
+//!
+//! The library reads no environment and no current folder and never prints: paths, dates
+//! and authors come from the caller.
+
+mod chunk;
+mod config;
+mod date;
+mod error;
+mod export;
+mod head;
+mod model;
+mod schema;
+mod store;
+mod tokens;
+mod validate;
+
+pub use chunk::{Chunk, ChunkKind, cut};
+pub use config::{Config, INIT_TEXT, KindDef, Template, Var, default_kinds, slug};
+pub use date::{date_of_unix, is_date};
+pub use error::{Error, Result};
+pub use export::{File, Finding, Loaded, adopt, area_path, check, hash, parse, read_files, record_path};
+pub use head::{read_area, read_record, write_area, write_record};
+pub use model::{Area, Record, State};
+pub use store::{Backlink, Change, Edit, Filter, New, Store};
+pub use tokens::count;
+pub use validate::{Problem, validate};

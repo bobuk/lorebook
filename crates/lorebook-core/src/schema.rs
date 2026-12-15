@@ -1,0 +1,79 @@
+//! The schema of a store and its migrations (`PRAGMA user_version`).
+
+use rusqlite_migration::{M, Migrations};
+
+const V1: &str = "
+CREATE TABLE meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+CREATE TABLE areas (
+    key TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    parent TEXT,
+    paths TEXT NOT NULL,
+    about TEXT NOT NULL
+);
+CREATE TABLE records (
+    id INTEGER PRIMARY KEY,
+    key TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL,
+    number INTEGER,
+    area TEXT,
+    state TEXT NOT NULL,
+    replaced_by TEXT
+);
+CREATE UNIQUE INDEX records_number ON records(kind, number) WHERE number IS NOT NULL;
+CREATE TABLE versions (
+    id INTEGER PRIMARY KEY,
+    record_id INTEGER NOT NULL REFERENCES records(id) ON DELETE CASCADE,
+    vkey TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    base TEXT,
+    author TEXT NOT NULL,
+    human INTEGER NOT NULL,
+    adr INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    short TEXT NOT NULL,
+    body TEXT NOT NULL,
+    at TEXT NOT NULL,
+    extra TEXT NOT NULL,
+    carrier TEXT,
+    UNIQUE (record_id, seq)
+);
+CREATE TABLE links (
+    kind TEXT NOT NULL,
+    from_key TEXT NOT NULL,
+    pos INTEGER NOT NULL,
+    to_key TEXT NOT NULL,
+    PRIMARY KEY (kind, from_key, pos)
+);
+CREATE INDEX links_to ON links(to_key);
+CREATE TABLE chunks (
+    version_id INTEGER NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
+    n INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    heading TEXT,
+    text TEXT NOT NULL,
+    tokens INTEGER NOT NULL,
+    PRIMARY KEY (version_id, n)
+);
+CREATE TABLE files (
+    path TEXT PRIMARY KEY,
+    hash TEXT NOT NULL
+);
+";
+
+/// The migrations of a store, oldest first.
+pub(crate) fn migrations() -> Migrations<'static> {
+    Migrations::new(vec![M::up(V1)])
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_migrations_are_valid() {
+        super::migrations().validate().unwrap();
+    }
+}

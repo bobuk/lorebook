@@ -1,0 +1,522 @@
+//! The store (decision 14): one SQLite file, the truth of the memory. Each record has its
+//! versions; the current one is cut into chunks. Links are kept for the current version.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use rusqlite::{Connection, OptionalExtension, Transaction, params};
+use serde::Serialize;
+
+use crate::chunk::{Chunk, ChunkKind, cut};
+use crate::config::{Config, slug};
+use crate::model::{Area, Record, State};
+use crate::validate::validate;
+use crate::{Error, Result};
+
+/// One memory store.
+pub struct Store {
+    pub(crate) conn: Connection,
+    limit: usize,
+}
+
+/// Which records to list.
+#[derive(Debug, Clone, Default)]
+pub struct Filter {
+    pub kind: Option<String>,
+    pub area: Option<String>,
+    /// Replaced records too.
+    pub all: bool,
+}
+
+/// A new record.
+#[derive(Debug, Clone, Default)]
+pub struct New {
+    pub kind: String,
+    pub area: Option<String>,
+    pub title: String,
+    pub short: String,
+    pub body: String,
+    /// For kinds keyed by slug; from the title when missing.
+    pub slug: Option<String>,
+    pub replaces: Vec<String>,
+    pub why: Vec<String>,
+    pub refs: Vec<String>,
+    pub adr: bool,
+    pub author: String,
+    pub human: bool,
+    /// YYYY-MM-DD.
+    pub at: String,
+}
+
+/// A change of a record; a field left `None` stays as it is.
+#[derive(Debug, Clone, Default)]
+pub struct Edit {
+    pub title: Option<String>,
+    pub short: Option<String>,
+    pub body: Option<String>,
+    pub area: Option<String>,
+    pub why: Option<Vec<String>>,
+    pub refs: Option<Vec<String>>,
+    pub adr: Option<bool>,
+    pub author: String,
+    pub human: bool,
+    pub at: String,
+}
+
+/// What a write did: the record and the keys whose export files changed.
+#[derive(Debug, Clone, Serialize)]
+pub struct Change {
+    pub record: Record,
+    pub touched: Vec<String>,
+}
+
+/// A record that links to another one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Backlink {
+    pub kind: String,
+    pub from: String,
+}
+
+const CURRENT: &str = "SELECT r.key, r.kind, r.number, r.area, r.state, r.replaced_by, v.id, v.vkey, v.seq, \
+    v.base, v.author, v.human, v.adr, v.title, v.short, v.body, v.at, v.extra \
+    FROM records r JOIN versions v ON v.record_id = r.id \
+    AND v.seq = (SELECT MAX(seq) FROM versions WHERE record_id = r.id)";
+
+fn row_record(row: &rusqlite::Row) -> rusqlite::Result<(Record, i64)> {
+    let state: String = row.get(4)?;
+    let extra: String = row.get(17)?;
+    Ok((
+        Record {
+            key: row.get(0)?,
+            kind: row.get(1)?,
+            number: row.get(2)?,
+            area: row.get(3)?,
+            state: State::parse(&state).unwrap_or(State::Active),
+            replaced_by: row.get(5)?,
+            version: row.get(7)?,
+            seq: row.get(8)?,
+            base: row.get(9)?,
+            author: row.get(10)?,
+            human: row.get(11)?,
+            adr: row.get(12)?,
+            title: row.get(13)?,
+            short: row.get(14)?,
+            body: row.get(15)?,
+            at: row.get(16)?,
+            extra: toml::from_str(&extra).unwrap_or_default(),
+            replaces: Vec::new(),
+            why: Vec::new(),
+            refs: Vec::new(),
+        },
+        row.get(6)?,
+    ))
+}
+
+impl Store {
+    /// Opens (or makes) the store at a path.
+    pub fn open(path: &Path, cfg: &Config) -> Result<Store> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let conn = Connection::open(path)?;
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        Self::init(conn, cfg)
+    }
+
+    /// A store in memory, for tests and checks.
+    pub fn in_memory(cfg: &Config) -> Result<Store> {
+        Self::init(Connection::open_in_memory()?, cfg)
+    }
+
+    fn init(mut conn: Connection, cfg: &Config) -> Result<Store> {
+        conn.busy_timeout(std::time::Duration::from_secs(10))?;
+        conn.pragma_update(None, "foreign_keys", true)?;
+        crate::schema::migrations().to_latest(&mut conn)?;
+        Ok(Store {
+            conn,
+            limit: cfg.tokens.chunk,
+        })
+    }
+
+    // ---- reading ----
+
+    pub fn areas(&self) -> Result<Vec<Area>> {
+        let mut st = self
+            .conn
+            .prepare("SELECT key, title, position, parent, paths, about FROM areas ORDER BY position, key")?;
+        let rows = st.query_map([], |r| {
+            let paths: String = r.get(4)?;
+            Ok(Area {
+                key: r.get(0)?,
+                title: r.get(1)?,
+                position: r.get(2)?,
+                parent: r.get(3)?,
+                paths: serde_json::from_str(&paths).unwrap_or_default(),
+                about: r.get(5)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn area(&self, key: &str) -> Result<Area> {
+        self.areas()?
+            .into_iter()
+            .find(|a| a.key == key)
+            .ok_or_else(|| Error::NotFound(key.into()))
+    }
+
+    fn links_of(&self, key: &str, kind: &str) -> Result<Vec<String>> {
+        let mut st = self
+            .conn
+            .prepare_cached("SELECT to_key FROM links WHERE from_key = ?1 AND kind = ?2 ORDER BY pos")?;
+        let rows = st.query_map(params![key, kind], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    fn fill(&self, mut r: Record) -> Result<Record> {
+        r.replaces = self.links_of(&r.key, "replaces")?;
+        r.why = self.links_of(&r.key, "why")?;
+        r.refs = self.links_of(&r.key, "refs")?;
+        Ok(r)
+    }
+
+    /// The current versions of the records, in key order.
+    pub fn records(&self, f: &Filter) -> Result<Vec<Record>> {
+        let sql = format!(
+            "{CURRENT} WHERE (?1 IS NULL OR r.kind = ?1) AND (?2 IS NULL OR r.area = ?2) \
+             AND (?3 OR r.state = 'active') ORDER BY r.kind, r.number, r.key"
+        );
+        let mut st = self.conn.prepare(&sql)?;
+        let rows = st.query_map(params![f.kind, f.area, f.all], row_record)?;
+        let recs: Vec<(Record, i64)> = rows.collect::<rusqlite::Result<_>>()?;
+        recs.into_iter().map(|(r, _)| self.fill(r)).collect()
+    }
+
+    fn current(&self, key: &str) -> Result<Option<(Record, i64)>> {
+        let sql = format!("{CURRENT} WHERE r.key = ?1");
+        Ok(self.conn.query_row(&sql, [key], row_record).optional()?)
+    }
+
+    /// The current version of one record.
+    pub fn record(&self, key: &str) -> Result<Record> {
+        match self.current(key)? {
+            Some((r, _)) => self.fill(r),
+            None => Err(Error::NotFound(key.into())),
+        }
+    }
+
+    /// The chunks of the current version of a record.
+    pub fn chunks(&self, key: &str) -> Result<Vec<Chunk>> {
+        let (_, vid) = self.current(key)?.ok_or_else(|| Error::NotFound(key.into()))?;
+        let mut st = self
+            .conn
+            .prepare_cached("SELECT n, kind, heading, text, tokens FROM chunks WHERE version_id = ?1 ORDER BY n")?;
+        let rows = st.query_map([vid], |r| {
+            let kind: String = r.get(1)?;
+            let n: i64 = r.get(0)?;
+            let tokens: i64 = r.get(4)?;
+            Ok(Chunk {
+                n: n as usize,
+                kind: ChunkKind::parse(&kind).unwrap_or(ChunkKind::Section),
+                heading: r.get(2)?,
+                text: r.get(3)?,
+                tokens: tokens as usize,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The records that link to a key.
+    pub fn backlinks(&self, key: &str) -> Result<Vec<Backlink>> {
+        let mut st = self
+            .conn
+            .prepare_cached("SELECT kind, from_key FROM links WHERE to_key = ?1 AND kind != 'refs' ORDER BY from_key, kind")?;
+        let rows = st.query_map([key], |r| Ok(Backlink { kind: r.get(0)?, from: r.get(1)? }))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    fn next_number(&self, kind: &str) -> Result<i64> {
+        let max: Option<i64> =
+            self.conn
+                .query_row("SELECT MAX(number) FROM records WHERE kind = ?1", [kind], |r| r.get(0))?;
+        Ok(max.unwrap_or(0) + 1)
+    }
+
+    // ---- writing ----
+
+    fn insert_version(tx: &Transaction, limit: usize, r: &Record, carrier: Option<&str>) -> Result<()> {
+        let rid: Option<i64> = tx
+            .query_row("SELECT id FROM records WHERE key = ?1", [&r.key], |row| row.get(0))
+            .optional()?;
+        let rid = match rid {
+            Some(id) => {
+                tx.execute(
+                    "UPDATE records SET kind = ?2, number = ?3, area = ?4, state = ?5, replaced_by = ?6 WHERE id = ?1",
+                    params![id, r.kind, r.number, r.area, r.state.as_str(), r.replaced_by],
+                )?;
+                id
+            }
+            None => {
+                tx.execute(
+                    "INSERT INTO records (key, kind, number, area, state, replaced_by) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![r.key, r.kind, r.number, r.area, r.state.as_str(), r.replaced_by],
+                )?;
+                tx.last_insert_rowid()
+            }
+        };
+        let extra = toml::to_string(&r.extra).unwrap_or_default();
+        tx.execute(
+            "INSERT INTO versions (record_id, vkey, seq, base, author, human, adr, title, short, body, at, extra, carrier) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+            params![
+                rid, r.version, r.seq, r.base, r.author, r.human, r.adr, r.title, r.short, r.body, r.at, extra, carrier
+            ],
+        )?;
+        let vid = tx.last_insert_rowid();
+        tx.execute("DELETE FROM links WHERE from_key = ?1", [&r.key])?;
+        for (kind, items) in [("replaces", &r.replaces), ("why", &r.why), ("refs", &r.refs)] {
+            for (pos, to) in items.iter().enumerate() {
+                tx.execute(
+                    "INSERT INTO links (kind, from_key, pos, to_key) VALUES (?1, ?2, ?3, ?4)",
+                    params![kind, r.key, pos as i64, to],
+                )?;
+            }
+        }
+        for c in cut(r, limit) {
+            tx.execute(
+                "INSERT INTO chunks (version_id, n, kind, heading, text, tokens) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![vid, c.n as i64, c.kind.as_str(), c.heading, c.text, c.tokens as i64],
+            )?;
+        }
+        Ok(())
+    }
+
+    fn insert_area(tx: &Transaction, a: &Area) -> Result<()> {
+        tx.execute(
+            "INSERT OR REPLACE INTO areas (key, title, position, parent, paths, about) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![a.key, a.title, a.position, a.parent, serde_json::to_string(&a.paths).unwrap_or_default(), a.about],
+        )?;
+        Ok(())
+    }
+
+    /// Checks a whole memory as it would be after a write; the write is refused on a fatal problem.
+    fn check_after(&self, cfg: &Config, areas: &[Area], records: &[Record]) -> Result<()> {
+        let fatal: Vec<String> = validate(cfg, areas, records)
+            .into_iter()
+            .filter(|p| p.fatal)
+            .map(|p| p.message)
+            .collect();
+        if fatal.is_empty() {
+            Ok(())
+        } else {
+            Err(Error::Rule(fatal.join("; ")))
+        }
+    }
+
+    /// Adds an area; the key must be new.
+    pub fn add_area(&mut self, a: Area) -> Result<()> {
+        if self.area(&a.key).is_ok() {
+            return Err(Error::Rule(format!("the area {} exists: change it with lb area set", a.key)));
+        }
+        self.put_area(a)
+    }
+
+    /// Writes an area, new or changed.
+    pub fn put_area(&mut self, a: Area) -> Result<()> {
+        if a.key.is_empty() || !a.key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+            return Err(Error::Rule(format!("«{}» is not an area key: use letters, digits, - and _", a.key)));
+        }
+        if let Some(p) = &a.parent
+            && (p == &a.key || self.area(p).is_err())
+        {
+            return Err(Error::Rule(format!("the parent area {p} does not exist")));
+        }
+        let tx = self.conn.transaction()?;
+        Self::insert_area(&tx, &a)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Adds a record (decisions 4, 16): a decision gets the next number at once; the records
+    /// it replaces become replaced.
+    pub fn add(&mut self, cfg: &Config, n: New) -> Result<Change> {
+        let def = cfg.kind(&n.kind)?;
+        let template = def.key_template();
+        let (key, number) = match template.var {
+            crate::config::Var::Number { .. } => {
+                let num = self.next_number(&n.kind)?;
+                (template.render(&num.to_string()), Some(num))
+            }
+            crate::config::Var::Slug => {
+                let s = n.slug.clone().unwrap_or_else(|| slug(&n.title));
+                if s.is_empty() || s != slug(&s.replace('-', " ")) {
+                    return Err(Error::Rule(format!("«{s}» is not a slug: use lower-case words and hyphens")));
+                }
+                (template.render(&s), None)
+            }
+            crate::config::Var::Area => {
+                let area = n
+                    .area
+                    .clone()
+                    .ok_or_else(|| Error::Rule(format!("a {} needs --area", n.kind)))?;
+                (template.render(&area), None)
+            }
+        };
+        if self.current(&key)?.is_some() {
+            return Err(Error::Rule(format!("{key} exists: change it with lb edit {key}")));
+        }
+        if n.title.trim().is_empty() {
+            return Err(Error::Rule("a record needs a title".into()));
+        }
+        let mut r = Record {
+            key: key.clone(),
+            kind: n.kind,
+            number,
+            area: n.area,
+            state: State::Active,
+            version: String::new(),
+            seq: 1,
+            base: None,
+            author: n.author,
+            human: n.human,
+            adr: n.adr,
+            title: n.title,
+            short: n.short,
+            replaces: n.replaces,
+            replaced_by: None,
+            why: n.why,
+            refs: n.refs,
+            at: n.at,
+            body: n.body,
+            extra: toml::Table::new(),
+        };
+        r.version = r.content_version();
+        let mut touched = vec![key.clone()];
+        let mut replaced = Vec::new();
+        for old in &r.replaces {
+            let mut o = self.record(old)?;
+            if o.state == State::Replaced {
+                return Err(Error::Rule(format!(
+                    "{old} is already replaced by {}",
+                    o.replaced_by.as_deref().unwrap_or("another record")
+                )));
+            }
+            o.state = State::Replaced;
+            o.replaced_by = Some(key.clone());
+            touched.push(old.clone());
+            replaced.push(o);
+        }
+        let mut all = self.records(&Filter { all: true, ..Filter::default() })?;
+        all.retain(|x| !r.replaces.contains(&x.key));
+        all.extend(replaced.iter().cloned());
+        all.push(r.clone());
+        self.check_after(cfg, &self.areas()?, &all)?;
+        let limit = self.limit;
+        let tx = self.conn.transaction()?;
+        for o in &replaced {
+            tx.execute(
+                "UPDATE records SET state = 'replaced', replaced_by = ?2 WHERE key = ?1",
+                params![o.key, key],
+            )?;
+        }
+        Self::insert_version(&tx, limit, &r, None)?;
+        tx.commit()?;
+        Ok(Change { record: r, touched })
+    }
+
+    /// Changes a record on its current version `base` (decision 18): a new version, or the
+    /// same one when nothing changed.
+    pub fn edit(&mut self, cfg: &Config, key: &str, base: &str, e: Edit) -> Result<Change> {
+        let cur = self.record(key)?;
+        if cur.version != base {
+            return Err(Error::Stale {
+                key: key.into(),
+                base: base.into(),
+                current: cur.version,
+            });
+        }
+        let mut r = cur.clone();
+        if let Some(t) = e.title {
+            r.title = t;
+        }
+        if let Some(s) = e.short {
+            r.short = s;
+        }
+        if let Some(b) = e.body {
+            r.body = b;
+        }
+        if let Some(a) = e.area {
+            if r.kind == "spec" {
+                return Err(Error::Rule("the area of a spec is its key: add a new spec instead".into()));
+            }
+            r.area = (!a.is_empty()).then_some(a);
+        }
+        if let Some(w) = e.why {
+            r.why = w;
+        }
+        if let Some(x) = e.refs {
+            r.refs = x;
+        }
+        if let Some(adr) = e.adr {
+            r.adr = adr;
+        }
+        r.version = r.content_version();
+        if r.version == cur.version {
+            return Ok(Change { record: cur, touched: vec![] });
+        }
+        r.seq = cur.seq + 1;
+        r.base = Some(cur.version.clone());
+        r.author = e.author;
+        r.human = e.human;
+        r.at = e.at;
+        let mut all = self.records(&Filter { all: true, ..Filter::default() })?;
+        all.retain(|x| x.key != key);
+        all.push(r.clone());
+        self.check_after(cfg, &self.areas()?, &all)?;
+        let limit = self.limit;
+        let tx = self.conn.transaction()?;
+        Self::insert_version(&tx, limit, &r, None)?;
+        tx.commit()?;
+        Ok(Change {
+            record: r,
+            touched: vec![key.into()],
+        })
+    }
+
+    /// Makes the store anew from a whole memory (decision 14): everything is checked first,
+    /// then swapped in one transaction; on a fatal problem the store stays as it was.
+    pub fn load(&mut self, cfg: &Config, areas: &[Area], records: &[Record]) -> Result<()> {
+        self.check_after(cfg, areas, records)?;
+        let limit = self.limit;
+        let tx = self.conn.transaction()?;
+        tx.execute_batch("DELETE FROM links; DELETE FROM chunks; DELETE FROM versions; DELETE FROM records; DELETE FROM areas;")?;
+        for a in areas {
+            Self::insert_area(&tx, a)?;
+        }
+        for r in records {
+            Self::insert_version(&tx, limit, r, None)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// The export files as the store last wrote or read them: path → hash.
+    pub fn file_hashes(&self) -> Result<BTreeMap<String, String>> {
+        let mut st = self.conn.prepare("SELECT path, hash FROM files")?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Remembers the hashes of export files; `replace` forgets every other file.
+    pub fn remember_files(&mut self, files: &BTreeMap<String, String>, replace: bool) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        if replace {
+            tx.execute("DELETE FROM files", [])?;
+        }
+        for (p, h) in files {
+            tx.execute("INSERT OR REPLACE INTO files (path, hash) VALUES (?1, ?2)", params![p, h])?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+}
