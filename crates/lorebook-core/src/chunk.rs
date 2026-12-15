@@ -162,7 +162,9 @@ pub fn cut(r: &Record, limit: usize) -> Vec<Chunk> {
     }
     let mut heading: Option<String> = None;
     let mut paras: Vec<String> = Vec::new();
-    let flush = |paras: &mut Vec<String>, heading: &Option<String>, push: &mut dyn FnMut(ChunkKind, &Option<String>, String)| {
+    let flush = |paras: &mut Vec<String>,
+                 heading: &Option<String>,
+                 push: &mut dyn FnMut(ChunkKind, &Option<String>, String)| {
         if paras.is_empty() {
             return;
         }
@@ -236,13 +238,21 @@ mod tests {
 
     #[test]
     fn a_spec_is_cut_into_bullets() {
-        let r = rec("", "# Format\n\n- one (decision 1)\n- two\n  more of two\n\nAfter.\n\n```\n# not a heading\n\n- not a bullet\n```");
+        let r = rec(
+            "",
+            "# Format\n\n- one (decision 1)\n- two\n  more of two\n\nAfter.\n\n```\n# not a heading\n\n- not a bullet\n```",
+        );
         assert_eq!(
             shape(&cut(&r, 300)),
             vec![
                 (1, "bullet", Some("Format"), "- one (decision 1)"),
                 (2, "bullet", Some("Format"), "- two\n  more of two"),
-                (3, "section", Some("Format"), "After.\n\n```\n# not a heading\n\n- not a bullet\n```"),
+                (
+                    3,
+                    "section",
+                    Some("Format"),
+                    "After.\n\n```\n# not a heading\n\n- not a bullet\n```"
+                ),
             ]
         );
     }
@@ -259,7 +269,10 @@ mod tests {
             ]
         );
         let r = rec("Given.", "Short part.");
-        assert_eq!(shape(&cut(&r, 300)), vec![(1, "short", None, "Given."), (2, "section", None, "Short part.")]);
+        assert_eq!(
+            shape(&cut(&r, 300)),
+            vec![(1, "short", None, "Given."), (2, "section", None, "Short part.")]
+        );
     }
 
     #[test]

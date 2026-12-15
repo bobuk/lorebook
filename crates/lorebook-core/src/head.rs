@@ -3,10 +3,10 @@
 //! the byte every time. Reading also takes cm's export (decision 20): a Unix-time `at`,
 //! a version that is not a hash, lesson cue fields (kept in `extra`).
 
+use crate::Result;
 use crate::date::{date_of_unix, is_date};
 use crate::error::file_err;
 use crate::model::{Area, Record, State};
-use crate::Result;
 
 const OPEN: &str = "```toml\n";
 
@@ -76,10 +76,8 @@ pub fn write_record(r: &Record) -> String {
     if !r.short.is_empty() {
         h.push(format!("short = {}", q(&r.short)));
     }
-    for (name, items) in [("replaces", &r.replaces)] {
-        if !items.is_empty() {
-            h.push(format!("{name} = {}", list(items)));
-        }
+    if !r.replaces.is_empty() {
+        h.push(format!("replaces = {}", list(&r.replaces)));
     }
     if let Some(by) = &r.replaced_by {
         h.push(format!("replaced_by = {}", q(by)));

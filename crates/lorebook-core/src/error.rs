@@ -19,11 +19,7 @@ pub enum Error {
     NotFound(String),
     /// An edit on a version that is no longer the current one (decision 18).
     #[error("{key} is at {current}, not at the base {base}: show it again and redo the edit")]
-    Stale {
-        key: String,
-        base: String,
-        current: String,
-    },
+    Stale { key: String, base: String, current: String },
     /// A rule of the memory is broken (a missing link, a cycle, a taken key, …).
     #[error("{0}")]
     Rule(String),

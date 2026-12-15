@@ -228,17 +228,22 @@ impl Store {
 
     /// The records that link to a key.
     pub fn backlinks(&self, key: &str) -> Result<Vec<Backlink>> {
-        let mut st = self
-            .conn
-            .prepare_cached("SELECT kind, from_key FROM links WHERE to_key = ?1 AND kind != 'refs' ORDER BY from_key, kind")?;
-        let rows = st.query_map([key], |r| Ok(Backlink { kind: r.get(0)?, from: r.get(1)? }))?;
+        let mut st = self.conn.prepare_cached(
+            "SELECT kind, from_key FROM links WHERE to_key = ?1 AND kind != 'refs' ORDER BY from_key, kind",
+        )?;
+        let rows = st.query_map([key], |r| {
+            Ok(Backlink {
+                kind: r.get(0)?,
+                from: r.get(1)?,
+            })
+        })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     fn next_number(&self, kind: &str) -> Result<i64> {
-        let max: Option<i64> =
-            self.conn
-                .query_row("SELECT MAX(number) FROM records WHERE kind = ?1", [kind], |r| r.get(0))?;
+        let max: Option<i64> = self
+            .conn
+            .query_row("SELECT MAX(number) FROM records WHERE kind = ?1", [kind], |r| r.get(0))?;
         Ok(max.unwrap_or(0) + 1)
     }
 
@@ -294,7 +299,14 @@ impl Store {
     fn insert_area(tx: &Transaction, a: &Area) -> Result<()> {
         tx.execute(
             "INSERT OR REPLACE INTO areas (key, title, position, parent, paths, about) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![a.key, a.title, a.position, a.parent, serde_json::to_string(&a.paths).unwrap_or_default(), a.about],
+            params![
+                a.key,
+                a.title,
+                a.position,
+                a.parent,
+                serde_json::to_string(&a.paths).unwrap_or_default(),
+                a.about
+            ],
         )?;
         Ok(())
     }
@@ -316,7 +328,10 @@ impl Store {
     /// Adds an area; the key must be new.
     pub fn add_area(&mut self, a: Area) -> Result<()> {
         if self.area(&a.key).is_ok() {
-            return Err(Error::Rule(format!("the area {} exists: change it with lb area set", a.key)));
+            return Err(Error::Rule(format!(
+                "the area {} exists: change it with lb area set",
+                a.key
+            )));
         }
         self.put_area(a)
     }
@@ -324,7 +339,10 @@ impl Store {
     /// Writes an area, new or changed.
     pub fn put_area(&mut self, a: Area) -> Result<()> {
         if a.key.is_empty() || !a.key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
-            return Err(Error::Rule(format!("«{}» is not an area key: use letters, digits, - and _", a.key)));
+            return Err(Error::Rule(format!(
+                "«{}» is not an area key: use letters, digits, - and _",
+                a.key
+            )));
         }
         if let Some(p) = &a.parent
             && (p == &a.key || self.area(p).is_err())
@@ -350,7 +368,9 @@ impl Store {
             crate::config::Var::Slug => {
                 let s = n.slug.clone().unwrap_or_else(|| slug(&n.title));
                 if s.is_empty() || s != slug(&s.replace('-', " ")) {
-                    return Err(Error::Rule(format!("«{s}» is not a slug: use lower-case words and hyphens")));
+                    return Err(Error::Rule(format!(
+                        "«{s}» is not a slug: use lower-case words and hyphens"
+                    )));
                 }
                 (template.render(&s), None)
             }
@@ -406,7 +426,10 @@ impl Store {
             touched.push(old.clone());
             replaced.push(o);
         }
-        let mut all = self.records(&Filter { all: true, ..Filter::default() })?;
+        let mut all = self.records(&Filter {
+            all: true,
+            ..Filter::default()
+        })?;
         all.retain(|x| !r.replaces.contains(&x.key));
         all.extend(replaced.iter().cloned());
         all.push(r.clone());
@@ -447,7 +470,9 @@ impl Store {
         }
         if let Some(a) = e.area {
             if r.kind == "spec" {
-                return Err(Error::Rule("the area of a spec is its key: add a new spec instead".into()));
+                return Err(Error::Rule(
+                    "the area of a spec is its key: add a new spec instead".into(),
+                ));
             }
             r.area = (!a.is_empty()).then_some(a);
         }
@@ -462,14 +487,20 @@ impl Store {
         }
         r.version = r.content_version();
         if r.version == cur.version {
-            return Ok(Change { record: cur, touched: vec![] });
+            return Ok(Change {
+                record: cur,
+                touched: vec![],
+            });
         }
         r.seq = cur.seq + 1;
         r.base = Some(cur.version.clone());
         r.author = e.author;
         r.human = e.human;
         r.at = e.at;
-        let mut all = self.records(&Filter { all: true, ..Filter::default() })?;
+        let mut all = self.records(&Filter {
+            all: true,
+            ..Filter::default()
+        })?;
         all.retain(|x| x.key != key);
         all.push(r.clone());
         self.check_after(cfg, &self.areas()?, &all)?;
@@ -489,7 +520,9 @@ impl Store {
         self.check_after(cfg, areas, records)?;
         let limit = self.limit;
         let tx = self.conn.transaction()?;
-        tx.execute_batch("DELETE FROM links; DELETE FROM chunks; DELETE FROM versions; DELETE FROM records; DELETE FROM areas;")?;
+        tx.execute_batch(
+            "DELETE FROM links; DELETE FROM chunks; DELETE FROM versions; DELETE FROM records; DELETE FROM areas;",
+        )?;
         for a in areas {
             Self::insert_area(&tx, a)?;
         }
@@ -514,7 +547,10 @@ impl Store {
             tx.execute("DELETE FROM files", [])?;
         }
         for (p, h) in files {
-            tx.execute("INSERT OR REPLACE INTO files (path, hash) VALUES (?1, ?2)", params![p, h])?;
+            tx.execute(
+                "INSERT OR REPLACE INTO files (path, hash) VALUES (?1, ?2)",
+                params![p, h],
+            )?;
         }
         tx.commit()?;
         Ok(())

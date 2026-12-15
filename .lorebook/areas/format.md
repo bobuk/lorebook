@@ -2,7 +2,7 @@
 key = "format"
 title = "Record format"
 position = 2
-paths = ["crates/lorebook-core/src/format/**", "lorebook.toml"]
+paths = ["crates/lorebook-core/src/config.rs", "crates/lorebook-core/src/model.rs", "crates/lorebook-core/src/head.rs", "crates/lorebook-core/src/export.rs", "crates/lorebook-core/src/validate.rs", "crates/lorebook-core/src/date.rs"]
 ```
 
 Record files, their head, kinds, areas, links and the config file.

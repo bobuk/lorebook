@@ -93,7 +93,11 @@ pub fn parse(cfg: &Config, files: &BTreeMap<String, String>) -> Loaded {
             match read_area(path, text) {
                 Ok(a) => {
                     if path != &area_path(&a.key) {
-                        let f = bad(path, "wrong_place", format!("the area {} belongs in {}", a.key, area_path(&a.key)));
+                        let f = bad(
+                            path,
+                            "wrong_place",
+                            format!("the area {} belongs in {}", a.key, area_path(&a.key)),
+                        );
                         l.bad.push(f);
                     }
                     l.paths.insert(format!("area:{}", a.key), path.clone());
@@ -107,7 +111,11 @@ pub fn parse(cfg: &Config, files: &BTreeMap<String, String>) -> Loaded {
             continue;
         }
         let Some(kind) = cfg.kind_of_folder(folder) else {
-            let f = bad(path, "unknown_folder", format!("{folder}/ is not the folder of any kind"));
+            let f = bad(
+                path,
+                "unknown_folder",
+                format!("{folder}/ is not the folder of any kind"),
+            );
             l.bad.push(f);
             continue;
         };
@@ -117,7 +125,11 @@ pub fn parse(cfg: &Config, files: &BTreeMap<String, String>) -> Loaded {
                     let f = bad(path, "wrong_place", format!("{} is a {}, not a {kind}", r.key, r.kind));
                     l.bad.push(f);
                 } else if record_path(cfg, &r).ok().as_deref() != Some(path.as_str()) {
-                    let f = bad(path, "wrong_place", format!("{} belongs in {}", r.key, record_path(cfg, &r).unwrap_or_default()));
+                    let f = bad(
+                        path,
+                        "wrong_place",
+                        format!("{} belongs in {}", r.key, record_path(cfg, &r).unwrap_or_default()),
+                    );
                     l.bad.push(f);
                 }
                 l.paths.insert(r.key.clone(), path.clone());
@@ -142,7 +154,10 @@ impl Store {
                 text: write_area(&a),
             });
         }
-        for r in self.records(&Filter { all: true, ..Filter::default() })? {
+        for r in self.records(&Filter {
+            all: true,
+            ..Filter::default()
+        })? {
             out.push(File {
                 path: record_path(cfg, &r)?,
                 text: write_record(&r),
@@ -237,9 +252,18 @@ pub fn check(cfg: &Config, root: &Path, repo: &Path) -> Result<Vec<Finding>> {
         let path = path_of(&r.key);
         let text = path.as_ref().and_then(|p| files.get(p));
         let (rule, message) = if r.version != r.content_version() {
-            ("edited_outside", format!("the content does not match version {}: it was changed without lb", r.version))
+            (
+                "edited_outside",
+                format!(
+                    "the content does not match version {}: it was changed without lb",
+                    r.version
+                ),
+            )
         } else if text.map(String::as_str) != Some(write_record(r).as_str()) {
-            ("not_canonical", "not the form lb writes: lb adopt rewrites it".to_string())
+            (
+                "not_canonical",
+                "not the form lb writes: lb adopt rewrites it".to_string(),
+            )
         } else {
             ("", String::new())
         };

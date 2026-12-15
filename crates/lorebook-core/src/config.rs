@@ -104,11 +104,20 @@ fn kind(folder: &str, key: &str, file: Option<&str>, short: Option<usize>, body:
 /// The kinds every memory has unless lorebook.toml changes them.
 pub fn default_kinds() -> BTreeMap<String, KindDef> {
     BTreeMap::from([
-        ("decision".into(), kind("decisions", "d-{number:04}", None, Some(300), None)),
-        ("spec".into(), kind("spec", "spec-{area}", Some("{area}.md"), None, Some(10_000))),
+        (
+            "decision".into(),
+            kind("decisions", "d-{number:04}", None, Some(300), None),
+        ),
+        (
+            "spec".into(),
+            kind("spec", "spec-{area}", Some("{area}.md"), None, Some(10_000)),
+        ),
         ("logic".into(), kind("logic", "logic-{slug}", None, None, None)),
         ("map".into(), kind("map", "map-{slug}", None, None, None)),
-        ("plan".into(), kind("plans", "plan-{slug}", Some("{slug}.md"), None, None)),
+        (
+            "plan".into(),
+            kind("plans", "plan-{slug}", Some("{slug}.md"), None, None),
+        ),
         ("doc".into(), kind("docs", "doc-{slug}", Some("{slug}.md"), None, None)),
     ])
 }
@@ -142,7 +151,10 @@ impl Config {
     pub fn parse(text: &str) -> Result<Config> {
         let mut cfg: Config = toml::from_str(text).map_err(|e| Error::Config(e.to_string()))?;
         if cfg.format != 1 {
-            return Err(Error::Config(format!("format {} is not known: lb reads format 1", cfg.format)));
+            return Err(Error::Config(format!(
+                "format {} is not known: lb reads format 1",
+                cfg.format
+            )));
         }
         if cfg.tokens.encoding != "o200k_base" {
             return Err(Error::Config("tokens.encoding: only o200k_base is supported".into()));
@@ -157,7 +169,10 @@ impl Config {
                 return Err(Error::Config(format!("kinds.{name}: the folder areas is for areas")));
             }
             if let Some(other) = folders.insert(def.folder.clone(), name.clone()) {
-                return Err(Error::Config(format!("kinds {other} and {name} share the folder {}", def.folder)));
+                return Err(Error::Config(format!(
+                    "kinds {other} and {name} share the folder {}",
+                    def.folder
+                )));
             }
         }
         Ok(cfg)
@@ -172,7 +187,10 @@ impl Config {
 
     /// The kind whose folder this is.
     pub fn kind_of_folder(&self, folder: &str) -> Option<&str> {
-        self.kinds.iter().find(|(_, d)| d.folder == folder).map(|(n, _)| n.as_str())
+        self.kinds
+            .iter()
+            .find(|(_, d)| d.folder == folder)
+            .map(|(n, _)| n.as_str())
     }
 }
 
@@ -206,7 +224,11 @@ impl Template {
             "area" => Var::Area,
             n if n.starts_with("number:") => {
                 let w = n["number:".len()..].trim_start_matches('0');
-                let width = if w.is_empty() { 0 } else { w.parse().map_err(|_| format!("a bad width in {{{n}}}"))? };
+                let width = if w.is_empty() {
+                    0
+                } else {
+                    w.parse().map_err(|_| format!("a bad width in {{{n}}}"))?
+                };
                 Var::Number { width }
             }
             other => return Err(format!("unknown variable {{{other}}}")),
@@ -293,6 +315,9 @@ mod tests {
 
     #[test]
     fn slugs_are_short() {
-        assert_eq!(slug("rune: Runtime::frame takes the time since the last frame"), "rune-runtime-frame-takes-the-time");
+        assert_eq!(
+            slug("rune: Runtime::frame takes the time since the last frame"),
+            "rune-runtime-frame-takes-the-time"
+        );
     }
 }

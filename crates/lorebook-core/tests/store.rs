@@ -40,7 +40,9 @@ fn store() -> Store {
 #[test]
 fn decisions_get_numbers_and_chunks() {
     let mut s = store();
-    let a = s.add(&cfg(), decision("First", "Short one.\n\n## Why\n\nBecause.")).unwrap();
+    let a = s
+        .add(&cfg(), decision("First", "Short one.\n\n## Why\n\nBecause."))
+        .unwrap();
     let b = s.add(&cfg(), decision("Second", "Short two.")).unwrap();
     assert_eq!((a.record.key.as_str(), b.record.key.as_str()), ("d-0001", "d-0002"));
     let chunks = s.chunks("d-0001").unwrap();
@@ -62,7 +64,10 @@ fn an_edit_needs_the_current_version() {
     };
     let b = s.edit(&cfg(), "d-0001", &a.version, edit()).unwrap().record;
     assert_eq!((b.seq, b.base.as_deref(), b.human), (2, Some(a.version.as_str()), true));
-    assert!(matches!(s.edit(&cfg(), "d-0001", &a.version, edit()), Err(Error::Stale { .. })));
+    assert!(matches!(
+        s.edit(&cfg(), "d-0001", &a.version, edit()),
+        Err(Error::Stale { .. })
+    ));
     let same = s.edit(&cfg(), "d-0001", &b.version, edit()).unwrap();
     assert!(same.touched.is_empty(), "nothing changed, no new version");
 }
@@ -76,8 +81,15 @@ fn replacing_marks_the_old_record() {
     let c = s.add(&cfg(), n.clone()).unwrap();
     assert_eq!(c.touched, vec!["d-0002", "d-0001"]);
     let old = s.record("d-0001").unwrap();
-    assert_eq!((old.state, old.replaced_by.as_deref()), (State::Replaced, Some("d-0002")));
-    assert_eq!(s.records(&Filter::default()).unwrap().len(), 1, "replaced records are hidden");
+    assert_eq!(
+        (old.state, old.replaced_by.as_deref()),
+        (State::Replaced, Some("d-0002"))
+    );
+    assert_eq!(
+        s.records(&Filter::default()).unwrap().len(),
+        1,
+        "replaced records are hidden"
+    );
     assert!(s.add(&cfg(), n).is_err(), "a replaced record cannot be replaced again");
     assert_eq!(s.backlinks("d-0001").unwrap()[0].from, "d-0002");
 }

@@ -36,7 +36,12 @@ pub fn validate(cfg: &Config, areas: &[Area], records: &[Record]) -> Vec<Problem
         if let Some(parent) = &a.parent
             && !area_keys.contains(parent.as_str())
         {
-            out.push(p(&a.key, "missing_area", true, format!("area {}: the parent area {parent} does not exist", a.key)));
+            out.push(p(
+                &a.key,
+                "missing_area",
+                true,
+                format!("area {}: the parent area {parent} does not exist", a.key),
+            ));
         }
     }
     let mut keys = BTreeMap::new();
@@ -49,19 +54,39 @@ pub fn validate(cfg: &Config, areas: &[Area], records: &[Record]) -> Vec<Problem
     for r in records {
         let k = &r.key;
         let Some(def) = cfg.kinds.get(&r.kind) else {
-            out.push(p(k, "unknown_kind", true, format!("{k}: the kind {} is not in lorebook.toml", r.kind)));
+            out.push(p(
+                k,
+                "unknown_kind",
+                true,
+                format!("{k}: the kind {} is not in lorebook.toml", r.kind),
+            ));
             continue;
         };
         let t = def.key_template();
         match (t.value_of(k), t.var) {
-            (None, _) => out.push(p(k, "bad_key", true, format!("{k}: a {} key looks like {}", r.kind, def.key))),
+            (None, _) => out.push(p(
+                k,
+                "bad_key",
+                true,
+                format!("{k}: a {} key looks like {}", r.kind, def.key),
+            )),
             (Some(v), Var::Number { .. }) => match (v.parse::<i64>(), r.number) {
                 (Ok(n), Some(m)) if n == m => {
                     if let Some(other) = numbers.insert((r.kind.as_str(), n), k) {
-                        out.push(p(k, "duplicate_number", true, format!("{k} and {other} have the number {n}")));
+                        out.push(p(
+                            k,
+                            "duplicate_number",
+                            true,
+                            format!("{k} and {other} have the number {n}"),
+                        ));
                     }
                 }
-                _ => out.push(p(k, "bad_number", true, format!("{k}: the number does not match the key"))),
+                _ => out.push(p(
+                    k,
+                    "bad_number",
+                    true,
+                    format!("{k}: the number does not match the key"),
+                )),
             },
             (Some(v), Var::Area) => {
                 if r.area.as_deref() != Some(v) {
@@ -77,12 +102,22 @@ pub fn validate(cfg: &Config, areas: &[Area], records: &[Record]) -> Vec<Problem
         }
         for to in r.replaces.iter().chain(&r.why) {
             if !keys.contains_key(to.as_str()) {
-                out.push(p(k, "missing_link", true, format!("{k} links to {to}, which does not exist")));
+                out.push(p(
+                    k,
+                    "missing_link",
+                    true,
+                    format!("{k} links to {to}, which does not exist"),
+                ));
             }
         }
         match (&r.state, &r.replaced_by) {
             (State::Replaced, Some(by)) => match keys.get(by.as_str()) {
-                None => out.push(p(k, "missing_link", true, format!("{k} is replaced by {by}, which does not exist"))),
+                None => out.push(p(
+                    k,
+                    "missing_link",
+                    true,
+                    format!("{k} is replaced by {by}, which does not exist"),
+                )),
                 Some(n) if !n.replaces.contains(k) => out.push(p(
                     k,
                     "one_sided_replace",
@@ -91,33 +126,56 @@ pub fn validate(cfg: &Config, areas: &[Area], records: &[Record]) -> Vec<Problem
                 )),
                 _ => {}
             },
-            (State::Active, Some(by)) => {
-                out.push(p(k, "one_sided_replace", false, format!("{k} is active but has replaced_by = {by}")))
-            }
+            (State::Active, Some(by)) => out.push(p(
+                k,
+                "one_sided_replace",
+                false,
+                format!("{k} is active but has replaced_by = {by}"),
+            )),
             _ => {}
         }
         for old in &r.replaces {
             if let Some(o) = keys.get(old.as_str())
                 && o.replaced_by.as_deref() != Some(k.as_str())
             {
-                out.push(p(k, "one_sided_replace", false, format!("{k} replaces {old}, but {old} is not marked replaced by it")));
+                out.push(p(
+                    k,
+                    "one_sided_replace",
+                    false,
+                    format!("{k} replaces {old}, but {old} is not marked replaced by it"),
+                ));
             }
         }
         if let Some(limit) = def.short_limit {
             let n = count(&r.short_text());
             if n > limit {
-                out.push(p(k, "over_limit", false, format!("{k}: the short part has {n} tokens, over {limit}")));
+                out.push(p(
+                    k,
+                    "over_limit",
+                    false,
+                    format!("{k}: the short part has {n} tokens, over {limit}"),
+                ));
             }
         }
         if let Some(limit) = def.body_limit {
             let n = count(&r.body);
             if n > limit {
-                out.push(p(k, "over_limit", false, format!("{k}: the body has {n} tokens, over {limit}")));
+                out.push(p(
+                    k,
+                    "over_limit",
+                    false,
+                    format!("{k}: the body has {n} tokens, over {limit}"),
+                ));
             }
         }
     }
     for cycle in cycles(&keys) {
-        out.push(p(&cycle[0], "cycle", true, format!("links make a cycle: {}", cycle.join(" → "))));
+        out.push(p(
+            &cycle[0],
+            "cycle",
+            true,
+            format!("links make a cycle: {}", cycle.join(" → ")),
+        ));
     }
     out
 }
