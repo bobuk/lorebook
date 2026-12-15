@@ -399,6 +399,12 @@ impl Store {
             .collect();
         if fatal.is_empty() {
             Ok(())
+        } else if fatal.len() > 5 {
+            Err(Error::Rule(format!(
+                "{}; and {} more problems (lb check lists them)",
+                fatal[..5].join("; "),
+                fatal.len() - 5
+            )))
         } else {
             Err(Error::Rule(fatal.join("; ")))
         }

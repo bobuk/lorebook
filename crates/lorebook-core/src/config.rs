@@ -26,6 +26,19 @@ pub struct Config {
     pub spruce: Spruce,
     #[serde(default)]
     pub git: GitCfg,
+    /// The memories of other repositories, read only (decision 27).
+    #[serde(default)]
+    pub include: Vec<Include>,
+}
+
+/// Another repository's memory, read only.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Include {
+    /// The prefix of its keys here: `name:KEY`.
+    pub name: String,
+    /// The folder of its lorebook.toml, relative to this one.
+    pub path: String,
 }
 
 /// How lb finds the main line in git.
@@ -143,9 +156,39 @@ impl Default for Config {
             kinds: default_kinds(),
             spruce: Spruce::default(),
             git: GitCfg::default(),
+            include: Vec::new(),
         }
     }
 }
+
+/// The kinds cm has beyond lb's defaults (decision 20): lessons.
+pub fn cm_kinds() -> BTreeMap<String, KindDef> {
+    BTreeMap::from([(
+        "lesson".to_string(),
+        kind("lessons", "lesson-{number}", None, None, None),
+    )])
+}
+
+/// The lorebook.toml text of a kind.
+pub fn kind_text(name: &str, def: &KindDef) -> String {
+    let mut s = format!("\n[kinds.{name}]\nfolder = \"{}\"\nkey = \"{}\"\n", def.folder, def.key);
+    if let Some(f) = &def.file {
+        s += &format!("file = \"{f}\"\n");
+    }
+    s
+}
+
+/// The lorebook.toml of a project whose memory cm owns (decision 22): lb reads cm's
+/// export where it is and refuses writes.
+pub const CM_INIT_TEXT: &str = r#"# lorebook reads the memory of this cm project; cm writes it (`cm memory add`).
+format = 1
+root = "docs/memory"
+owner = "cm"
+
+[kinds.lesson]
+folder = "lessons"
+key = "lesson-{number}"
+"#;
 
 /// The text `lb init` writes.
 pub const INIT_TEXT: &str = r#"# lorebook: the memory of this project. Agents read and write it only through `lb`.
@@ -173,6 +216,23 @@ impl Config {
         }
         for (name, def) in default_kinds() {
             cfg.kinds.entry(name).or_insert(def);
+        }
+        let mut names = std::collections::BTreeSet::new();
+        for i in &cfg.include {
+            if i.name.is_empty()
+                || !i
+                    .name
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+            {
+                return Err(Error::Config(format!(
+                    "include «{}»: a name is ASCII letters, digits, - and _",
+                    i.name
+                )));
+            }
+            if !names.insert(i.name.clone()) {
+                return Err(Error::Config(format!("include {} is named twice", i.name)));
+            }
         }
         let mut folders = BTreeMap::new();
         for (name, def) in &cfg.kinds {

@@ -127,6 +127,28 @@ impl Store {
     }
 }
 
+/// Searches several stores (this memory and included ones, decision 27) and merges the
+/// hits by score. Keys of a named store come back as `name:KEY`; each hit carries the name.
+pub fn search_many<'a>(stores: &[(Option<&'a str>, &Store)], q: &Query) -> Result<Vec<(Option<&'a str>, Hit)>> {
+    let limit = if q.limit == 0 { 8 } else { q.limit };
+    let mut all = Vec::new();
+    for (name, s) in stores {
+        // Area filters name this memory's areas: an included memory is skipped then.
+        if name.is_some() && !q.areas.is_empty() {
+            continue;
+        }
+        for mut h in s.search(q)? {
+            if let Some(n) = name {
+                h.key = format!("{n}:{}", h.key);
+            }
+            all.push((*name, h));
+        }
+    }
+    all.sort_by(|a, b| a.1.score.total_cmp(&b.1.score));
+    all.truncate(limit);
+    Ok(all)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

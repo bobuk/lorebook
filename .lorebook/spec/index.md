@@ -3,9 +3,9 @@ key = "spec-index"
 kind = "spec"
 area = "index"
 state = "active"
-version = "v-a0b0d16cdf5a4651"
-seq = 4
-base = "v-ffecdadc537ca9b1"
+version = "v-5032ee7f945a107a"
+seq = 5
+base = "v-a0b0d16cdf5a4651"
 author = "agent"
 human = false
 adr = false
@@ -24,3 +24,4 @@ at = 2026-12-15
 - One store per worktree, a cache of its export; sync reads only files whose size or mtime changed. (decision 38)
 - Search: prefix or stem over title, kind fields and chunk; every-word chunks first, any-word ones fill the limit; 2 chunks per record. (decision 36)
 - lb context: area specs up to 60% of the budget, then up to 5 decisions (refs, query, newest), then query chunks; never over the budget. (decision 37)
+- Included memories: searched with this one, merged by score, keys name:KEY; read only. (decision 42)

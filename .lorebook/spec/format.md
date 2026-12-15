@@ -3,9 +3,9 @@ key = "spec-format"
 kind = "spec"
 area = "format"
 state = "active"
-version = "v-5e0a1d50e97bce54"
-seq = 3
-base = "v-ccbd1bcfdb29f0c9"
+version = "v-e89c10bc42d3f2ee"
+seq = 4
+base = "v-5e0a1d50e97bce54"
 author = "agent"
 human = false
 adr = false
@@ -22,5 +22,5 @@ at = 2026-12-15
 - A decision gets its number at add; lb renumber moves the branch's new records off numbers main took, before or after the pull; main wins. (decision 39)
 - Default kinds: decision, spec, logic, map, plan, doc; more in lorebook.toml. Areas have parent and code paths. (decision 26)
 - Links: replaces (new decision to old; the old one gets state replaced and replaced_by), why (rule to decision), refs (record to code). No cycles.
-- cm's export is read as it is and can be imported until cm moves to lorebook-core. (decision 20)
+- cm's export is read as it is (lb init --cm, writes refused, no seal check) and imported with lb import --cm until cm moves to lorebook-core. (decisions 20, 43)
 - The version is a hash of the content and seals it: check finds edits made without lb. (decision 34)
