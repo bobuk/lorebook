@@ -1,0 +1,7 @@
+format = 1
+name = "stage-1-workspace-sqlite-store-chunks"
+author = "Grigory Bakunov"
+created = "2026-12-15T21:48:46Z"
+base = "c138ddf8da1dd135d7bbb9e4c78d06e42122d315"
+status = "open"
+head = "c138ddf8da1dd135d7bbb9e4c78d06e42122d315"
