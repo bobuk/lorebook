@@ -1,0 +1,9 @@
+format = 1
+name = "cm-parity-1-library-basics-cm-needs"
+author = "Grigory Bakunov"
+created = "2026-12-15T23:54:16Z"
+base = "700ae2b18a48f2e00b50136f871498ef8483d2e5"
+status = "open"
+head = "700ae2b18a48f2e00b50136f871498ef8483d2e5"
+parent = "stage-4-agents-lb-agent-install-skill"
+parent_head = "700ae2b18a48f2e00b50136f871498ef8483d2e5"

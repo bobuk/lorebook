@@ -1,0 +1,1 @@
+cm parity 1: library basics cm needs from lorebook-core
