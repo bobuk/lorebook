@@ -1,0 +1,9 @@
+format = 1
+name = "stage-2-fts5-search-over-chunks-and-lb"
+author = "Grigory Bakunov"
+created = "2026-12-15T22:03:25Z"
+base = "778e413568d0fe776fd60e9beebead09c936b965"
+status = "open"
+head = "778e413568d0fe776fd60e9beebead09c936b965"
+parent = "stage-1-workspace-sqlite-store-chunks"
+parent_head = "778e413568d0fe776fd60e9beebead09c936b965"

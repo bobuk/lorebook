@@ -1,0 +1,1 @@
+Stage 2: FTS5 search over chunks and lb context with a token budget
