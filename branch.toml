@@ -4,6 +4,14 @@ author = "Grigory Bakunov"
 created = "2026-12-15T23:30:42Z"
 base = "03d3c8ec23bd96902ba5f59a3015d00ad271c219"
 status = "open"
-head = "03d3c8ec23bd96902ba5f59a3015d00ad271c219"
+head = "700ae2b18a48f2e00b50136f871498ef8483d2e5"
+ready_head = "700ae2b18a48f2e00b50136f871498ef8483d2e5"
 parent = "stage-3b-include-other-repositories"
 parent_head = "03d3c8ec23bd96902ba5f59a3015d00ad271c219"
+
+[[revisions]]
+n = 1
+head = "700ae2b18a48f2e00b50136f871498ef8483d2e5"
+base = "c138ddf8da1dd135d7bbb9e4c78d06e42122d315"
+time = "2026-12-15T23:53:31Z"
+desc = "6a67a7c7c54a2e62"
