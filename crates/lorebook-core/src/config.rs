@@ -26,9 +26,21 @@ pub struct Config {
     pub spruce: Spruce,
     #[serde(default)]
     pub git: GitCfg,
+    #[serde(default)]
+    pub search: SearchCfg,
     /// The memories of other repositories, read only (decision 27).
     #[serde(default)]
     pub include: Vec<Include>,
+}
+
+/// Search options.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Default)]
+#[serde(deny_unknown_fields)]
+pub struct SearchCfg {
+    /// The language of words that are not ASCII (a name or a code, such as "ru"); their
+    /// stems are lower-case words when missing.
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 /// Another repository's memory, read only.
@@ -97,6 +109,14 @@ pub struct KindDef {
     pub short_limit: Option<usize>,
     #[serde(default)]
     pub body_limit: Option<usize>,
+    /// Whether records of this kind go into the export; a host keeps some in the store
+    /// only (cm's board history). Sync keeps them.
+    #[serde(default = "yes")]
+    pub export: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 fn one() -> u32 {
@@ -122,6 +142,7 @@ fn kind(folder: &str, key: &str, file: Option<&str>, short: Option<usize>, body:
         file: file.map(Into::into),
         short_limit: short,
         body_limit: body,
+        export: true,
     }
 }
 
@@ -157,6 +178,7 @@ impl Default for Config {
             spruce: Spruce::default(),
             git: GitCfg::default(),
             include: Vec::new(),
+            search: SearchCfg::default(),
         }
     }
 }
@@ -172,6 +194,9 @@ pub fn cm_kinds() -> BTreeMap<String, KindDef> {
 /// The lorebook.toml text of a kind.
 pub fn kind_text(name: &str, def: &KindDef) -> String {
     let mut s = format!("\n[kinds.{name}]\nfolder = \"{}\"\nkey = \"{}\"\n", def.folder, def.key);
+    if !def.export {
+        s += "export = false\n";
+    }
     if let Some(f) = &def.file {
         s += &format!("file = \"{f}\"\n");
     }
@@ -216,6 +241,11 @@ impl Config {
         }
         for (name, def) in default_kinds() {
             cfg.kinds.entry(name).or_insert(def);
+        }
+        if let Some(l) = &cfg.search.language {
+            let name = crate::stems::language(l)
+                .ok_or_else(|| Error::Config(format!("search.language: lb has no stemmer for «{l}»")))?;
+            cfg.search.language = Some(name.to_string());
         }
         let mut names = std::collections::BTreeSet::new();
         for i in &cfg.include {

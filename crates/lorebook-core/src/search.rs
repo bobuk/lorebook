@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use crate::chunk::ChunkKind;
 use crate::model::State;
-use crate::stems::{stem, words};
+use crate::stems::{stems_in, words};
 use crate::{Result, Store};
 
 /// One search.
@@ -25,6 +25,22 @@ pub struct Query {
     pub limit: usize,
     /// At most this many chunks of one record; 0 means 2.
     pub per_record: usize,
+    /// Other texts that may match instead of `text` (cm adds the English of a query in
+    /// the person's language).
+    pub also: Vec<String>,
+}
+
+/// One record found: its best chunk's score, its number and its short part.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RecordHit {
+    pub key: String,
+    pub kind: String,
+    pub area: Option<String>,
+    pub number: Option<i64>,
+    pub state: State,
+    pub title: String,
+    pub short: String,
+    pub score: f64,
 }
 
 /// One chunk found.
@@ -45,11 +61,14 @@ pub struct Hit {
 }
 
 /// The FTS5 expression of a query: every word (`all`) or any word.
-fn expression(text: &str, all: bool) -> Option<String> {
+fn expression(text: &str, all: bool, lang: Option<&str>) -> Option<String> {
     let parts: Vec<String> = words(text)
         .map(|w| {
             let lower = w.to_lowercase();
-            format!("({{title surface}} : \"{lower}\"* OR stems : \"{}\")", stem(w))
+            format!(
+                "({{title surface}} : \"{lower}\"* OR stems : \"{}\")",
+                stems_in(w, lang)
+            )
         })
         .collect();
     if parts.is_empty() {
@@ -65,6 +84,7 @@ const HITS: &str = "SELECT f.key, f.n, r.kind, r.area, r.state, v.title, c.kind,
     JOIN versions v ON v.record_id = r.id AND v.seq = (SELECT MAX(seq) FROM versions WHERE record_id = r.id) \
     JOIN chunks c ON c.version_id = v.id AND c.n = f.n \
     WHERE chunks_fts MATCH ?1 AND (?2 IS NULL OR r.kind = ?2) AND (?3 OR r.state = 'active') \
+    AND (?5 IS NULL OR instr(?5, ',' || r.area || ',') > 0) \
     ORDER BY score LIMIT ?4";
 
 impl Store {
@@ -78,11 +98,19 @@ impl Store {
         let mut seen = std::collections::BTreeSet::new();
         let mut out = Vec::new();
         for all in [true, false] {
-            let Some(expr) = expression(&q.text, all) else {
+            let lang = self.ix.lang.as_deref();
+            let exprs: Vec<String> = std::iter::once(&q.text)
+                .chain(&q.also)
+                .filter_map(|t| expression(t, all, lang))
+                .map(|e| format!("({e})"))
+                .collect();
+            if exprs.is_empty() {
                 return Ok(Vec::new());
-            };
+            }
+            let expr = exprs.join(" OR ");
+            let areas = (!q.areas.is_empty()).then(|| format!(",{},", q.areas.join(",")));
             let mut st = self.conn.prepare_cached(HITS)?;
-            let rows = st.query_map(params![expr, q.kind, q.all, (limit * per * 4) as i64], |r| {
+            let rows = st.query_map(params![expr, q.kind, q.all, (limit * per * 4) as i64, areas], |r| {
                 let state: String = r.get(4)?;
                 let chunk: String = r.get(6)?;
                 let n: i64 = r.get(1)?;
@@ -106,9 +134,6 @@ impl Store {
                     break;
                 }
                 let h = h?;
-                if !q.areas.is_empty() && !h.area.as_ref().is_some_and(|a| q.areas.contains(a)) {
-                    continue;
-                }
                 if !seen.insert((h.key.clone(), h.n)) {
                     continue;
                 }
@@ -119,7 +144,33 @@ impl Store {
                 *n += 1;
                 out.push(h);
             }
-            if out.len() >= limit || words(&q.text).nth(1).is_none() {
+            let one_word = q.also.is_empty() && words(&q.text).nth(1).is_none();
+            if out.len() >= limit || one_word {
+                break;
+            }
+        }
+        Ok(out)
+    }
+
+    /// The records that match a query, best first: one hit per record.
+    pub fn search_records(&self, q: &Query) -> Result<Vec<RecordHit>> {
+        let limit = if q.limit == 0 { 8 } else { q.limit };
+        let mut chunks = q.clone();
+        chunks.per_record = 1;
+        let mut out = Vec::new();
+        for h in self.search(&chunks)? {
+            let r = self.record(&h.key)?;
+            out.push(RecordHit {
+                short: r.short_text(),
+                key: r.key,
+                kind: r.kind,
+                area: r.area,
+                number: r.number,
+                state: r.state,
+                title: r.title,
+                score: h.score,
+            });
+            if out.len() >= limit {
                 break;
             }
         }
@@ -156,10 +207,10 @@ mod tests {
     #[test]
     fn a_query_becomes_an_expression() {
         assert_eq!(
-            expression("Deploys!", true).unwrap(),
+            expression("Deploys!", true, None).unwrap(),
             "({title surface} : \"deploys\"* OR stems : \"deploy\")"
         );
-        assert!(expression("a b", false).unwrap().contains(" OR ({title"));
-        assert_eq!(expression(" -- ", true), None);
+        assert!(expression("a b", false, None).unwrap().contains(" OR ({title"));
+        assert_eq!(expression(" -- ", true, None), None);
     }
 }

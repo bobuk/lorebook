@@ -26,6 +26,11 @@ pub fn hash(text: &str) -> String {
     hex::encode(&Sha256::digest(text.as_bytes())[..12])
 }
 
+/// Whether records of a kind go into the export.
+pub fn exported(cfg: &Config, kind: &str) -> bool {
+    cfg.kinds.get(kind).is_none_or(|d| d.export)
+}
+
 pub fn area_path(key: &str) -> String {
     format!("areas/{key}.md")
 }
@@ -165,6 +170,9 @@ impl Store {
             all: true,
             ..Filter::default()
         })? {
+            if !exported(cfg, &r.kind) {
+                continue;
+            }
             out.push(File {
                 path: record_path(cfg, &r)?,
                 text: write_record(&r),
@@ -185,6 +193,9 @@ impl Store {
                 });
             } else {
                 let r = self.record(k)?;
+                if !exported(cfg, &r.kind) {
+                    continue;
+                }
                 out.push(File {
                     path: record_path(cfg, &r)?,
                     text: write_record(&r),

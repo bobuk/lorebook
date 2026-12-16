@@ -10,7 +10,7 @@ use serde::Serialize;
 use crate::chunk::{Chunk, ChunkKind, cut};
 use crate::config::{Config, slug};
 use crate::model::{Area, Record, State};
-use crate::stems::stems;
+use crate::stems::stems_in;
 use crate::validate::validate;
 use crate::{Error, Result};
 
@@ -25,7 +25,14 @@ pub struct FileState {
 /// One memory store.
 pub struct Store {
     pub(crate) conn: Connection,
-    limit: usize,
+    pub(crate) ix: Ix,
+}
+
+/// How versions are indexed: the chunk size and the language of non-ASCII words.
+#[derive(Debug, Clone)]
+pub(crate) struct Ix {
+    pub(crate) limit: usize,
+    pub(crate) lang: Option<String>,
 }
 
 /// Which records to list.
@@ -163,19 +170,30 @@ impl Store {
         crate::schema::migrations().to_latest(&mut conn)?;
         let mut s = Store {
             conn,
-            limit: cfg.tokens.chunk,
+            ix: Ix {
+                limit: cfg.tokens.chunk,
+                lang: cfg.search.language.clone(),
+            },
         };
         let indexed: Option<String> = s
             .conn
             .query_row("SELECT value FROM meta WHERE key = 'fts'", [], |r| r.get(0))
             .optional()?;
-        if indexed.as_deref() != Some(FTS_VERSION) {
+        if indexed.as_deref() != Some(s.fts_mark().as_str()) {
             s.reindex()?;
         }
         Ok(s)
     }
 
     /// Fills the search rows from the chunks of every current version.
+    /// What the search rows were made with: the index version and the language.
+    fn fts_mark(&self) -> String {
+        match &self.ix.lang {
+            Some(l) => format!("{FTS_VERSION}:{l}"),
+            None => FTS_VERSION.to_string(),
+        }
+    }
+
     fn reindex(&mut self) -> Result<()> {
         let recs = self.records(&Filter {
             all: true,
@@ -186,15 +204,14 @@ impl Store {
             let chunks = self.chunks(&r.key)?;
             rows.push((r.key.clone(), search_title(&r), chunks));
         }
+        let lang = self.ix.lang.clone();
+        let mark = self.fts_mark();
         let tx = self.conn.transaction()?;
         tx.execute("DELETE FROM chunks_fts", [])?;
         for (key, title, chunks) in &rows {
-            Self::index(&tx, key, title, chunks)?;
+            Self::index(&tx, key, title, chunks, lang.as_deref())?;
         }
-        tx.execute(
-            "INSERT OR REPLACE INTO meta (key, value) VALUES ('fts', ?1)",
-            [FTS_VERSION],
-        )?;
+        tx.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('fts', ?1)", [mark])?;
         tx.commit()?;
         Ok(())
     }
@@ -305,12 +322,12 @@ impl Store {
         let max: Option<i64> = self
             .conn
             .query_row("SELECT MAX(number) FROM records WHERE kind = ?1", [kind], |r| r.get(0))?;
-        Ok(max.unwrap_or(0) + 1)
+        Ok(max.unwrap_or(0).max(self.number_floor(kind)?) + 1)
     }
 
     // ---- writing ----
 
-    fn insert_version(tx: &Transaction, limit: usize, r: &Record, carrier: Option<&str>) -> Result<()> {
+    fn insert_version(tx: &Transaction, ix: &Ix, r: &Record, carrier: Option<&str>) -> Result<()> {
         let rid: Option<i64> = tx
             .query_row("SELECT id FROM records WHERE key = ?1", [&r.key], |row| row.get(0))
             .optional()?;
@@ -348,19 +365,19 @@ impl Store {
                 )?;
             }
         }
-        let chunks = cut(r, limit);
+        let chunks = cut(r, ix.limit);
         for c in &chunks {
             tx.execute(
                 "INSERT INTO chunks (version_id, n, kind, heading, text, tokens) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                 params![vid, c.n as i64, c.kind.as_str(), c.heading, c.text, c.tokens as i64],
             )?;
         }
-        Self::index(tx, &r.key, &search_title(r), &chunks)?;
+        Self::index(tx, &r.key, &search_title(r), &chunks, ix.lang.as_deref())?;
         Ok(())
     }
 
     /// The search rows of a record: one per chunk of its current version.
-    fn index(tx: &Transaction, key: &str, title: &str, chunks: &[Chunk]) -> Result<()> {
+    fn index(tx: &Transaction, key: &str, title: &str, chunks: &[Chunk], lang: Option<&str>) -> Result<()> {
         tx.execute("DELETE FROM chunks_fts WHERE key = ?1", [key])?;
         for c in chunks {
             let text = match &c.heading {
@@ -369,7 +386,7 @@ impl Store {
             };
             tx.execute(
                 "INSERT INTO chunks_fts (key, n, title, surface, stems) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![key, c.n as i64, title, text, stems(&format!("{title} {text}"))],
+                params![key, c.n as i64, title, text, stems_in(&format!("{title} {text}"), lang)],
             )?;
         }
         Ok(())
@@ -519,7 +536,7 @@ impl Store {
         all.extend(replaced.iter().cloned());
         all.push(r.clone());
         self.check_after(cfg, &self.areas()?, &all)?;
-        let limit = self.limit;
+        let ix = self.ix.clone();
         let tx = self.conn.transaction()?;
         for o in &replaced {
             tx.execute(
@@ -527,7 +544,7 @@ impl Store {
                 params![o.key, key],
             )?;
         }
-        Self::insert_version(&tx, limit, &r, None)?;
+        Self::insert_version(&tx, &ix, &r, None)?;
         tx.commit()?;
         Ok(Change { record: r, touched })
     }
@@ -589,9 +606,9 @@ impl Store {
         all.retain(|x| x.key != key);
         all.push(r.clone());
         self.check_after(cfg, &self.areas()?, &all)?;
-        let limit = self.limit;
+        let ix = self.ix.clone();
         let tx = self.conn.transaction()?;
-        Self::insert_version(&tx, limit, &r, None)?;
+        Self::insert_version(&tx, &ix, &r, None)?;
         tx.commit()?;
         Ok(Change {
             record: r,
@@ -602,17 +619,38 @@ impl Store {
     /// Makes the store anew from a whole memory (decision 14): everything is checked first,
     /// then swapped in one transaction; on a fatal problem the store stays as it was.
     pub fn load(&mut self, cfg: &Config, areas: &[Area], records: &[Record]) -> Result<()> {
-        self.check_after(cfg, areas, records)?;
-        let limit = self.limit;
+        // Records of kinds that are never exported stay: the export does not carry them.
+        let kept: Vec<Record> = self
+            .records(&Filter {
+                all: true,
+                ..Filter::default()
+            })?
+            .into_iter()
+            .filter(|r| !crate::export::exported(cfg, &r.kind))
+            .collect();
+        let mut all = records.to_vec();
+        all.extend(kept.iter().cloned());
+        self.check_after(cfg, areas, &all)?;
+        let ix = self.ix.clone();
+        let unexported: Vec<String> = cfg
+            .kinds
+            .iter()
+            .filter(|(_, d)| !d.export)
+            .map(|(k, _)| k.clone())
+            .collect();
         let tx = self.conn.transaction()?;
+        let list = format!(",{},", unexported.join(","));
+        tx.execute("DELETE FROM records WHERE instr(?1, ',' || kind || ',') = 0", [&list])?;
         tx.execute_batch(
-            "DELETE FROM links; DELETE FROM chunks; DELETE FROM chunks_fts; DELETE FROM versions; DELETE FROM records; DELETE FROM areas;",
+            "DELETE FROM links WHERE from_key NOT IN (SELECT key FROM records); \
+             DELETE FROM chunks_fts WHERE key NOT IN (SELECT key FROM records); \
+             DELETE FROM areas;",
         )?;
         for a in areas {
             Self::insert_area(&tx, a)?;
         }
         for r in records {
-            Self::insert_version(&tx, limit, r, None)?;
+            Self::insert_version(&tx, &ix, r, None)?;
         }
         tx.commit()?;
         Ok(())
@@ -622,7 +660,7 @@ impl Store {
     /// without numbers (records of other branches may share keys' numbers with this one).
     pub fn scratch(cfg: &Config, areas: &[Area], records: &[Record]) -> Result<Store> {
         let mut s = Store::in_memory(cfg)?;
-        let limit = s.limit;
+        let ix = s.ix.clone();
         let tx = s.conn.transaction()?;
         for a in areas {
             Self::insert_area(&tx, a)?;
@@ -630,7 +668,7 @@ impl Store {
         for r in records {
             let mut r = r.clone();
             r.number = None;
-            Self::insert_version(&tx, limit, &r, None)?;
+            Self::insert_version(&tx, &ix, &r, None)?;
         }
         tx.commit()?;
         Ok(s)

@@ -3,14 +3,14 @@ key = "spec-format"
 kind = "spec"
 area = "format"
 state = "active"
-version = "v-e89c10bc42d3f2ee"
-seq = 4
-base = "v-5e0a1d50e97bce54"
+version = "v-badcd0b4c1dec944"
+seq = 5
+base = "v-e89c10bc42d3f2ee"
 author = "agent"
 human = false
 adr = false
 title = "format spec"
-at = 2026-12-15
+at = 2026-12-16
 ```
 
 # Record format
@@ -24,3 +24,4 @@ at = 2026-12-15
 - Links: replaces (new decision to old; the old one gets state replaced and replaced_by), why (rule to decision), refs (record to code). No cycles.
 - cm's export is read as it is (lb init --cm, writes refused, no seal check) and imported with lb import --cm until cm moves to lorebook-core. (decisions 20, 43)
 - The version is a hash of the content and seals it: check finds edits made without lb. (decision 34)
+- A kind with export = false stays in the store only and survives sync. (decision 49)
