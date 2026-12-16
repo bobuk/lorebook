@@ -86,9 +86,19 @@ ALTER TABLE files ADD COLUMN size INTEGER NOT NULL DEFAULT -1;
 ALTER TABLE files ADD COLUMN mtime INTEGER NOT NULL DEFAULT -1;
 ";
 
+/// Translations a host keeps for its people (cm): language and text hash to text.
+const V4: &str = "
+CREATE TABLE translations (
+    lang TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    text TEXT NOT NULL,
+    PRIMARY KEY (lang, hash)
+);
+";
+
 /// The migrations of a store, oldest first.
 pub(crate) fn migrations() -> Migrations<'static> {
-    Migrations::new(vec![M::up(V1), M::up(V2), M::up(V3)])
+    Migrations::new(vec![M::up(V1), M::up(V2), M::up(V3), M::up(V4)])
 }
 
 #[cfg(test)]

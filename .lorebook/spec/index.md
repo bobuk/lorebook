@@ -3,14 +3,14 @@ key = "spec-index"
 kind = "spec"
 area = "index"
 state = "active"
-version = "v-da9c7a0f5287b24f"
-seq = 6
-base = "v-5032ee7f945a107a"
+version = "v-356786cad208b961"
+seq = 7
+base = "v-da9c7a0f5287b24f"
 author = "agent"
 human = false
 adr = false
 title = "index spec"
-at = 2026-12-15
+at = 2026-12-16
 ```
 
 # Index and search
@@ -24,3 +24,5 @@ at = 2026-12-15
 - Search: prefix or stem over title, kind fields and chunk; every-word chunks first, any-word ones fill the limit; 2 chunks per record. (decision 36)
 - lb context: area specs up to 60% of the budget, then up to 5 decisions (refs, query, newest), then query chunks; never over the budget. (decision 37)
 - Included memories: searched with this one, merged by score, keys name:KEY; read only. (decision 42)
+- Host API: number floor, retire and bring back, versions, journal, translation cache. (decision 47)
+- [search] language stems non-ASCII words; queries may carry other texts; search_records gives one hit per record. (decision 48)

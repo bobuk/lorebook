@@ -207,6 +207,7 @@ pub fn run(cli: Cli) -> Result<()> {
                 all,
                 limit,
                 per_record: 0,
+                also: Vec::new(),
             };
             if pending {
                 return git_cmd::search_pending(&o, dir, &c.store, &c.cfg, &q);
