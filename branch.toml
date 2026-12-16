@@ -1,0 +1,9 @@
+format = 1
+name = "translate-drafts-to-english-before-the"
+author = "Grigory Bakunov"
+created = "2026-12-16T00:52:56Z"
+base = "0e2f18fac38bae948d660fa79fd36e4a26d727d3"
+status = "open"
+head = "0e2f18fac38bae948d660fa79fd36e4a26d727d3"
+parent = "stage-6-release-crate-metadata-ci"
+parent_head = "0e2f18fac38bae948d660fa79fd36e4a26d727d3"

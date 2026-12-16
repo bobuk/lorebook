@@ -1,0 +1,1 @@
+Translate drafts to English before the release
