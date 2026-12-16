@@ -1,43 +1,45 @@
-> **Устарело в главном:** модель «файлы — правда» заменена на «SQLite — правда», см. `drafts/02-store.md` (решение 14). Остальное — команды, области, spruce — в силе.
+> Historical draft: papirus (`pp`) is now lorebook (`lb`, decision 32), `papirus.toml` is `lorebook.toml`, and the memory is in `.lorebook/`.
+>
+> **Out of date in its main idea:** the model "files are the truth" was replaced by "SQLite is the truth", see `drafts/02-store.md` (decision 14). The rest (commands, areas, spruce) still holds.
 
-# Papirus · часть 1: план
+# Papirus · part 1: the plan
 
-> Черновик для обсуждения (как `drafts/` в cm). Что решено по умолчанию — уже записано в `docs/memory/` как решения 1–13 и правится через вопросы ниже. Без ответа на вопрос — остаётся рекомендация.
+> A draft for discussion (as `drafts/` in cm). What is decided by default is already written into `docs/memory/` as decisions 1–13 and is changed through the questions below. A question without an answer keeps its recommendation.
 
-**TL;DR.** `pp` — это `cm memory` без daemon: память проекта живёт в репозитории файлами Markdown с TOML-шапкой, SQLite с FTS5 — только кэш для поиска, который собирается из файлов. Черновик записи = изменение на ветке, публикация = merge в main; историю версий даёт git. Виды записей и области настраиваются в `papirus.toml`, области привязываются к путям кода — так `pp context src/foo.rs` выдаёт агенту нужный кусок спецификации и решения. spruce — по желанию: `pp` видит задачу-ветку, её журнал и промпты, из которых появилось решение.
+**TL;DR.** `pp` is `cm memory` without the daemon: project memory lives in the repository as Markdown files with a TOML head; SQLite with FTS5 is only a search cache built from the files. A draft of a record = a change on a branch, publishing = a merge into main; git gives the history of versions. Kinds of records and areas are set in `papirus.toml`, and areas are tied to paths of code, so `pp context src/foo.rs` gives the agent the piece of the spec and the decisions it needs. spruce is optional: `pp` sees the task branch, its journal and the prompts a decision came from.
 
-## Как это устроено в cm (что я прочитал)
+## How it works in cm (what I read)
 
-- Крейт `cm-memory` (~6 тыс. строк): одно SQLite-хранилище на Проект — `areas`, `records`, `versions`, `links`, FTS5 (`surface` + `stems`), переводы, миграции.
-- Виды: decision (журнал, `d-NNNN`), spec (по одной на область), logic, map, lesson (cue/lesson/evidence), board_history (не выгружается). ADR — флаг решения.
-- Версии: pending → active → replaced/dropped; у pending есть carrier (Ticket или memory change); Train при landing публикует и выгружает `docs/memory/` байт в байт (`version`, `seq`, `base`, `history/<key>/<version>.md`).
-- Связи `replaces` и `why`, без петель; лимиты токенов (~10 000 на spec, ~300 на short).
-- Поиск: FTS5 + BM25 + префиксы + snowball-основы обоих языков, запрос переводится на английский моделью.
-- Handoff агенту: spec области + 3–5 ближайших решений. Бригадир раз в день «дефрагментирует» память и сверяет её с кодом.
-- CLI: `search`, `show`, `history`, `area`, `record` (внутри Run), `add`, `edit`, `import`, `adopt`, `discard`, lessons.
+- The crate `cm-memory` (~6 thousand lines): one SQLite store per Project with `areas`, `records`, `versions`, `links`, FTS5 (`surface` + `stems`), translations, migrations.
+- Kinds: decision (the journal, `d-NNNN`), spec (one per area), logic, map, lesson (cue/lesson/evidence), board_history (not exported). ADR is a flag on a decision.
+- Versions: pending → active → replaced/dropped; a pending one has a carrier (a Ticket or a memory change); at landing the Train publishes and exports `docs/memory/` byte for byte (`version`, `seq`, `base`, `history/<key>/<version>.md`).
+- Links `replaces` and `why`, no cycles; token limits (~10 000 for a spec, ~300 for short).
+- Search: FTS5 + BM25 + prefixes + Snowball stems of both languages; a model translates the query into English.
+- Handoff to an agent: the area spec + the 3–5 closest decisions. Once a day the Foreman "defragments" memory and checks it against the code.
+- CLI: `search`, `show`, `history`, `area`, `record` (inside a Run), `add`, `edit`, `import`, `adopt`, `discard`, lessons.
 
-## Главное отличие: файлы — правда, индекс — кэш
+## The main difference: files are the truth, the index is a cache
 
-В cm источник правды — хранилище daemon, а `docs/memory/` — выгрузка. Отсюда carriers, landing, `adopt`/`discard` «чужих» файлов, проверка базовой версии, папка `history/`. У `pp` нет daemon, поэтому всё переворачивается:
+In cm the source of truth is the daemon's store, and `docs/memory/` is an export. Hence carriers, landing, `adopt`/`discard` of "foreign" files, the check of the base version, the `history/` folder. `pp` has no daemon, so everything turns around:
 
 | cm | pp |
 |---|---|
-| хранилище SQLite — правда | файлы в `docs/memory/` — правда, `index.db` — кэш, удалил — пересобрался |
-| pending-версия на Ticket | изменение файла на ветке |
-| landing через Train | обычный merge (или `spruce merge`) |
-| `version`, `seq`, `base`, `history/` | `git log` файла; версия = хеш содержимого, считается, а не хранится |
-| «чужие» и правленые руками файлы | их нет: править руками — нормальный путь, `pp fmt` выравнивает |
-| перевод и дефрагментация моделью | в `pp` нет LLM: внешняя команда-хук и промпт-шаблоны для агента |
-| board_history | не берём |
+| the SQLite store is the truth | files in `docs/memory/` are the truth, `index.db` is a cache: delete it and it is rebuilt |
+| a pending version on a Ticket | a change of a file on a branch |
+| landing through the Train | an ordinary merge (or `spruce merge`) |
+| `version`, `seq`, `base`, `history/` | `git log` of the file; the version = a hash of the content, computed, not stored |
+| "foreign" and hand-edited files | there are none: editing by hand is a normal way, `pp fmt` evens it out |
+| translation and defragmentation by a model | `pp` has no LLM: an external hook command and prompt templates for the agent |
+| board_history | not taken |
 
-## Модель
+## The model
 
-- **Запись** = один файл. Поля шапки: `key`, `kind`, `area`, `state` (`active` / `replaced` / `draft`), `title`, `short` (необязательно — иначе первый абзац тела), `replaces`, `replaced_by`, `why`, `refs` (пути кода), `author`, `human`, `adr`, `at` (дата), плюс поля вида (у lesson — `cue`).
-- **Виды** задаются в `papirus.toml`: папка, шаблон ключа (`d-{number:04}`, `logic-{slug}`, `spec-{area}`), лимиты токенов, обязательные поля. По умолчанию — виды cm (decision, spec, logic, map, lesson); проект добавляет свои: `plan`, `runbook`, `glossary`, `adr`…
-- **Области** (`areas/<key>.md`): название, порядок, `parent` (иерархия для больших проектов) и `paths` — glob-ы кода, которые относятся к области.
-- **Связи**: `replaces` (новое решение → старое; у старого `pp` ставит `state = "replaced"` и `replaced_by`), `why` (правило → решение), `refs` (запись → код). Петли запрещены.
+- **A record** = one file. Head fields: `key`, `kind`, `area`, `state` (`active` / `replaced` / `draft`), `title`, `short` (optional: else the first paragraph of the body), `replaces`, `replaced_by`, `why`, `refs` (paths of code), `author`, `human`, `adr`, `at` (a date), plus the fields of the kind (a lesson has `cue`).
+- **Kinds** are set in `papirus.toml`: folder, key template (`d-{number:04}`, `logic-{slug}`, `spec-{area}`), token limits, required fields. By default, cm's kinds (decision, spec, logic, map, lesson); a project adds its own: `plan`, `runbook`, `glossary`, `adr`…
+- **Areas** (`areas/<key>.md`): title, order, `parent` (a hierarchy for large projects) and `paths`, the globs of the code that belongs to the area.
+- **Links**: `replaces` (a new decision → an old one; `pp` sets the old one's `state = "replaced"` and `replaced_by`), `why` (a rule → a decision), `refs` (a record → code). Cycles are forbidden.
 
-Пример решения:
+An example decision:
 
 ````markdown
 ```toml
@@ -58,140 +60,140 @@ at = 2026-12-15
 One record is one Markdown file with a TOML head in a fenced block. …
 ````
 
-Читаем и формат cm (`format = 1` его `docs/memory/`): поля `version`, `seq`, `base`, число в `at` принимаются, `history/` пропускается. `pp import --from cm` переносит память cm как есть.
+We also read cm's format (`format = 1` of its `docs/memory/`): the fields `version`, `seq`, `base` and a number in `at` are accepted, `history/` is skipped. `pp import --from cm` brings cm's memory over as it is.
 
-## Конфиг `papirus.toml`
+## The config `papirus.toml`
 
-В корне репозитория; `pp` ищет его вверх от текущей папки (как git). Пример — `papirus.toml` этого репозитория. Там же: корень памяти (`root = "docs/memory"`), язык записей и язык человека (для основ слов), кодировка токенизатора, виды, режим spruce, `[[include]]` для памяти соседних репозиториев.
+At the repository root; `pp` looks for it upwards from the current folder (as git does). Example: this repository's `papirus.toml`. It also holds: the root of the memory (`root = "docs/memory"`), the language of records and the person's language (for stems), the tokenizer's encoding, kinds, the spruce mode, `[[include]]` for the memory of neighbouring repositories.
 
-## Индекс и поиск
+## Index and search
 
-- SQLite (rusqlite, bundled) + FTS5, BM25, префиксы и snowball-основы языка записей и языка человека (как в cm).
-- Лежит в `<git common dir>/papirus/index.db` — общий для всех worktree, не коммитится; вне git — в кэше XDG.
-- Обновляется сам перед каждым чтением: сравнение (путь, mtime, размер) → хеш → переиндексация только изменённых файлов. Цель — `pp search` < 50 мс на тысяче записей.
-- Перевод запроса — опционально, внешней командой (`[translate] command = "..."`), результат кэшируется в индексе.
+- SQLite (rusqlite, bundled) + FTS5, BM25, prefixes and Snowball stems of the records' language and the person's language (as in cm).
+- It lives in `<git common dir>/papirus/index.db`, shared by all worktrees and not committed; outside git, in the XDG cache.
+- It updates itself before every read: compare (path, mtime, size) → hash → reindex only the files that changed. The goal: `pp search` under 50 ms on a thousand records.
+- Translating the query is optional, through an external command (`[translate] command = "..."`); the result is cached in the index.
 
-## Команды `pp`
+## `pp` commands
 
-Все с `--json`, неинтерактивные, с фиксированными кодами выхода (как у spruce), найденный корень можно задать `-C`.
+All with `--json`, non-interactive, with fixed exit codes (as spruce); the root found can be set with `-C`.
 
-| Команда | Что делает |
+| Command | What it does |
 |---|---|
-| `pp init [--from-cm PATH]` | `papirus.toml`, папки, блок в `AGENTS.md` |
-| `pp search Q [--kind] [--area] [--all]` | поиск; `--all` — и заменённые записи |
-| `pp show KEY` | запись целиком, со связями в обе стороны |
-| `pp area [KEY]` | список областей или область: spec + её решения |
-| `pp context PATH… \| --area A \| --query Q [--budget N]` | блок для агента: spec области + 3–5 ближайших решений, в пределах бюджета токенов |
-| `pp add --kind --area --title [--text\|--file] [--replaces] [--why] [--refs]` | новая запись; номер решения — сразу |
-| `pp edit KEY [--title] [--short] [--text\|--file]` | правка (или `$EDITOR`, если терминал) |
-| `pp history KEY` | версии из `git log`, с spruce — ветки и промпты |
-| `pp status` | что изменено в памяти на этой ветке против main |
-| `pp lint` | схема шапок, связи, петли, лимиты токенов, двойные номера, `refs` на несуществующий код; для CI |
-| `pp fmt [--check]` | приводит файлы к каноническому виду байт в байт |
-| `pp stale` | записи, чей код (`refs`, `paths` области) менялся после `at` |
-| `pp renumber` | разводит одинаковые номера решений, правит ссылки на них |
-| `pp import [--from cm\|adr\|md] PATH` | импорт: память cm, папка ADR (MADR/adr-tools), просто Markdown |
-| `pp lesson add --cue --text [--evidence]` | урок |
-| `pp agent install <claude\|codex\|…>` | блок в `AGENTS.md`, skill, по желанию хук, который подаёт `pp context` |
-| `pp defrag --prompt` | не правит сам: выдаёт задание агенту — что длинно, что дублируется, что противоречит |
-| `pp index [--rebuild]` | индекс вручную (обычно не нужно) |
+| `pp init [--from-cm PATH]` | `papirus.toml`, folders, the block in `AGENTS.md` |
+| `pp search Q [--kind] [--area] [--all]` | search; `--all` adds replaced records |
+| `pp show KEY` | the whole record, with links both ways |
+| `pp area [KEY]` | the list of areas, or an area: its spec and decisions |
+| `pp context PATH… \| --area A \| --query Q [--budget N]` | the block for an agent: the area spec + the 3–5 closest decisions, within a token budget |
+| `pp add --kind --area --title [--text\|--file] [--replaces] [--why] [--refs]` | a new record; a decision gets its number at once |
+| `pp edit KEY [--title] [--short] [--text\|--file]` | an edit (or `$EDITOR` in a terminal) |
+| `pp history KEY` | versions from `git log`; with spruce, branches and prompts |
+| `pp status` | what changed in memory on this branch against main |
+| `pp lint` | the schema of heads, links, cycles, token limits, double numbers, `refs` to code that does not exist; for CI |
+| `pp fmt [--check]` | brings files to their canonical form, byte for byte |
+| `pp stale` | records whose code (`refs`, the area's `paths`) changed after `at` |
+| `pp renumber` | separates equal decision numbers, fixes the links to them |
+| `pp import [--from cm\|adr\|md] PATH` | import: cm's memory, an ADR folder (MADR/adr-tools), plain Markdown |
+| `pp lesson add --cue --text [--evidence]` | a lesson |
+| `pp agent install <claude\|codex\|…>` | the block in `AGENTS.md`, a skill, optionally a hook that feeds `pp context` |
+| `pp defrag --prompt` | changes nothing itself: gives an agent the task (what is long, what repeats, what contradicts) |
+| `pp index [--rebuild]` | the index by hand (usually not needed) |
 
-Позже: `pp mcp` — MCP-сервер (stdio) с `search`/`show`/`context`/`add`.
+Later: `pp mcp`, an MCP server (stdio) with `search`/`show`/`context`/`add`.
 
-## Агенты
+## Agents
 
-- Агент читает: `pp context <файлы задачи>` перед работой, `pp search` перед тем, как менять поведение.
-- Агент пишет: `pp add` / `pp edit` — это обычные изменения файлов на его ветке, их видно в diff и ревью.
-- Блок «как пользоваться памятью» — только в `AGENTS.md`; если нет `CLAUDE.md`, `pp` создаёт его одной строкой `@AGENTS.md` (как в cm).
-- Короткие записи важнее полных: `pp lint` следит за лимитами, `pp defrag --prompt` — за порядком.
+- The agent reads: `pp context <the task's files>` before work, `pp search` before changing behaviour.
+- The agent writes: `pp add` / `pp edit` are ordinary changes of files on its branch, seen in the diff and the review.
+- The block "how to use memory" is only in `AGENTS.md`; if there is no `CLAUDE.md`, `pp` makes one with the single line `@AGENTS.md` (as in cm).
+- Short records matter more than complete ones: `pp lint` watches the limits, `pp defrag --prompt` the order.
 
-## Большие проекты
+## Large projects
 
-- Области с `parent` и `paths`: файл кода → область → её spec и решения. Без этого `pp context` в монорепозитории бесполезен.
-- Несколько корней памяти: вложенные `papirus.toml` (подпроекты монорепо) и `[[include]]` соседних репозиториев; `pp search --everywhere`.
-- `pp stale` и `pp lint` — дешёвая замена ежедневной сверке Бригадира: что устарело, видно без LLM.
-- Документация, не только решения: `plan`, `runbook`, `glossary` — те же файлы, тот же поиск, те же связи.
+- Areas with `parent` and `paths`: a code file → an area → its spec and decisions. Without this, `pp context` in a monorepo is useless.
+- Several memory roots: nested `papirus.toml` files (subprojects of a monorepo) and `[[include]]` of neighbouring repositories; `pp search --everywhere`.
+- `pp stale` and `pp lint` are a cheap replacement for the Foreman's daily check: what is out of date is visible without an LLM.
+- Documentation, not only decisions: `plan`, `runbook`, `glossary` are the same files, the same search, the same links.
 
-## spruce (по желанию)
+## spruce (optional)
 
-Включается сам, если в репозитории есть `.spruce/` и `pp` собран с feature `spruce` (через `spruce-vcs-core`, без вызова бинаря).
+It turns on by itself when the repository has `.spruce/` and `pp` is built with the feature `spruce` (through `spruce-vcs-core`, without calling the binary).
 
-1. **Ветка = задача.** `pp status` знает задачу и сравнивает с `origin/main`.
-2. **Описание ветки.** `pp desc` даёт раздел «Memory: d-0014 new, spec-index changed» для `spruce desc --append`; squash-коммит в main несёт его.
-3. **Происхождение.** `pp why KEY` → коммит → задача → шаг журнала → промпт, из которого появилось решение (через `Repo::why` на строке шапки).
-4. **Поиск по журналу.** `pp search --journal` добавляет промпты и ответы агентов: «почему так» часто есть в разговоре, а не в решении.
-5. **Уроки из сессий.** `pp lesson add --from-session S` заполняет evidence ссылкой на сессию.
-6. **Номера при параллельных ветках.** Две ветки с новым `d-0014.md` дают add/add-конфликт при `spruce merge`; после `spruce pull` — `pp renumber`.
+1. **A branch = a task.** `pp status` knows the task and compares with `origin/main`.
+2. **The branch description.** `pp desc` gives a section "Memory: d-0014 new, spec-index changed" for `spruce desc --append`; the squash commit on main carries it.
+3. **Origin.** `pp why KEY` → commit → task → journal step → the prompt the decision came from (through `Repo::why` on a line of the head).
+4. **Search in the journal.** `pp search --journal` adds the agents' prompts and replies: "why is it so" is often in the conversation, not in the decision.
+5. **Lessons from sessions.** `pp lesson add --from-session S` fills the evidence with a link to the session.
+6. **Numbers on parallel branches.** Two branches with a new `d-0014.md` give an add/add conflict at `spruce merge`; after `spruce pull`, `pp renumber`.
 
-## Архитектура
+## Architecture
 
 ```
-crates/papirus-core    формат, конфиг, модель, индекс, поиск, lint, context; без stdout и env (как spruce-vcs-core)
-crates/papirus-spruce  мост к spruce-vcs-core (feature `spruce`)
-crates/papirus         бинарь `pp`: clap, вывод, коды выхода
+crates/papirus-core    format, config, model, index, search, lint, context; no stdout and no env (as spruce-vcs-core)
+crates/papirus-spruce  the bridge to spruce-vcs-core (feature `spruce`)
+crates/papirus         the `pp` binary: clap, output, exit codes
 ```
 
-Библиотеки: `rusqlite` (bundled, FTS5), `rusqlite_migration`, `rust-stemmers`, `tiktoken-rs`, `toml_edit` (детерминированная запись шапки), `pulldown-cmark` (первый абзац, ссылки), `globset`, `clap`, `serde`; git — подпроцессом, как в spruce. Тесты — `insta`, `rstest`, `proptest` (запись → чтение → запись байт в байт).
+Libraries: `rusqlite` (bundled, FTS5), `rusqlite_migration`, `rust-stemmers`, `tiktoken-rs`, `toml_edit` (deterministic writing of the head), `pulldown-cmark` (first paragraph, links), `globset`, `clap`, `serde`; git as a subprocess, as in spruce. Tests: `insta`, `rstest`, `proptest` (write → read → write byte for byte).
 
-## Этапы
+## Stages
 
-1. **Формат.** Workspace, чтение/запись записей и `papirus.toml`, `pp init/show/area/add/edit/fmt/lint`. Критерий: память самого papirus проходит `pp lint` и `pp fmt --check`.
-2. **Поиск.** Индекс, основы, токены; `pp search`, `pp context`. Критерий: на копии `cm/docs/memory` (600+ записей) поиск находит то же, что `cm memory search`.
-3. **Git.** `pp history/status/stale/renumber`, импорт из cm и ADR.
-4. **Агенты.** `pp agent install`, skill, хук, `pp defrag --prompt`; потом `pp mcp`.
-5. **spruce.** Feature `spruce`, `pp why`, `pp desc`, `--journal`, уроки из сессий.
+1. **Format.** The workspace, reading and writing records and `papirus.toml`, `pp init/show/area/add/edit/fmt/lint`. Check: papirus's own memory passes `pp lint` and `pp fmt --check`.
+2. **Search.** Index, stems, tokens; `pp search`, `pp context`. Check: on a copy of `cm/docs/memory` (600+ records) search finds what `cm memory search` finds.
+3. **Git.** `pp history/status/stale/renumber`, import from cm and ADR.
+4. **Agents.** `pp agent install`, a skill, a hook, `pp defrag --prompt`; then `pp mcp`.
+5. **spruce.** The feature `spruce`, `pp why`, `pp desc`, `--journal`, lessons from sessions.
 
-## Как ведём документацию papirus
+## How papirus's documentation is kept
 
-С этого черновика — в самом papirus: `papirus.toml` + `docs/memory/` (области, spec, решения, план `plans/roadmap.md`). Пока `pp` нет, файлы пишутся руками в его формате; когда появится этап 1, первая проверка — `pp lint` по ним. Обсуждения — в `drafts/` на русском, итог — решения на простом английском (как в cm). Решение, которое меняет другое, ставит тому `state = "replaced"`.
+From this draft on, in papirus itself: `papirus.toml` + `docs/memory/` (areas, specs, decisions, the plan `plans/roadmap.md`). Until `pp` exists, the files are written by hand in its format; when stage 1 is there, the first check is `pp lint` over them. Discussions are in `drafts/` in Russian, the result is decisions in simple English (as in cm). A decision that changes another one sets that one's `state = "replaced"`.
 
-## Вопросы
+## Questions
 
 :::question
-Язык записей памяти
+The language of memory records
 
-- [ ] Простой английский, как в cm; поиск понимает и русский запрос (основы обоих языков), черновики — по-русски
-- [ ] По-русски
-- [ ] Язык задаёт каждый проект в `papirus.toml`, для papirus — английский
+- [ ] Simple English, as in cm; search also understands a Russian query (stems of both languages), drafts are in Russian
+- [ ] Russian
+- [ ] Each project sets the language in `papirus.toml`; English for papirus
 
-Recommended: Язык задаёт каждый проект в `papirus.toml`, для papirus — английский
+Recommended: Each project sets the language in `papirus.toml`; English for papirus
 :::
 
 :::question
-Номера решений при параллельной работе
+Decision numbers in parallel work
 
-- [ ] Номер сразу при `pp add` (выше всех в дереве и в main); совпадение ловят `pp lint` и add/add-конфликт, разводит `pp renumber`
-- [ ] На ветке ключ `new-<slug>`, номер даёт `pp seal` перед merge (`spruce finish` или CI)
-- [ ] Без номеров: короткие id из хеша
+- [ ] The number at once at `pp add` (above every number in the tree and in main); a clash is caught by `pp lint` and an add/add conflict, and `pp renumber` separates them
+- [ ] On a branch the key is `new-<slug>`; `pp seal` gives the number before the merge (`spruce finish` or CI)
+- [ ] No numbers: short ids from a hash
 
-Recommended: Номер сразу при `pp add` (выше всех в дереве и в main); совпадение ловят `pp lint` и add/add-конфликт, разводит `pp renumber`
+Recommended: The number at once at `pp add` (above every number in the tree and in main); a clash is caught by `pp lint` and an add/add conflict, and `pp renumber` separates them
 :::
 
 :::question
-Отношения с cm
+The relation to cm
 
-- [ ] `pp` читает память cm и импортирует её; что делать с `cm-memory` — решим, когда papirus-core дозреет
-- [ ] Сразу проектировать papirus-core как замену `cm-memory` (cm будет хранить память в файлах через papirus)
-- [ ] Независимые проекты, совместимость с cm не нужна
+- [ ] `pp` reads cm's memory and imports it; what to do with `cm-memory` is decided when papirus-core is mature
+- [ ] Design papirus-core at once as the replacement of `cm-memory` (cm will keep its memory in files through papirus)
+- [ ] Independent projects, no compatibility with cm needed
 
-Recommended: `pp` читает память cm и импортирует её; что делать с `cm-memory` — решим, когда papirus-core дозреет
+Recommended: `pp` reads cm's memory and imports it; what to do with `cm-memory` is decided when papirus-core is mature
 :::
 
 :::question
-Как подключать spruce
+How to connect spruce
 
-- [ ] Cargo feature `spruce` через библиотеку `spruce-vcs-core`, по умолчанию включена; работает, только если в репо есть `.spruce/`
-- [ ] Вызывать бинарь `spruce --json` подпроцессом, без зависимости при сборке
-- [ ] Feature выключена по умолчанию
+- [ ] The cargo feature `spruce` through the library `spruce-vcs-core`, on by default; it works only when the repo has `.spruce/`
+- [ ] Call the `spruce --json` binary as a subprocess, with no build dependency
+- [ ] The feature off by default
 
-Recommended: Cargo feature `spruce` через библиотеку `spruce-vcs-core`, по умолчанию включена; работает, только если в репо есть `.spruce/`
+Recommended: The cargo feature `spruce` through the library `spruce-vcs-core`, on by default; it works only when the repo has `.spruce/`
 :::
 
 :::question
-Где хранить индекс
+Where to keep the index
 
-- [ ] `<git common dir>/papirus/index.db` — один на все worktree; вне git — кэш XDG
-- [ ] `.papirus/index.db` в корне, в `.gitignore`
+- [ ] `<git common dir>/papirus/index.db`, one for all worktrees; outside git, the XDG cache
+- [ ] `.papirus/index.db` at the root, in `.gitignore`
 
-Recommended: `<git common dir>/papirus/index.db` — один на все worktree; вне git — кэш XDG
+Recommended: `<git common dir>/papirus/index.db`, one for all worktrees; outside git, the XDG cache
 :::

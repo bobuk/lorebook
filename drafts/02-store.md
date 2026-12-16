@@ -1,80 +1,82 @@
-# Papirus · часть 2: хранилище — правда
+> Historical draft: papirus (`pp`) is now lorebook (`lb`, decision 32), and `.papirus/` is `.lorebook/`.
 
-> Заменяет главную идею части 1. Записано как решения 14–19; решения 3, 4, 6, 8, 12 помечены `replaced`. Без ответа на вопрос — остаётся рекомендация.
+# Papirus · part 2: the store is the truth
 
-**TL;DR.** Правда — SQLite-хранилище, как в cm. В нём записи уже нарезаны на кусочки с подсчитанными токенами, и агент получает только нужные кусочки точечными запросами. Текстовая выгрузка в git — только транспорт между машинами и ветками: агент её не открывает, а `pp check` не пропускает файлы, которые записал не `pp`. Черновик записи едет с веткой, при merge в main он становится активным сам, без отдельного шага landing.
+> Replaces the main idea of part 1. Recorded as decisions 14–19; decisions 3, 4, 6, 8 and 12 are marked `replaced`. A question without an answer keeps its recommendation.
 
-## Зачем
+**TL;DR.** The truth is a SQLite store, as in cm. In it, records are already cut into pieces with counted tokens, and the agent gets only the pieces it needs, through pointed queries. The text export in git is only transport between machines and branches: the agent does not open it, and `pp check` does not let through files that `pp` did not write. A draft of a record travels with its branch; on a merge into main it becomes active by itself, with no separate landing step.
 
-В больших проектах агент, который читает `.md`, забивает себе контекст. Хранилище отдаёт ровно столько, сколько спросили: кусочек, `short` или бюджет в N токенов. Чтение и запись — только через `pp`.
+## Why
 
-## Кусочки (решение 15)
+In large projects an agent that reads `.md` files fills up its context. The store gives exactly as much as was asked for: a piece, the `short` part, or a budget of N tokens. Reading and writing go only through `pp`.
 
-- Каждая версия записи при записи режется на кусочки: `short`, каждый раздел тела (по заголовку), каждый пункт spec области. У кусочка есть запись, позиция, вид и число токенов.
-- Ответ любой команды — кусочки с адресом `KEY#n` и числом токенов:
-  - `pp search deploy` → 5 кусочков по ~60 токенов, а не 5 записей целиком;
-  - `pp show d-0014` → только `short`; `pp show d-0014#2` → второй кусочек; `--full` — вся запись;
-  - `pp context src/train.rs --budget 1500` → пункты spec области, потом ближайшие кусочки решений, пока бюджет не кончится.
-- FTS5 строится по кусочкам, поэтому BM25 ранжирует кусочки, а не записи.
+## Pieces (decision 15)
 
-## Где живёт хранилище (решение 17)
+- Every version of a record is cut into pieces when it is written: `short`, each section of the body (by heading), each bullet of an area spec. A piece has its record, position, kind and token count.
+- The answer of every command is pieces, with an address `KEY#n` and a token count:
+  - `pp search deploy` → 5 pieces of ~60 tokens, not 5 whole records;
+  - `pp show d-0014` → only `short`; `pp show d-0014#2` → the second piece; `--full` → the whole record;
+  - `pp context src/train.rs --budget 1500` → the bullets of the area spec, then the closest pieces of decisions, until the budget runs out.
+- FTS5 is built over the pieces, so BM25 ranks pieces, not records.
 
-- `<git common dir>/papirus/store.db`: одно на клон, общее для всех его worktree, в режиме WAL. Параллельные агенты в разных worktree пишут в одно хранилище и видят черновики друг друга.
-- Вне git — в папке данных XDG.
-- Схема — как в `cm-memory`: `areas`, `records`, `versions` (с carrier), `links`, плюс `chunks` и FTS по ним, миграции через `rusqlite_migration`. Без `translations` и `board_history`.
+## Where the store lives (decision 17)
 
-## Как память ездит (решения 14, 16, 18)
+- `<git common dir>/papirus/store.db`: one per clone, shared by all its worktrees, in WAL mode. Parallel agents in different worktrees write to one store and see each other's drafts.
+- Outside git, in the XDG data folder.
+- The schema is as in `cm-memory`: `areas`, `records`, `versions` (with carrier), `links`, plus `chunks` and FTS over them, migrations through `rusqlite_migration`. No `translations` and no `board_history`.
 
-Daemon нет, а агенты работают на разных машинах. Поэтому общим остаётся git, и выгрузка нужна как транспорт.
+## How memory travels (decisions 14, 16, 18)
 
-1. Агент на ветке `task-x` делает `pp add`. Версия попадает в хранилище как pending с carrier = ветка, и сразу в выгрузку этой ветки. Агент коммитит её вместе с кодом.
-2. Ветка уходит на другую машину. Там `pp sync` видит в выгрузке ветки незнакомые версии и заносит их как pending.
-3. Merge в main (git или `spruce merge`). Версия теперь в выгрузке main, значит она активна. Отдельный landing не нужен: «активна» = «есть в main», «pending» = «есть только в ветке».
-4. Номера: решение получает номер при `pp add`. Если main за это время занял тот же номер, то при вливании main в ветку (`git merge`, `spruce pull`) `pp sync` перенумеровывает решения этой ветки и правит ссылки на них. main всегда прав.
-5. Хранилище можно пересобрать из выгрузки любого коммита: сначала всё проверяется, потом подменяется (как решение 113 в cm).
+There is no daemon, and agents work on different machines. So git stays the shared thing, and the export is needed as transport.
 
-Выгрузка детерминирована до байта, по файлу на запись: git сливает её по строкам, а при переписке пунктов spec конфликт будет только на тех строках, которые правили оба. В шапке есть `version` и `base`, и правка устаревшей версии отклоняется.
+1. An agent on branch `task-x` runs `pp add`. The version goes into the store as pending with carrier = the branch, and at once into that branch's export. The agent commits it together with the code.
+2. The branch goes to another machine. There `pp sync` sees versions it does not know in the branch's export and takes them in as pending.
+3. A merge into main (git or `spruce merge`). The version is now in main's export, so it is active. No separate landing is needed: "active" = "in main", "pending" = "only in the branch".
+4. Numbers: a decision gets its number at `pp add`. If main has taken the same number meanwhile, then when main is merged into the branch (`git merge`, `spruce pull`), `pp sync` renumbers this branch's decisions and fixes the links to them. main is always right.
+5. The store can be rebuilt from the export of any commit: everything is checked first, then swapped in (as cm's decision 113).
 
-## Что ещё изменилось
+The export is deterministic to the byte, one file per record: git merges it line by line, and when spec bullets are rewritten, a conflict comes only on the lines both sides changed. The head has `version` and `base`, and an edit of an out-of-date version is refused.
 
-- Только агенты: записи и поиск на английском, без перевода и без русских основ (решение 19).
-- `pp fmt` больше нет. Есть `pp check` — выгрузка совпадает с тем, что записало бы хранилище; для CI и перед `spruce finish`.
-- `pp sync` — новая команда: хранилище догоняет выгрузки main и веток worktree. Остальные команды вызывают её сами, когда HEAD сдвинулся.
-- `pp agent install` прячет папку выгрузки от поиска агентов (файл `.ignore`, правило в `AGENTS.md`).
+## What else changed
 
-## Вопросы
+- Agents only: records and search in English, with no translation and no Russian stems (decision 19).
+- `pp fmt` is gone. There is `pp check`: the export matches what the store would write; for CI and before `spruce finish`.
+- `pp sync` is a new command: the store catches up with the exports of main and of the worktrees' branches. Other commands call it themselves when HEAD has moved.
+- `pp agent install` hides the export folder from agents' search (a `.ignore` file and a rule in `AGENTS.md`).
+
+## Questions
 
 :::question
-Где лежит выгрузка
+Where the export lives
 
-Это транспорт, агент её не читает. Чем меньше она попадается ему на глаза, тем лучше.
+It is transport; the agent does not read it. The less it comes into the agent's view, the better.
 
-- [ ] `.papirus/` в корне репозитория (скрытая папка), плюс `.ignore` для `rg` и правило в `AGENTS.md`
-- [ ] `docs/memory/`, как в cm
-- [ ] Вне дерева, в refs `refs/papirus/*` (как журнал spruce): дерево чистое, но память не привязана к коммиту кода и не сливается обычным merge
+- [ ] `.papirus/` at the repository root (a hidden folder), plus `.ignore` for `rg` and a rule in `AGENTS.md`
+- [ ] `docs/memory/`, as in cm
+- [ ] Outside the tree, in refs `refs/papirus/*` (as spruce's journal): the tree stays clean, but memory is not tied to the commit of the code and is not merged by an ordinary merge
 
-Recommended: `.papirus/` в корне репозитория (скрытая папка), плюс `.ignore` для `rg` и правило в `AGENTS.md`
+Recommended: `.papirus/` at the repository root (a hidden folder), plus `.ignore` for `rg` and a rule in `AGENTS.md`
 :::
 
 :::question
-Видны ли черновики чужих веток в поиске
+Are other branches' drafts visible in search
 
-Хранилище общее для worktree одной машины, поэтому чужие черновики в нём уже есть.
+The store is shared by the worktrees of one machine, so other branches' drafts are already in it.
 
-- [ ] Не видны по умолчанию; `--pending` показывает их с пометкой ветки; `pp add` предупреждает, если чужой черновик на ту же тему уже есть
-- [ ] Видны всегда, с пометкой ветки
-- [ ] Не видны никогда
+- [ ] Hidden by default; `--pending` shows them marked with their branch; `pp add` warns when another branch already has a draft on the same topic
+- [ ] Always visible, marked with their branch
+- [ ] Never visible
 
-Recommended: Не видны по умолчанию; `--pending` показывает их с пометкой ветки; `pp add` предупреждает, если чужой черновик на ту же тему уже есть
+Recommended: Hidden by default; `--pending` shows them marked with their branch; `pp add` warns when another branch already has a draft on the same topic
 :::
 
 :::question
-Как резать записи
+How to cut records
 
-- [ ] `short` + разделы по заголовкам + пункты spec; длинный раздел без заголовков режется по абзацам до ~300 токенов
-- [ ] Только по абзацам, фиксированного размера
+- [ ] `short` + sections by heading + spec bullets; a long section without headings is cut by paragraphs up to ~300 tokens
+- [ ] Only by paragraphs, of a fixed size
 
-Recommended: `short` + разделы по заголовкам + пункты spec; длинный раздел без заголовков режется по абзацам до ~300 токенов
+Recommended: `short` + sections by heading + spec bullets; a long section without headings is cut by paragraphs up to ~300 tokens
 :::
 
-Из части 1 открытым остаётся вопрос о способе подключения spruce; отношения с cm решены: papirus-core заменит `cm-memory` (решение 20). Вопросы о языке, номерах и месте индекса закрыты решениями 16, 17 и 19.
+From part 1, the question of how to connect spruce stays open; the relation to cm is settled: papirus-core will replace `cm-memory` (decision 20). The questions about language, numbers and the place of the index are closed by decisions 16, 17 and 19.
