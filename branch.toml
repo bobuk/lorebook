@@ -4,6 +4,14 @@ author = "Grigory Bakunov"
 created = "2026-12-16T00:20:16Z"
 base = "0604191a10e4b918a18f591985bb133ce9c3ce5d"
 status = "open"
-head = "0604191a10e4b918a18f591985bb133ce9c3ce5d"
+head = "bd287a67c3f2dbb8010c06ce5669bc2c340aa5ff"
+ready_head = "bd287a67c3f2dbb8010c06ce5669bc2c340aa5ff"
 parent = "cm-parity-1-library-basics-cm-needs"
 parent_head = "0604191a10e4b918a18f591985bb133ce9c3ce5d"
+
+[[revisions]]
+n = 1
+head = "bd287a67c3f2dbb8010c06ce5669bc2c340aa5ff"
+base = "c138ddf8da1dd135d7bbb9e4c78d06e42122d315"
+time = "2026-12-16T00:21:32Z"
+desc = "e8491e4a41d28726"
