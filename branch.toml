@@ -1,0 +1,9 @@
+format = 1
+name = "stage-6-release-crate-metadata-ci"
+author = "Grigory Bakunov"
+created = "2026-12-16T00:42:06Z"
+base = "5039b64bcf9ff1a29b5984843267d3c5a18a9ea5"
+status = "open"
+head = "5039b64bcf9ff1a29b5984843267d3c5a18a9ea5"
+parent = "cm-parity-3-lessons-with-cues"
+parent_head = "5039b64bcf9ff1a29b5984843267d3c5a18a9ea5"

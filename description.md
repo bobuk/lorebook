@@ -1,0 +1,1 @@
+Stage 6: release: crate metadata, CI, release workflow, install.sh
