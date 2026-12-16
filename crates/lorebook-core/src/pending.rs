@@ -174,6 +174,7 @@ fn record_id(tx: &Transaction, key: &str) -> Result<Option<i64>> {
 impl Store {
     /// Writes a draft on its carrier, or replaces that carrier's draft of the same record.
     pub fn propose(&mut self, cfg: &Config, p: &Proposal) -> Result<DraftRef> {
+        let tx = self.write()?;
         if p.carrier.is_empty() {
             return Err(Error::Rule("a draft needs a carrier".into()));
         }
@@ -255,7 +256,6 @@ impl Store {
             refs: draft.refs.clone(),
         })
         .unwrap_or_default();
-        let tx = self.conn.transaction()?;
         let rid = match record_id(&tx, &key)? {
             Some(id) => id,
             None => {
@@ -373,6 +373,7 @@ impl Store {
     /// fixed in every link and draft), replaced records are marked. Returns the export
     /// files that changed.
     pub fn land(&mut self, cfg: &Config, carriers: &[String]) -> Result<Landing> {
+        let tx = self.write()?;
         let before = self.export_map(cfg)?;
         let ix: Ix = self.ix.clone();
         let mut landing = Landing::default();
@@ -382,7 +383,6 @@ impl Store {
                 floors.insert(k.clone(), self.number_floor(k)?);
             }
         }
-        let tx = self.conn.transaction()?;
         for carrier in carriers {
             let drafts: Vec<(i64, i64)> = {
                 let mut st = tx.prepare(

@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use rusqlite::{Connection, OptionalExtension, Transaction, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use serde::Serialize;
 
 use crate::chunk::{Chunk, ChunkKind, cut};
@@ -168,6 +168,14 @@ impl Store {
         Self::init(Connection::open_in_memory()?, cfg)
     }
 
+    /// A write transaction that takes the store's write lock at once (IMMEDIATE), before
+    /// anything is read: a writer that reads, checks and then writes (the next number, a base
+    /// version) sees no other writer's change in between, and a second process waits for the
+    /// lock (the busy timeout) instead of failing on its own stale snapshot.
+    pub(crate) fn write(&self) -> Result<Transaction<'_>> {
+        Ok(Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?)
+    }
+
     fn init(mut conn: Connection, cfg: &Config) -> Result<Store> {
         conn.busy_timeout(std::time::Duration::from_secs(10))?;
         conn.pragma_update(None, "foreign_keys", true)?;
@@ -210,7 +218,7 @@ impl Store {
         }
         let lang = self.ix.lang.clone();
         let mark = self.fts_mark();
-        let tx = self.conn.transaction()?;
+        let tx = self.write()?;
         tx.execute("DELETE FROM chunks_fts", [])?;
         for (key, title, chunks) in &rows {
             Self::index(&tx, key, title, chunks, lang.as_deref())?;
@@ -444,6 +452,7 @@ impl Store {
 
     /// Writes an area, new or changed.
     pub fn put_area(&mut self, a: Area) -> Result<()> {
+        let tx = self.write()?;
         if a.key.is_empty() || !a.key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
             return Err(Error::Rule(format!(
                 "«{}» is not an area key: use letters, digits, - and _",
@@ -455,7 +464,6 @@ impl Store {
         {
             return Err(Error::Rule(format!("the parent area {p} does not exist")));
         }
-        let tx = self.conn.transaction()?;
         Self::insert_area(&tx, &a)?;
         tx.commit()?;
         Ok(())
@@ -464,6 +472,7 @@ impl Store {
     /// Adds a record (decisions 4, 16): a decision gets the next number at once; the records
     /// it replaces become replaced.
     pub fn add(&mut self, cfg: &Config, n: New) -> Result<Change> {
+        let tx = self.write()?;
         let def = cfg.kind(&n.kind)?;
         let template = def.key_template();
         let (key, number) = match template.var {
@@ -541,7 +550,6 @@ impl Store {
         all.push(r.clone());
         self.check_after(cfg, &self.areas()?, &all)?;
         let ix = self.ix.clone();
-        let tx = self.conn.transaction()?;
         for o in &replaced {
             tx.execute(
                 "UPDATE records SET state = 'replaced', replaced_by = ?2 WHERE key = ?1",
@@ -556,6 +564,7 @@ impl Store {
     /// Changes a record on its current version `base` (decision 18): a new version, or the
     /// same one when nothing changed.
     pub fn edit(&mut self, cfg: &Config, key: &str, base: &str, e: Edit) -> Result<Change> {
+        let tx = self.write()?;
         let cur = self.record(key)?;
         if cur.version != base {
             return Err(Error::Stale {
@@ -614,7 +623,6 @@ impl Store {
         all.push(r.clone());
         self.check_after(cfg, &self.areas()?, &all)?;
         let ix = self.ix.clone();
-        let tx = self.conn.transaction()?;
         Self::insert_version(&tx, &ix, &r, None)?;
         tx.commit()?;
         Ok(Change {
@@ -626,6 +634,7 @@ impl Store {
     /// Makes the store anew from a whole memory (decision 14): everything is checked first,
     /// then swapped in one transaction; on a fatal problem the store stays as it was.
     pub fn load(&mut self, cfg: &Config, areas: &[Area], records: &[Record]) -> Result<()> {
+        let tx = self.write()?;
         // Records of kinds that are never exported stay: the export does not carry them.
         let kept: Vec<Record> = self
             .records(&Filter {
@@ -647,7 +656,6 @@ impl Store {
             .collect();
         // Drafts on carriers are not in the export either: they are put back.
         let drafts = self.take_drafts()?;
-        let tx = self.conn.transaction()?;
         let list = format!(",{},", unexported.join(","));
         tx.execute("DELETE FROM records WHERE instr(?1, ',' || kind || ',') = 0", [&list])?;
         tx.execute("DELETE FROM versions WHERE carrier IS NOT NULL", [])?;
@@ -714,7 +722,7 @@ impl Store {
 
     /// Remembers export files; `replace` forgets every other file.
     pub fn remember_files(&mut self, files: &BTreeMap<String, FileState>, replace: bool) -> Result<()> {
-        let tx = self.conn.transaction()?;
+        let tx = self.write()?;
         if replace {
             tx.execute("DELETE FROM files", [])?;
         }

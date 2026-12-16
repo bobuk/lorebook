@@ -3,9 +3,9 @@ key = "plan-cm"
 kind = "plan"
 area = "product"
 state = "active"
-version = "v-af741fa5397418a2"
-seq = 4
-base = "v-97cc39a9a8c690ac"
+version = "v-092bf0546cc8a441"
+seq = 5
+base = "v-af741fa5397418a2"
 author = "agent"
 human = false
 adr = false
@@ -43,3 +43,4 @@ What lorebook-core must offer before cm drops cm-memory (decision 20), from a re
 
 - cm writes its export with lb's format in .lorebook/ (decision 21), imported once with lb import --cm; cm's history/ folder is not carried (git keeps it).
 - cm's handoff becomes lb context with a budget.
+- cm depends on the published lorebook-core (0.1.1 or newer: parallel writers are safe, decision 53), and drops its own lock around lesson numbers.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Writers in parallel on one store: every write takes the store's write lock before it reads, so numbers (with a
+  floor) are given each once and in turn, one of several edits on the same base goes through, and a second writer
+  waits instead of failing with "database is locked".
+
 ## 0.1.0
 
 The first release.
