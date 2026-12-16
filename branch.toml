@@ -3,11 +3,11 @@ name = "stage-4-agents-lb-agent-install-skill"
 author = "Grigory Bakunov"
 created = "2026-12-15T23:30:42Z"
 base = "03d3c8ec23bd96902ba5f59a3015d00ad271c219"
-status = "open"
+status = "merged"
 head = "700ae2b18a48f2e00b50136f871498ef8483d2e5"
 ready_head = "700ae2b18a48f2e00b50136f871498ef8483d2e5"
-parent = "stage-3b-include-other-repositories"
-parent_head = "03d3c8ec23bd96902ba5f59a3015d00ad271c219"
+merged_as = "3fd85ebc6ae15db6a0a50c978a0cd5a35b9adb3d"
+merged_by = "Grigory Bakunov <bobuk@rubedo.cloud>"
 
 [[revisions]]
 n = 1
