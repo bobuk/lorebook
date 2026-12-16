@@ -3,11 +3,11 @@ name = "cm-parity-2-drafts-on-carriers-and"
 author = "Grigory Bakunov"
 created = "2026-12-16T00:20:16Z"
 base = "0604191a10e4b918a18f591985bb133ce9c3ce5d"
-status = "open"
+status = "merged"
 head = "bd287a67c3f2dbb8010c06ce5669bc2c340aa5ff"
 ready_head = "bd287a67c3f2dbb8010c06ce5669bc2c340aa5ff"
-parent = "cm-parity-1-library-basics-cm-needs"
-parent_head = "0604191a10e4b918a18f591985bb133ce9c3ce5d"
+merged_as = "232bd5dea5fe6a56b0271a781cd4a04e401bb30b"
+merged_by = "Grigory Bakunov <bobuk@rubedo.cloud>"
 
 [[revisions]]
 n = 1
