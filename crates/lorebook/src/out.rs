@@ -1,6 +1,6 @@
 //! The output of lb: short text for agents, or JSON with --json.
 
-use lorebook_core::{Area, Backlink, Chunk, Finding, Record, State, count};
+use lorebook_core::{Area, Backlink, Chunk, Finding, Hit, Record, State, count};
 use serde_json::Value;
 
 pub struct Out {
@@ -162,5 +162,21 @@ pub fn findings(f: &[Finding]) -> String {
         );
     }
     s += &format!("{} problems\n", f.len());
+    s
+}
+
+pub fn hit_list(hits: &[Hit]) -> String {
+    if hits.is_empty() {
+        return "nothing found".into();
+    }
+    let mut s = String::new();
+    for h in hits {
+        let mark = if h.state == State::Replaced { " (replaced)" } else { "" };
+        let under = h.heading.as_deref().map(|x| format!(" · {x}")).unwrap_or_default();
+        s += &format!(
+            "{}#{} {}{}{} · {}t\n{}\n\n",
+            h.key, h.n, h.title, mark, under, h.tokens, h.text
+        );
+    }
     s
 }

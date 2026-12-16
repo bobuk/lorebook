@@ -4,12 +4,12 @@ use std::io::Read as _;
 use std::path::Path;
 
 use anyhow::{Result, bail};
-use lorebook_core::{Area, Edit, Filter, INIT_TEXT, New, adopt, check, date_of_unix};
+use lorebook_core::{Area, Ask, Edit, Filter, INIT_TEXT, New, Query, adopt, check, date_of_unix};
 use serde_json::json;
 
-use crate::ctx::{CONFIG, Ctx, find, open, start};
+use crate::ctx::{CONFIG, Ctx, find, open, repo_relative, start};
 use crate::fail::Fail;
-use crate::out::{Out, area_list, area_show, chunk_one, findings, record_list, record_show};
+use crate::out::{Out, area_list, area_show, chunk_one, findings, hit_list, record_list, record_show};
 use crate::{AreaArgs, AreaCmd, Cli, Cmd, Text};
 
 fn today() -> String {
@@ -147,6 +147,50 @@ pub fn run(cli: Cli) -> Result<()> {
                     );
                 }
             }
+            Ok(())
+        }
+        Cmd::Search {
+            words,
+            kind,
+            area,
+            all,
+            limit,
+        } => {
+            let c = open(dir)?;
+            let hits = c.store.search(&Query {
+                text: words.join(" "),
+                kind,
+                areas: area,
+                all,
+                limit,
+                per_record: 0,
+            })?;
+            o.print(&json!({ "hits": hits }), &hit_list(&hits));
+            Ok(())
+        }
+        Cmd::Context {
+            paths,
+            area,
+            query,
+            budget,
+            decisions,
+        } => {
+            let c = open(dir)?;
+            let cwd = start(dir)?;
+            let mut rel = Vec::new();
+            for p in &paths {
+                let r = repo_relative(&c.repo, &cwd, p)
+                    .ok_or_else(|| Fail::new(2, format!("{} is outside {}", p.display(), c.repo.display())))?;
+                rel.push(r);
+            }
+            let ctx = c.store.context(&Ask {
+                paths: rel,
+                areas: area,
+                query,
+                budget,
+                decisions,
+            })?;
+            o.print(&json!(ctx), &ctx.render());
             Ok(())
         }
         Cmd::List { kind, area, all } => {

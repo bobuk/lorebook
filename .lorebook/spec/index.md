@@ -3,9 +3,9 @@ key = "spec-index"
 kind = "spec"
 area = "index"
 state = "active"
-version = "v-706534ad8bf50964"
-seq = 2
-base = "v-c83be4f15ee28e7d"
+version = "v-ffecdadc537ca9b1"
+seq = 3
+base = "v-706534ad8bf50964"
 author = "agent"
 human = false
 adr = false
@@ -23,3 +23,5 @@ at = 2026-12-15
 - `lb context` fills a token budget chunk by chunk: area spec bullets, then the closest decisions. (decisions 10, 15)
 - Goal: a query under 50 ms on a thousand records.
 - Until stage 3 every worktree has its own store in its git dir. (decision 35)
+- Search: prefix or stem over title, kind fields and chunk; every-word chunks first, any-word ones fill the limit; 2 chunks per record. (decision 36)
+- lb context: area specs up to 60% of the budget, then up to 5 decisions (refs, query, newest), then query chunks; never over the budget. (decision 37)

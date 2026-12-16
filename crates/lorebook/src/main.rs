@@ -41,6 +41,34 @@ pub enum Cmd {
         #[arg(long)]
         full: bool,
     },
+    /// Search chunks: every word by prefix or stem, the best chunks first.
+    Search {
+        #[arg(required = true)]
+        words: Vec<String>,
+        #[arg(long)]
+        kind: Option<String>,
+        #[arg(long)]
+        area: Vec<String>,
+        /// Replaced records too.
+        #[arg(long)]
+        all: bool,
+        #[arg(long, default_value_t = 8)]
+        limit: usize,
+    },
+    /// What to know before work: the specs of the areas of these files, the closest
+    /// decisions and chunks found for --query, inside --budget tokens.
+    Context {
+        paths: Vec<PathBuf>,
+        #[arg(long)]
+        area: Vec<String>,
+        #[arg(long)]
+        query: Option<String>,
+        #[arg(long, default_value_t = 1500)]
+        budget: usize,
+        /// At most this many decisions.
+        #[arg(long, default_value_t = 5)]
+        decisions: usize,
+    },
     /// The records, active ones unless --all.
     List {
         #[arg(long)]

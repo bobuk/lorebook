@@ -10,6 +10,7 @@ use serde::Serialize;
 use crate::chunk::{Chunk, ChunkKind, cut};
 use crate::config::{Config, slug};
 use crate::model::{Area, Record, State};
+use crate::stems::stems;
 use crate::validate::validate;
 use crate::{Error, Result};
 
@@ -77,6 +78,26 @@ pub struct Backlink {
     pub from: String,
 }
 
+/// The version of the search rows; a store with another one is indexed again when opened.
+const FTS_VERSION: &str = "2";
+
+/// The searchable title of a record: its title and the text of the fields of its kind
+/// (a lesson's cue, for one).
+fn search_title(r: &Record) -> String {
+    fn text(v: &toml::Value, out: &mut Vec<String>) {
+        match v {
+            toml::Value::String(s) => out.push(s.clone()),
+            toml::Value::Array(a) => a.iter().for_each(|x| text(x, out)),
+            _ => {}
+        }
+    }
+    let mut parts = vec![r.title.clone()];
+    for v in r.extra.values() {
+        text(v, &mut parts);
+    }
+    parts.join(" · ")
+}
+
 const CURRENT: &str = "SELECT r.key, r.kind, r.number, r.area, r.state, r.replaced_by, v.id, v.vkey, v.seq, \
     v.base, v.author, v.human, v.adr, v.title, v.short, v.body, v.at, v.extra \
     FROM records r JOIN versions v ON v.record_id = r.id \
@@ -132,10 +153,42 @@ impl Store {
         conn.busy_timeout(std::time::Duration::from_secs(10))?;
         conn.pragma_update(None, "foreign_keys", true)?;
         crate::schema::migrations().to_latest(&mut conn)?;
-        Ok(Store {
+        let mut s = Store {
             conn,
             limit: cfg.tokens.chunk,
-        })
+        };
+        let indexed: Option<String> = s
+            .conn
+            .query_row("SELECT value FROM meta WHERE key = 'fts'", [], |r| r.get(0))
+            .optional()?;
+        if indexed.as_deref() != Some(FTS_VERSION) {
+            s.reindex()?;
+        }
+        Ok(s)
+    }
+
+    /// Fills the search rows from the chunks of every current version.
+    fn reindex(&mut self) -> Result<()> {
+        let recs = self.records(&Filter {
+            all: true,
+            ..Filter::default()
+        })?;
+        let mut rows = Vec::new();
+        for r in recs {
+            let chunks = self.chunks(&r.key)?;
+            rows.push((r.key.clone(), search_title(&r), chunks));
+        }
+        let tx = self.conn.transaction()?;
+        tx.execute("DELETE FROM chunks_fts", [])?;
+        for (key, title, chunks) in &rows {
+            Self::index(&tx, key, title, chunks)?;
+        }
+        tx.execute(
+            "INSERT OR REPLACE INTO meta (key, value) VALUES ('fts', ?1)",
+            [FTS_VERSION],
+        )?;
+        tx.commit()?;
+        Ok(())
     }
 
     // ---- reading ----
@@ -287,10 +340,28 @@ impl Store {
                 )?;
             }
         }
-        for c in cut(r, limit) {
+        let chunks = cut(r, limit);
+        for c in &chunks {
             tx.execute(
                 "INSERT INTO chunks (version_id, n, kind, heading, text, tokens) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                 params![vid, c.n as i64, c.kind.as_str(), c.heading, c.text, c.tokens as i64],
+            )?;
+        }
+        Self::index(tx, &r.key, &search_title(r), &chunks)?;
+        Ok(())
+    }
+
+    /// The search rows of a record: one per chunk of its current version.
+    fn index(tx: &Transaction, key: &str, title: &str, chunks: &[Chunk]) -> Result<()> {
+        tx.execute("DELETE FROM chunks_fts WHERE key = ?1", [key])?;
+        for c in chunks {
+            let text = match &c.heading {
+                Some(h) => format!("{h}\n{}", c.text),
+                None => c.text.clone(),
+            };
+            tx.execute(
+                "INSERT INTO chunks_fts (key, n, title, surface, stems) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![key, c.n as i64, title, text, stems(&format!("{title} {text}"))],
             )?;
         }
         Ok(())
@@ -521,7 +592,7 @@ impl Store {
         let limit = self.limit;
         let tx = self.conn.transaction()?;
         tx.execute_batch(
-            "DELETE FROM links; DELETE FROM chunks; DELETE FROM versions; DELETE FROM records; DELETE FROM areas;",
+            "DELETE FROM links; DELETE FROM chunks; DELETE FROM chunks_fts; DELETE FROM versions; DELETE FROM records; DELETE FROM areas;",
         )?;
         for a in areas {
             Self::insert_area(&tx, a)?;

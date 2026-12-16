@@ -65,9 +65,23 @@ CREATE TABLE files (
 );
 ";
 
+/// Search over the chunks of current versions (decision 17): the record's title, the
+/// chunk's words (typed prefixes) and their English stems. Filled by the store, never by
+/// hand: a store made before it is indexed when it is opened.
+const V2: &str = "
+CREATE VIRTUAL TABLE chunks_fts USING fts5(
+    key UNINDEXED,
+    n UNINDEXED,
+    title,
+    surface,
+    stems,
+    tokenize = 'unicode61 remove_diacritics 2'
+);
+";
+
 /// The migrations of a store, oldest first.
 pub(crate) fn migrations() -> Migrations<'static> {
-    Migrations::new(vec![M::up(V1)])
+    Migrations::new(vec![M::up(V1), M::up(V2)])
 }
 
 #[cfg(test)]
