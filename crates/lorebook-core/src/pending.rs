@@ -374,7 +374,10 @@ impl Store {
     /// files that changed.
     pub fn land(&mut self, cfg: &Config, carriers: &[String]) -> Result<Landing> {
         let tx = self.write()?;
-        let before = self.export_map(cfg)?;
+        // A tracking host lands against what main has, so changes with no carrier land too.
+        let tracks = self.tracks_landed()?;
+        let before = if tracks { self.landed()? } else { self.export_map(cfg)? };
+        let discards = if tracks { self.discards()? } else { Vec::new() };
         let ix: Ix = self.ix.clone();
         let mut landing = Landing::default();
         let mut floors = BTreeMap::new();
@@ -444,13 +447,12 @@ impl Store {
         }
         tx.commit()?;
         let after = self.export_map(cfg)?;
-        for (path, text) in &after {
-            if before.get(path) != Some(text) {
-                landing.files.insert(path.clone(), Some(text.clone()));
+        landing.files = crate::landed::diff(&before, &after);
+        if tracks {
+            for path in discards {
+                landing.files.insert(path, None);
             }
-        }
-        for path in before.keys().filter(|p| !after.contains_key(*p)) {
-            landing.files.insert(path.clone(), None);
+            self.landed_now(&after)?;
         }
         Ok(landing)
     }

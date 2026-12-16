@@ -21,6 +21,7 @@ mod head;
 mod history;
 mod host;
 mod import;
+mod landed;
 mod lessons;
 mod model;
 mod pending;

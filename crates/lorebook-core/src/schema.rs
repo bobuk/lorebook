@@ -104,9 +104,22 @@ ALTER TABLE versions ADD COLUMN dropped INTEGER NOT NULL DEFAULT 0;
 CREATE INDEX versions_carrier ON versions(carrier) WHERE carrier IS NOT NULL;
 ";
 
+/// The export as a host's main has it (plan-cm): what the host last wrote to main, so a
+/// landing returns every file that differs from it, also files changed with no carrier (a
+/// lesson, a retire, an area); and export files the host discards at its next landing.
+const V6: &str = "
+CREATE TABLE landed (
+    path TEXT PRIMARY KEY,
+    text TEXT NOT NULL
+);
+CREATE TABLE discards (
+    path TEXT PRIMARY KEY
+);
+";
+
 /// The migrations of a store, oldest first.
 pub(crate) fn migrations() -> Migrations<'static> {
-    Migrations::new(vec![M::up(V1), M::up(V2), M::up(V3), M::up(V4), M::up(V5)])
+    Migrations::new(vec![M::up(V1), M::up(V2), M::up(V3), M::up(V4), M::up(V5), M::up(V6)])
 }
 
 #[cfg(test)]
