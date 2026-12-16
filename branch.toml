@@ -1,0 +1,9 @@
+format = 1
+name = "cm-parity-2-drafts-on-carriers-and"
+author = "Grigory Bakunov"
+created = "2026-12-16T00:20:16Z"
+base = "0604191a10e4b918a18f591985bb133ce9c3ce5d"
+status = "open"
+head = "0604191a10e4b918a18f591985bb133ce9c3ce5d"
+parent = "cm-parity-1-library-basics-cm-needs"
+parent_head = "0604191a10e4b918a18f591985bb133ce9c3ce5d"
