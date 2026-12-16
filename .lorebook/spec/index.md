@@ -3,9 +3,9 @@ key = "spec-index"
 kind = "spec"
 area = "index"
 state = "active"
-version = "v-c447354a83a3a8fb"
-seq = 8
-base = "v-356786cad208b961"
+version = "v-224bb06a64f8adc3"
+seq = 9
+base = "v-c447354a83a3a8fb"
 author = "agent"
 human = false
 adr = false
@@ -27,3 +27,4 @@ at = 2026-12-16
 - Host API: number floor, retire and bring back, versions, journal, translation cache. (decision 47)
 - [search] language stems non-ASCII words; queries may carry other texts; search_records gives one hit per record. (decision 48)
 - Hosts write drafts on carriers and land them: numbers, key fixes, export files to write; drafts survive sync. (decision 50)
+- Every write takes the store's write lock before it reads: parallel writers get each number once, and one edit on a base goes through. (decision 53)

@@ -38,6 +38,7 @@ impl Store {
     /// Retires a record on its current version: replaced, with nothing replacing it (cm
     /// retires lessons this way). A stale base is refused.
     pub fn retire(&mut self, key: &str, base: &str) -> Result<Record> {
+        let tx = self.write()?;
         let r = self.record(key)?;
         if r.version != base {
             return Err(Error::Stale {
@@ -49,15 +50,17 @@ impl Store {
         if r.state == State::Replaced {
             return Err(Error::Rule(format!("{key} is replaced already")));
         }
-        self.conn.execute(
+        tx.execute(
             "UPDATE records SET state = 'replaced', replaced_by = NULL WHERE key = ?1",
             [key],
         )?;
+        tx.commit()?;
         self.record(key)
     }
 
     /// Brings a retired record back (cm's Undo of a retire).
     pub fn bring_back(&mut self, key: &str) -> Result<Record> {
+        let tx = self.write()?;
         let r = self.record(key)?;
         if r.state == State::Active {
             return Ok(r);
@@ -67,8 +70,8 @@ impl Store {
                 "{key} is replaced by {by}: it cannot come back by itself"
             )));
         }
-        self.conn
-            .execute("UPDATE records SET state = 'active' WHERE key = ?1", [key])?;
+        tx.execute("UPDATE records SET state = 'active' WHERE key = ?1", [key])?;
+        tx.commit()?;
         self.record(key)
     }
 
