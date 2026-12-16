@@ -4,6 +4,14 @@ author = "Grigory Bakunov"
 created = "2026-12-16T00:42:06Z"
 base = "5039b64bcf9ff1a29b5984843267d3c5a18a9ea5"
 status = "open"
-head = "5039b64bcf9ff1a29b5984843267d3c5a18a9ea5"
+head = "0e2f18fac38bae948d660fa79fd36e4a26d727d3"
+ready_head = "0e2f18fac38bae948d660fa79fd36e4a26d727d3"
 parent = "cm-parity-3-lessons-with-cues"
 parent_head = "5039b64bcf9ff1a29b5984843267d3c5a18a9ea5"
+
+[[revisions]]
+n = 1
+head = "0e2f18fac38bae948d660fa79fd36e4a26d727d3"
+base = "c138ddf8da1dd135d7bbb9e4c78d06e42122d315"
+time = "2026-12-16T00:44:25Z"
+desc = "ddde058fada539df"
