@@ -3,9 +3,11 @@ name = "stage-1-workspace-sqlite-store-chunks"
 author = "Grigory Bakunov"
 created = "2026-12-15T21:48:46Z"
 base = "c138ddf8da1dd135d7bbb9e4c78d06e42122d315"
-status = "open"
+status = "merged"
 head = "778e413568d0fe776fd60e9beebead09c936b965"
 ready_head = "778e413568d0fe776fd60e9beebead09c936b965"
+merged_as = "7b4d03a47bb1365bf4dd6a901177a0d903533da3"
+merged_by = "Grigory Bakunov <bobuk@rubedo.cloud>"
 
 [[revisions]]
 n = 1
