@@ -409,11 +409,14 @@ fn import(o: &Out, dir: Option<&Path>, src: &Path) -> Result<()> {
             rep.links_completed
         );
     }
+    for (from, to) in &rep.why_dropped {
+        s += &format!("\nwhy link {from} → {to} dropped: it closed a cycle with replaces");
+    }
     for f in &rep.skipped {
         s += &format!("\nskipped {}: {}", f.path.as_deref().unwrap_or(""), f.message);
     }
     o.done(
-        &json!({ "areas": rep.areas, "records": rep.records, "links_completed": rep.links_completed, "skipped": rep.skipped, "kinds_added": added, "written": written.len() }),
+        &json!({ "areas": rep.areas, "records": rep.records, "links_completed": rep.links_completed, "why_dropped": rep.why_dropped, "skipped": rep.skipped, "kinds_added": added, "written": written.len() }),
         &s,
     );
     Ok(())

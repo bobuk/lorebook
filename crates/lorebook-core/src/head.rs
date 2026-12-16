@@ -4,7 +4,7 @@
 //! a version that is not a hash, lesson cue fields (kept in `extra`).
 
 use crate::Result;
-use crate::date::{date_of_unix, is_date};
+use crate::date::{at_of_unix, is_at};
 use crate::error::file_err;
 use crate::model::{Area, Record, State};
 
@@ -174,17 +174,27 @@ impl Head<'_> {
     }
     fn date(&mut self, k: &str) -> Result<String> {
         let s = match self.t.remove(k) {
-            Some(toml::Value::Datetime(d)) => match d.date {
-                Some(date) => date.to_string(),
-                None => return Err(file_err(self.path, format!("{k} has no date"))),
+            Some(toml::Value::Datetime(d)) => match (d.date, d.time) {
+                (Some(date), None) => date.to_string(),
+                (Some(date), Some(t)) if matches!(d.offset, Some(toml::value::Offset::Z)) => {
+                    format!("{date}T{:02}:{:02}:{:02}Z", t.hour, t.minute, t.second.unwrap_or(0))
+                }
+                (Some(_), Some(_)) => {
+                    return Err(file_err(self.path, format!("{k}: a time must be UTC, with Z")));
+                }
+                (None, _) => return Err(file_err(self.path, format!("{k} has no date"))),
             },
-            Some(toml::Value::Integer(n)) => date_of_unix(n),
+            // cm's export kept Unix times: the time is kept too.
+            Some(toml::Value::Integer(n)) => at_of_unix(n),
             Some(toml::Value::String(s)) => s,
             None => return Err(file_err(self.path, format!("the head has no {k}"))),
             Some(_) => return Err(file_err(self.path, format!("{k} is not a date"))),
         };
-        if !is_date(&s) {
-            return Err(file_err(self.path, format!("{k} = {s} is not a YYYY-MM-DD date")));
+        if !is_at(&s) {
+            return Err(file_err(
+                self.path,
+                format!("{k} = {s} is not a YYYY-MM-DD date or a YYYY-MM-DDTHH:MM:SSZ time"),
+            ));
         }
         Ok(s)
     }
@@ -289,7 +299,7 @@ mod tests {
     fn cm_heads_are_read() {
         let text = "```toml\nkey = \"lesson-1\"\nkind = \"lesson\"\narea = \"train\"\nversion = \"l-lesson-1-1\"\nstate = \"replaced\"\nseq = 1\nauthor = \"person\"\nhuman = false\nadr = false\ntitle = \"T\"\ncue_text = \"C\"\nshort = \"S\"\nat = 1795784400\n```\n\nBody.\n";
         let r = read_record("x", text).unwrap();
-        assert_eq!(r.at, "2026-11-27");
+        assert_eq!(r.at, "2026-11-27T13:00:00Z");
         assert_eq!(r.extra.get("cue_text").and_then(|v| v.as_str()), Some("C"));
         assert_eq!(r.version, "l-lesson-1-1");
     }

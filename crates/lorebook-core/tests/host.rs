@@ -121,7 +121,7 @@ fn versions_and_journal_come_from_the_store() {
 
 #[test]
 fn translations_are_cached() {
-    let mut s = store();
+    let s = store();
     assert_eq!(s.translation("ru", "Deploy from main").unwrap(), None);
     s.put_translation("ru", "Deploy from main", "Выкладка из main").unwrap();
     assert_eq!(

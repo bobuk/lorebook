@@ -128,7 +128,8 @@ impl Store {
             .optional()?)
     }
 
-    pub fn put_translation(&mut self, lang: &str, text: &str, translated: &str) -> Result<()> {
+    /// Keeps a translation; a cache, so it takes no write lock of the memory.
+    pub fn put_translation(&self, lang: &str, text: &str, translated: &str) -> Result<()> {
         self.conn.execute(
             "INSERT OR REPLACE INTO translations (lang, hash, text) VALUES (?1, ?2, ?3)",
             params![lang, text_hash(text), translated],

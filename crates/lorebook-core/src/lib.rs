@@ -21,6 +21,7 @@ mod head;
 mod history;
 mod host;
 mod import;
+mod landed;
 mod lessons;
 mod model;
 mod pending;
@@ -38,14 +39,14 @@ pub use config::{
     CM_INIT_TEXT, Config, INIT_TEXT, Include, KindDef, Template, Var, cm_kinds, default_kinds, kind_text, slug,
 };
 pub use context::{Ask, Context, Piece, Reason, areas_of, render_piece};
-pub use date::{date_of_unix, is_date};
+pub use date::{at_of_unix, date_of_unix, is_at, is_date, unix_of_at};
 pub use defrag::{Hint, cited_numbers, hints};
 pub use error::{Error, Result};
 pub use export::{File, Finding, Loaded, adopt, area_path, check, hash, parse, read_files, record_path};
 pub use git::{Commit, Git, blob_id};
 pub use head::{read_area, read_record, write_area, write_record};
 pub use history::{Stale, Step, history, stale};
-pub use import::{Imported, import_cm};
+pub use import::{Imported, break_cycles, cm_files, complete_replaces, import_cm};
 pub use lessons::{Cue, LESSON, Lesson, NewLesson, Work, score};
 pub use model::{Area, Record, State};
 pub use pending::{DraftRef, Landing, Proposal, Subject};

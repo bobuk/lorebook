@@ -61,7 +61,7 @@ pub struct Record {
     pub why: Vec<String>,
     /// Paths of the code the record is about.
     pub refs: Vec<String>,
-    /// YYYY-MM-DD.
+    /// YYYY-MM-DD, or a UTC time YYYY-MM-DDTHH:MM:SSZ.
     pub at: String,
     pub body: String,
     /// Head fields of the kind that lb does not know, kept as they are.

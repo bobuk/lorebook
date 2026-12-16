@@ -28,6 +28,15 @@ pub enum Subject {
         area: Option<String>,
         slug: String,
     },
+    /// A new record of a numbered kind that takes its number now, above the floor and
+    /// every number of the kind (cm's `memory add` prints the key at once); its draft lands
+    /// under that key. An abandoned draft leaves a gap in the numbers. `number` keeps a
+    /// number given before (a host moving its drafts over); it must be free.
+    Numbered {
+        kind: String,
+        area: Option<String>,
+        number: Option<i64>,
+    },
 }
 
 /// One draft to write.
@@ -203,6 +212,30 @@ impl Store {
                 let cur = self.record(&key).ok();
                 (key, kind.clone(), area.clone(), cur)
             }
+            Subject::Numbered { kind, area, number } => {
+                if let Some(a) = area {
+                    self.area(a)?;
+                }
+                let def = cfg.kind(kind)?;
+                if !def.numbered() {
+                    return Err(Error::Rule(format!("a {kind} has no number")));
+                }
+                let max: Option<i64> =
+                    tx.query_row("SELECT MAX(number) FROM records WHERE kind = ?1", [kind], |r| r.get(0))?;
+                let n = match number {
+                    Some(n) => *n,
+                    None => max.unwrap_or(0).max(self.number_floor(kind)?) + 1,
+                };
+                let key = def.key_template().render(&n.to_string());
+                if record_id(&tx, &key)?.is_some() {
+                    return Err(Error::Rule(format!("{key} is taken")));
+                }
+                tx.execute(
+                    "INSERT INTO records (key, kind, number, area, state) VALUES (?1, ?2, ?3, ?4, 'active')",
+                    params![key, kind, n, area],
+                )?;
+                (key, kind.clone(), area.clone(), None)
+            }
         };
         if let Some(base) = &p.base {
             let now = current.as_ref().map(|r| r.version.clone()).unwrap_or_default();
@@ -374,7 +407,10 @@ impl Store {
     /// files that changed.
     pub fn land(&mut self, cfg: &Config, carriers: &[String]) -> Result<Landing> {
         let tx = self.write()?;
-        let before = self.export_map(cfg)?;
+        // A tracking host lands against what main has, so changes with no carrier land too.
+        let tracks = self.tracks_landed()?;
+        let before = if tracks { self.landed()? } else { self.export_map(cfg)? };
+        let discards = if tracks { self.discards()? } else { Vec::new() };
         let ix: Ix = self.ix.clone();
         let mut landing = Landing::default();
         let mut floors = BTreeMap::new();
@@ -444,13 +480,12 @@ impl Store {
         }
         tx.commit()?;
         let after = self.export_map(cfg)?;
-        for (path, text) in &after {
-            if before.get(path) != Some(text) {
-                landing.files.insert(path.clone(), Some(text.clone()));
+        landing.files = crate::landed::diff(&before, &after);
+        if tracks {
+            for path in discards {
+                landing.files.insert(path, None);
             }
-        }
-        for path in before.keys().filter(|p| !after.contains_key(*p)) {
-            landing.files.insert(path.clone(), None);
+            self.landed_now(&after)?;
         }
         Ok(landing)
     }

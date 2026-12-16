@@ -675,6 +675,36 @@ impl Store {
         Ok(())
     }
 
+    /// Takes one record as a file says it (cm's adopt of a file of main): its version,
+    /// state and links become the record's current version, on top of its earlier ones.
+    /// Refused when the memory would not be valid with it.
+    pub fn take(&mut self, cfg: &Config, r: &Record) -> Result<()> {
+        let tx = self.write()?;
+        let areas = self.areas()?;
+        let mut all: Vec<Record> = self
+            .records(&Filter {
+                all: true,
+                ..Filter::default()
+            })?
+            .into_iter()
+            .filter(|x| x.key != r.key)
+            .collect();
+        all.push(r.clone());
+        self.check_after(cfg, &areas, &all)?;
+        let next: i64 = tx.query_row(
+            "SELECT COALESCE(MAX(v.seq), 0) + 1 FROM versions v JOIN records x ON x.id = v.record_id \
+             WHERE x.key = ?1 AND v.carrier IS NULL",
+            [&r.key],
+            |x| x.get(0),
+        )?;
+        let mut r = r.clone();
+        r.seq = r.seq.max(next);
+        let ix = self.ix.clone();
+        Self::insert_version(&tx, &ix, &r, None)?;
+        tx.commit()?;
+        Ok(())
+    }
+
     /// A store in memory that only searches: records go in as they are, without checks and
     /// without numbers (records of other branches may share keys' numbers with this one).
     pub fn scratch(cfg: &Config, areas: &[Area], records: &[Record]) -> Result<Store> {
