@@ -3,11 +3,11 @@ name = "stage-3a-git-aware-memory-main-from-git"
 author = "Grigory Bakunov"
 created = "2026-12-15T22:41:51Z"
 base = "b4727d8ef3d0a39e973a4686bc60f0b383ece8f9"
-status = "open"
+status = "merged"
 head = "fa4d8f3fc2f7ad05fdc1acd9f899fd3c7cacb303"
 ready_head = "fa4d8f3fc2f7ad05fdc1acd9f899fd3c7cacb303"
-parent = "stage-2-fts5-search-over-chunks-and-lb"
-parent_head = "b4727d8ef3d0a39e973a4686bc60f0b383ece8f9"
+merged_as = "5b7a481e822114591930d89f4edccaef9c3cf639"
+merged_by = "Grigory Bakunov <bobuk@rubedo.cloud>"
 
 [[revisions]]
 n = 1
