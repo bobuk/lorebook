@@ -3,9 +3,9 @@ key = "plan-cm"
 kind = "plan"
 area = "product"
 state = "active"
-version = "v-dc0fc23e70402d4f"
-seq = 2
-base = "v-136a983f8844617d"
+version = "v-97cc39a9a8c690ac"
+seq = 3
+base = "v-dc0fc23e70402d4f"
 author = "agent"
 human = false
 adr = false
@@ -26,7 +26,7 @@ What lorebook-core must offer before cm drops cm-memory (decision 20), from a re
 - Stems in the person's language for words that are not ASCII (cm supports 18).
 - Kinds that are stored and searched but never exported (cm's board_history); sync keeps them.
 
-## Part 2: pending versions and landing
+## Part 2: pending versions and landing (done 2026-12-16, decision 50)
 
 - A pending version has a carrier (an opaque name: a Ticket or a memory change for cm). Propose writes one draft per record and carrier, a retry replaces the draft; a stale base is refused.
 - Land(carriers) makes their drafts active in order: new numbers above the floor, new-<slug> keys renamed with their links, replaces applied; it returns the export files to write and remove. Drop(carrier) discards its drafts.

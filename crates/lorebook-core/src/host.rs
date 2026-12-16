@@ -77,7 +77,7 @@ impl Store {
         let cur = self.record(key)?;
         let mut st = self.conn.prepare(
             "SELECT v.vkey, v.seq, v.base, v.author, v.human, v.adr, v.title, v.short, v.body, v.at, v.extra \
-             FROM versions v JOIN records r ON r.id = v.record_id WHERE r.key = ?1 ORDER BY v.seq",
+             FROM versions v JOIN records r ON r.id = v.record_id WHERE r.key = ?1 AND v.carrier IS NULL ORDER BY v.seq",
         )?;
         let rows = st.query_map([key], |row| {
             let extra: String = row.get(10)?;
@@ -103,7 +103,7 @@ impl Store {
     pub fn journal(&self, kind: Option<&str>, limit: usize) -> Result<Vec<Record>> {
         let mut st = self.conn.prepare(
             "SELECT r.key FROM records r JOIN versions v ON v.record_id = r.id \
-             AND v.seq = (SELECT MAX(seq) FROM versions WHERE record_id = r.id) \
+             AND v.seq = (SELECT MAX(seq) FROM versions WHERE record_id = r.id AND carrier IS NULL) \
              WHERE (?1 IS NULL OR r.kind = ?1) ORDER BY v.id DESC LIMIT ?2",
         )?;
         let lim = if limit == 0 { -1 } else { limit as i64 };

@@ -3,9 +3,9 @@ key = "spec-index"
 kind = "spec"
 area = "index"
 state = "active"
-version = "v-356786cad208b961"
-seq = 7
-base = "v-da9c7a0f5287b24f"
+version = "v-c447354a83a3a8fb"
+seq = 8
+base = "v-356786cad208b961"
 author = "agent"
 human = false
 adr = false
@@ -26,3 +26,4 @@ at = 2026-12-16
 - Included memories: searched with this one, merged by score, keys name:KEY; read only. (decision 42)
 - Host API: number floor, retire and bring back, versions, journal, translation cache. (decision 47)
 - [search] language stems non-ASCII words; queries may carry other texts; search_records gives one hit per record. (decision 48)
+- Hosts write drafts on carriers and land them: numbers, key fixes, export files to write; drafts survive sync. (decision 50)
