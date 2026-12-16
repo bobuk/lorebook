@@ -3,11 +3,11 @@ name = "cm-parity-3-lessons-with-cues"
 author = "Grigory Bakunov"
 created = "2026-12-16T00:22:16Z"
 base = "bd287a67c3f2dbb8010c06ce5669bc2c340aa5ff"
-status = "open"
+status = "merged"
 head = "5039b64bcf9ff1a29b5984843267d3c5a18a9ea5"
 ready_head = "5039b64bcf9ff1a29b5984843267d3c5a18a9ea5"
-parent = "cm-parity-2-drafts-on-carriers-and"
-parent_head = "bd287a67c3f2dbb8010c06ce5669bc2c340aa5ff"
+merged_as = "ce965a405efe87046f5d00699479aee250dd1fb6"
+merged_by = "Grigory Bakunov <bobuk@rubedo.cloud>"
 
 [[revisions]]
 n = 1
