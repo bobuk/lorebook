@@ -3,9 +3,9 @@ key = "plan-cm"
 kind = "plan"
 area = "product"
 state = "active"
-version = "v-97cc39a9a8c690ac"
-seq = 3
-base = "v-dc0fc23e70402d4f"
+version = "v-af741fa5397418a2"
+seq = 4
+base = "v-97cc39a9a8c690ac"
 author = "agent"
 human = false
 adr = false
@@ -33,7 +33,7 @@ What lorebook-core must offer before cm drops cm-memory (decision 20), from a re
 - Views fall back to the newest draft when a record has no active version.
 - lb keeps git branches as its carriers (decision 39); this part is for cm and for any host with its own landing.
 
-## Part 3: lessons
+## Part 3: lessons (done 2026-12-16, decision 51)
 
 - A lesson has a cue (areas, stacks, role, failure, text), a body Cue/Lesson/Evidence, a counter that never goes down, and is written active at once.
 - Retire, rewrite on the active version, bring back (cm's Undo).

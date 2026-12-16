@@ -3,9 +3,9 @@ key = "spec-format"
 kind = "spec"
 area = "format"
 state = "active"
-version = "v-badcd0b4c1dec944"
-seq = 5
-base = "v-e89c10bc42d3f2ee"
+version = "v-dfd11728d235685a"
+seq = 6
+base = "v-badcd0b4c1dec944"
 author = "agent"
 human = false
 adr = false
@@ -25,3 +25,4 @@ at = 2026-12-16
 - cm's export is read as it is (lb init --cm, writes refused, no seal check) and imported with lb import --cm until cm moves to lorebook-core. (decisions 20, 43)
 - The version is a hash of the content and seals it: check finds edits made without lb. (decision 34)
 - A kind with export = false stays in the store only and survives sync. (decision 49)
+- Lessons: the cue in cue_* head fields, body Cue/Lesson/Evidence; written active; picked by cm's rule. (decision 51)

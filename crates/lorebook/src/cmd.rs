@@ -88,6 +88,7 @@ pub fn run(cli: Cli) -> Result<()> {
             let mut c = open(dir)?;
             writable(&c)?;
             let new = New {
+                extra: toml::Table::new(),
                 kind: a.kind,
                 area: a.area,
                 title: a.title,
@@ -121,6 +122,7 @@ pub fn run(cli: Cli) -> Result<()> {
             writable(&c)?;
             let list = |items: Vec<String>, clear: bool| (clear || !items.is_empty()).then_some(items);
             let edit = Edit {
+                extra: None,
                 title: e.title,
                 short: e.short,
                 body: body(&e.text)?,
