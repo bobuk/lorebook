@@ -96,9 +96,17 @@ CREATE TABLE translations (
 );
 ";
 
+/// Pending versions on carriers (plan-cm, part 2): a version with a carrier is a draft;
+/// its links wait in the version row until it lands; a dropped draft stays visible.
+const V5: &str = "
+ALTER TABLE versions ADD COLUMN links TEXT;
+ALTER TABLE versions ADD COLUMN dropped INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX versions_carrier ON versions(carrier) WHERE carrier IS NOT NULL;
+";
+
 /// The migrations of a store, oldest first.
 pub(crate) fn migrations() -> Migrations<'static> {
-    Migrations::new(vec![M::up(V1), M::up(V2), M::up(V3), M::up(V4)])
+    Migrations::new(vec![M::up(V1), M::up(V2), M::up(V3), M::up(V4), M::up(V5)])
 }
 
 #[cfg(test)]

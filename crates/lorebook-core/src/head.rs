@@ -200,7 +200,9 @@ pub fn read_record(path: &str, text: &str) -> Result<Record> {
         kind: h.need("kind")?,
         number: h.int("number")?,
         area: h.string("area")?,
-        state: State::parse(&state).ok_or_else(|| file_err(path, format!("unknown state «{state}»")))?,
+        state: State::parse(&state)
+            .filter(|s| matches!(s, State::Active | State::Replaced))
+            .ok_or_else(|| file_err(path, format!("state «{state}» is not one an export holds")))?,
         version: h.string("version")?.unwrap_or_default(),
         seq: h.int("seq")?.unwrap_or(1),
         base: h.string("base")?,

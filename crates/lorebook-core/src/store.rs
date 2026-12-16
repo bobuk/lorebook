@@ -116,7 +116,7 @@ fn search_title(r: &Record) -> String {
 const CURRENT: &str = "SELECT r.key, r.kind, r.number, r.area, r.state, r.replaced_by, v.id, v.vkey, v.seq, \
     v.base, v.author, v.human, v.adr, v.title, v.short, v.body, v.at, v.extra \
     FROM records r JOIN versions v ON v.record_id = r.id \
-    AND v.seq = (SELECT MAX(seq) FROM versions WHERE record_id = r.id)";
+    AND v.seq = (SELECT MAX(seq) FROM versions WHERE record_id = r.id AND carrier IS NULL)";
 
 fn row_record(row: &rusqlite::Row) -> rusqlite::Result<(Record, i64)> {
     let state: String = row.get(4)?;
@@ -327,7 +327,7 @@ impl Store {
 
     // ---- writing ----
 
-    fn insert_version(tx: &Transaction, ix: &Ix, r: &Record, carrier: Option<&str>) -> Result<()> {
+    pub(crate) fn insert_version(tx: &Transaction, ix: &Ix, r: &Record, carrier: Option<&str>) -> Result<()> {
         let rid: Option<i64> = tx
             .query_row("SELECT id FROM records WHERE key = ?1", [&r.key], |row| row.get(0))
             .optional()?;
@@ -638,9 +638,12 @@ impl Store {
             .filter(|(_, d)| !d.export)
             .map(|(k, _)| k.clone())
             .collect();
+        // Drafts on carriers are not in the export either: they are put back.
+        let drafts = self.take_drafts()?;
         let tx = self.conn.transaction()?;
         let list = format!(",{},", unexported.join(","));
         tx.execute("DELETE FROM records WHERE instr(?1, ',' || kind || ',') = 0", [&list])?;
+        tx.execute("DELETE FROM versions WHERE carrier IS NOT NULL", [])?;
         tx.execute_batch(
             "DELETE FROM links WHERE from_key NOT IN (SELECT key FROM records); \
              DELETE FROM chunks_fts WHERE key NOT IN (SELECT key FROM records); \
@@ -652,6 +655,7 @@ impl Store {
         for r in records {
             Self::insert_version(&tx, &ix, r, None)?;
         }
+        Self::put_drafts(&tx, &drafts)?;
         tx.commit()?;
         Ok(())
     }
@@ -678,7 +682,7 @@ impl Store {
     pub fn token_totals(&self) -> Result<BTreeMap<String, usize>> {
         let mut st = self.conn.prepare(
             "SELECT r.key, SUM(c.tokens) FROM records r \
-             JOIN versions v ON v.record_id = r.id AND v.seq = (SELECT MAX(seq) FROM versions WHERE record_id = r.id) \
+             JOIN versions v ON v.record_id = r.id AND v.seq = (SELECT MAX(seq) FROM versions WHERE record_id = r.id AND carrier IS NULL) \
              JOIN chunks c ON c.version_id = v.id GROUP BY r.key",
         )?;
         let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)? as usize)))?;

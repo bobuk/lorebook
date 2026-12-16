@@ -81,7 +81,7 @@ const HITS: &str = "SELECT f.key, f.n, r.kind, r.area, r.state, v.title, c.kind,
     bm25(chunks_fts, 0.0, 0.0, 3.0, 1.0, 1.0) AS score \
     FROM chunks_fts f \
     JOIN records r ON r.key = f.key \
-    JOIN versions v ON v.record_id = r.id AND v.seq = (SELECT MAX(seq) FROM versions WHERE record_id = r.id) \
+    JOIN versions v ON v.record_id = r.id AND v.seq = (SELECT MAX(seq) FROM versions WHERE record_id = r.id AND carrier IS NULL) \
     JOIN chunks c ON c.version_id = v.id AND c.n = f.n \
     WHERE chunks_fts MATCH ?1 AND (?2 IS NULL OR r.kind = ?2) AND (?3 OR r.state = 'active') \
     AND (?5 IS NULL OR instr(?5, ',' || r.area || ',') > 0) \

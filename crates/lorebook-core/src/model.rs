@@ -10,6 +10,10 @@ use sha2::{Digest, Sha256};
 pub enum State {
     Active,
     Replaced,
+    /// A draft on a carrier (plan-cm, part 2); never exported.
+    Pending,
+    /// A draft whose carrier closed without landing.
+    Dropped,
 }
 
 impl State {
@@ -17,6 +21,8 @@ impl State {
         match self {
             State::Active => "active",
             State::Replaced => "replaced",
+            State::Pending => "pending",
+            State::Dropped => "dropped",
         }
     }
 
@@ -24,6 +30,8 @@ impl State {
         match s {
             "active" => Some(State::Active),
             "replaced" => Some(State::Replaced),
+            "pending" => Some(State::Pending),
+            "dropped" => Some(State::Dropped),
             _ => None,
         }
     }
