@@ -3,9 +3,11 @@ name = "lorebook-core-for-cm-land-against-the"
 author = "Grigory Bakunov"
 created = "2026-12-16T04:00:23Z"
 base = "84ef913c58893bfcb08acbb13a336866919ea02c"
-status = "open"
+status = "merged"
 head = "f6b7518aac2fa2be6461f28856e6062711fc6e9f"
 ready_head = "f6b7518aac2fa2be6461f28856e6062711fc6e9f"
+merged_as = "f7522465a75427feba453c276bc3f101198e2f45"
+merged_by = "Grigory Bakunov <bobuk@rubedo.cloud>"
 
 [[revisions]]
 n = 1
