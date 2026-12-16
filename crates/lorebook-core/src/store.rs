@@ -47,6 +47,8 @@ pub struct Filter {
 /// A new record.
 #[derive(Debug, Clone, Default)]
 pub struct New {
+    /// Fields of the kind (a lesson's cue).
+    pub extra: toml::Table,
     pub kind: String,
     pub area: Option<String>,
     pub title: String,
@@ -67,6 +69,8 @@ pub struct New {
 /// A change of a record; a field left `None` stays as it is.
 #[derive(Debug, Clone, Default)]
 pub struct Edit {
+    /// Fields of the kind (a lesson's cue), all of them.
+    pub extra: Option<toml::Table>,
     pub title: Option<String>,
     pub short: Option<String>,
     pub body: Option<String>,
@@ -510,7 +514,7 @@ impl Store {
             refs: n.refs,
             at: n.at,
             body: n.body,
-            extra: toml::Table::new(),
+            extra: n.extra,
         };
         r.version = r.content_version();
         let mut touched = vec![key.clone()];
@@ -586,6 +590,9 @@ impl Store {
         }
         if let Some(adr) = e.adr {
             r.adr = adr;
+        }
+        if let Some(x) = e.extra {
+            r.extra = x;
         }
         r.version = r.content_version();
         if r.version == cur.version {
