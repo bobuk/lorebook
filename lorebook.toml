@@ -1,40 +1,9 @@
-# lorebook configuration: where this project's memory lives and what it holds.
+# lorebook: the memory of this project. cm owns it: read it with `cm memory` or `lb`,
+# change it only with `cm memory`. .lorebook/ is the export; cm writes it.
 format = 1
 root = ".lorebook"
+owner = "cm"
 
-# The store is <git common dir>/lorebook/store.db; .lorebook/ is only its export (transport, never read by agents).
-
-[tokens]
-encoding = "o200k_base"
-
-[kinds.decision]
-folder = "decisions"
-key = "d-{number:04}"
-short_limit = 300
-
-[kinds.spec]
-folder = "spec"
-key = "spec-{area}"
-file = "{area}.md"
-body_limit = 10000
-
-[kinds.logic]
-folder = "logic"
-key = "logic-{slug}"
-
-[kinds.map]
-folder = "map"
-key = "map-{slug}"
-
-[kinds.doc]
-folder = "docs"
-key = "doc-{slug}"
-file = "{slug}.md"
-
-[kinds.plan]
-folder = "plans"
-key = "plan-{slug}"
-file = "{slug}.md"
-
-[spruce]
-enabled = "auto"   # on when .spruce/ exists and lb is built with the `spruce` feature
+[kinds.lesson]
+folder = "lessons"
+key = "lesson-{number}"
