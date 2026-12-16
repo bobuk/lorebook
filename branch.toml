@@ -4,6 +4,14 @@ author = "Grigory Bakunov"
 created = "2026-12-16T00:52:56Z"
 base = "0e2f18fac38bae948d660fa79fd36e4a26d727d3"
 status = "open"
-head = "0e2f18fac38bae948d660fa79fd36e4a26d727d3"
+head = "b441503a1ebe4db86208f08cd2ab1d766f159f94"
+ready_head = "b441503a1ebe4db86208f08cd2ab1d766f159f94"
 parent = "stage-6-release-crate-metadata-ci"
 parent_head = "0e2f18fac38bae948d660fa79fd36e4a26d727d3"
+
+[[revisions]]
+n = 1
+head = "b441503a1ebe4db86208f08cd2ab1d766f159f94"
+base = "c138ddf8da1dd135d7bbb9e4c78d06e42122d315"
+time = "2026-12-16T00:54:56Z"
+desc = "ce985ce28061d2ec"
