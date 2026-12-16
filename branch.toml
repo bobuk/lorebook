@@ -3,11 +3,11 @@ name = "translate-drafts-to-english-before-the"
 author = "Grigory Bakunov"
 created = "2026-12-16T00:52:56Z"
 base = "0e2f18fac38bae948d660fa79fd36e4a26d727d3"
-status = "open"
+status = "merged"
 head = "b441503a1ebe4db86208f08cd2ab1d766f159f94"
 ready_head = "b441503a1ebe4db86208f08cd2ab1d766f159f94"
-parent = "stage-6-release-crate-metadata-ci"
-parent_head = "0e2f18fac38bae948d660fa79fd36e4a26d727d3"
+merged_as = "b132379dd9854299f93e4213466cd87aeef47c5e"
+merged_by = "Grigory Bakunov <bobuk@rubedo.cloud>"
 
 [[revisions]]
 n = 1
