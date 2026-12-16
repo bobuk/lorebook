@@ -3,11 +3,11 @@ name = "cm-parity-1-library-basics-cm-needs"
 author = "Grigory Bakunov"
 created = "2026-12-15T23:54:16Z"
 base = "700ae2b18a48f2e00b50136f871498ef8483d2e5"
-status = "open"
+status = "merged"
 head = "0604191a10e4b918a18f591985bb133ce9c3ce5d"
 ready_head = "0604191a10e4b918a18f591985bb133ce9c3ce5d"
-parent = "stage-4-agents-lb-agent-install-skill"
-parent_head = "700ae2b18a48f2e00b50136f871498ef8483d2e5"
+merged_as = "91fcb9a04cfd9feb11c1b9adca1824e8a5ee5da5"
+merged_by = "Grigory Bakunov <bobuk@rubedo.cloud>"
 
 [[revisions]]
 n = 1
