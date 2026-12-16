@@ -4,6 +4,14 @@ author = "Grigory Bakunov"
 created = "2026-12-16T00:22:16Z"
 base = "bd287a67c3f2dbb8010c06ce5669bc2c340aa5ff"
 status = "open"
-head = "bd287a67c3f2dbb8010c06ce5669bc2c340aa5ff"
+head = "5039b64bcf9ff1a29b5984843267d3c5a18a9ea5"
+ready_head = "5039b64bcf9ff1a29b5984843267d3c5a18a9ea5"
 parent = "cm-parity-2-drafts-on-carriers-and"
 parent_head = "bd287a67c3f2dbb8010c06ce5669bc2c340aa5ff"
+
+[[revisions]]
+n = 1
+head = "5039b64bcf9ff1a29b5984843267d3c5a18a9ea5"
+base = "c138ddf8da1dd135d7bbb9e4c78d06e42122d315"
+time = "2026-12-16T00:37:46Z"
+desc = "3bc96143571e40e9"
