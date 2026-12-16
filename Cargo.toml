@@ -22,6 +22,7 @@ rust-stemmers = "1.2.0"
 rusqlite = { version = "0.43.0", features = ["bundled", "fallible_uint"] }
 rusqlite_migration = "2.9.0"
 serde = { version = "1.0.229", features = ["derive"] }
+sha1_smol = "1.0.1"
 serde_json = { version = "1.0.154", features = ["preserve_order"] }
 sha2 = "0.11.2"
 tempfile = "3.27.0"

@@ -79,9 +79,16 @@ CREATE VIRTUAL TABLE chunks_fts USING fts5(
 );
 ";
 
+/// The size and modification time of each export file as the store last saw it, so a
+/// sync reads only files that changed.
+const V3: &str = "
+ALTER TABLE files ADD COLUMN size INTEGER NOT NULL DEFAULT -1;
+ALTER TABLE files ADD COLUMN mtime INTEGER NOT NULL DEFAULT -1;
+";
+
 /// The migrations of a store, oldest first.
 pub(crate) fn migrations() -> Migrations<'static> {
-    Migrations::new(vec![M::up(V1), M::up(V2)])
+    Migrations::new(vec![M::up(V1), M::up(V2), M::up(V3)])
 }
 
 #[cfg(test)]

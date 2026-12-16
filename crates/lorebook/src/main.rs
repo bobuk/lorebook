@@ -3,6 +3,7 @@
 mod cmd;
 mod ctx;
 mod fail;
+mod git_cmd;
 mod out;
 
 use std::path::PathBuf;
@@ -54,6 +55,9 @@ pub enum Cmd {
         all: bool,
         #[arg(long, default_value_t = 8)]
         limit: usize,
+        /// Search other branches' pending versions instead (keys come back as branch:KEY).
+        #[arg(long)]
+        pending: bool,
     },
     /// What to know before work: the specs of the areas of these files, the closest
     /// decisions and chunks found for --query, inside --budget tokens.
@@ -82,6 +86,23 @@ pub enum Cmd {
     Check,
     /// Load the export into the store when git changed it (every command does this first).
     Sync,
+    /// The memory of this branch against main: pending records, conflicts, numbers to move.
+    Status,
+    /// Move this branch's new records off numbers main has taken, and fix references to them.
+    Renumber {
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// The commits that changed a record.
+    History {
+        key: String,
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+    },
+    /// Active records whose referenced code changed after them, or is gone.
+    Stale,
+    /// Records pending on other branches and worktrees.
+    Pending,
     /// Take files lb did not write into the memory as they are: new version, canonical form.
     Adopt { files: Vec<String> },
 }

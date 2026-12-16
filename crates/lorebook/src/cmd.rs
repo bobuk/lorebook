@@ -9,6 +9,7 @@ use serde_json::json;
 
 use crate::ctx::{CONFIG, Ctx, find, open, repo_relative, start};
 use crate::fail::Fail;
+use crate::git_cmd;
 use crate::out::{Out, area_list, area_show, chunk_one, findings, hit_list, record_list, record_show};
 use crate::{AreaArgs, AreaCmd, Cli, Cmd, Text};
 
@@ -37,7 +38,11 @@ fn body(t: &Text) -> Result<Option<String>> {
 
 /// Writes are refused in a memory cm owns (decision 22).
 fn writable(c: &Ctx) -> Result<()> {
-    if let Some(owner) = &c.cfg.owner {
+    writable_cfg(&c.cfg)
+}
+
+pub fn writable_cfg(cfg: &lorebook_core::Config) -> Result<()> {
+    if let Some(owner) = &cfg.owner {
         bail!(Fail::new(
             7,
             format!("this memory belongs to {owner}: write it with `{owner} memory add` or `{owner} memory edit`")
@@ -77,8 +82,14 @@ pub fn run(cli: Cli) -> Result<()> {
             };
             let ch = c.store.add(&c.cfg, new)?;
             let written = export(&mut c, &ch.touched)?;
+            let warn = git_cmd::same_topic(dir, &ch.record.kind, ch.record.area.as_deref(), &ch.record.title);
+            for w in &warn {
+                if !o.json {
+                    eprintln!("lb: note: {w}");
+                }
+            }
             o.done(
-                &json!({ "key": ch.record.key, "version": ch.record.version, "touched": ch.touched, "written": written }),
+                &json!({ "key": ch.record.key, "version": ch.record.version, "touched": ch.touched, "written": written, "same_topic_pending": warn }),
                 &format!("{} {} ({})", ch.record.key, ch.record.title, ch.record.version),
             );
             Ok(())
@@ -155,16 +166,21 @@ pub fn run(cli: Cli) -> Result<()> {
             area,
             all,
             limit,
+            pending,
         } => {
             let c = open(dir)?;
-            let hits = c.store.search(&Query {
+            let q = Query {
                 text: words.join(" "),
                 kind,
                 areas: area,
                 all,
                 limit,
                 per_record: 0,
-            })?;
+            };
+            if pending {
+                return git_cmd::search_pending(&o, dir, &c.store, &c.cfg, &q);
+            }
+            let hits = c.store.search(&q)?;
             o.print(&json!({ "hits": hits }), &hit_list(&hits));
             Ok(())
         }
@@ -196,11 +212,13 @@ pub fn run(cli: Cli) -> Result<()> {
         Cmd::List { kind, area, all } => {
             let c = open(dir)?;
             let recs = c.store.records(&Filter { kind, area, all })?;
+            let tokens = c.store.token_totals()?;
+            let tok = |k: &str| tokens.get(k).copied().unwrap_or(0);
             let rows: Vec<_> = recs
                 .iter()
-                .map(|r| json!({ "key": r.key, "kind": r.kind, "area": r.area, "state": r.state, "title": r.title, "tokens": lorebook_core::count(&r.short) + lorebook_core::count(&r.body) }))
+                .map(|r| json!({ "key": r.key, "kind": r.kind, "area": r.area, "state": r.state, "title": r.title, "tokens": tok(&r.key) }))
                 .collect();
-            o.print(&json!(rows), &record_list(&recs));
+            o.print(&json!(rows), &record_list(&recs, &tokens));
             Ok(())
         }
         Cmd::Check => {
@@ -229,6 +247,11 @@ pub fn run(cli: Cli) -> Result<()> {
             );
             Ok(())
         }
+        Cmd::Status => git_cmd::status_cmd(&o, dir),
+        Cmd::Renumber { dry_run } => git_cmd::renumber_cmd(&o, dir, dry_run),
+        Cmd::History { key, limit } => git_cmd::history_cmd(&o, dir, &key, limit),
+        Cmd::Stale => git_cmd::stale_cmd(&o, dir),
+        Cmd::Pending => git_cmd::pending_cmd(&o, dir),
         Cmd::Adopt { files } => {
             let from = start(dir)?;
             let repo = find(&from).ok_or_else(|| Fail::new(3, format!("no {CONFIG} here or above")))?;

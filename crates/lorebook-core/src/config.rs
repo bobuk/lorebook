@@ -24,6 +24,17 @@ pub struct Config {
     pub kinds: BTreeMap<String, KindDef>,
     #[serde(default)]
     pub spruce: Spruce,
+    #[serde(default)]
+    pub git: GitCfg,
+}
+
+/// How lb finds the main line in git.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Default)]
+#[serde(deny_unknown_fields)]
+pub struct GitCfg {
+    /// The revision of main, such as "origin/main"; found by itself when missing.
+    #[serde(default)]
+    pub main: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -131,6 +142,7 @@ impl Default for Config {
             tokens: Tokens::default(),
             kinds: default_kinds(),
             spruce: Spruce::default(),
+            git: GitCfg::default(),
         }
     }
 }
