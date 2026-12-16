@@ -1,0 +1,9 @@
+format = 1
+name = "cm-parity-3-lessons-with-cues"
+author = "Grigory Bakunov"
+created = "2026-12-16T00:22:16Z"
+base = "bd287a67c3f2dbb8010c06ce5669bc2c340aa5ff"
+status = "open"
+head = "bd287a67c3f2dbb8010c06ce5669bc2c340aa5ff"
+parent = "cm-parity-2-drafts-on-carriers-and"
+parent_head = "bd287a67c3f2dbb8010c06ce5669bc2c340aa5ff"
