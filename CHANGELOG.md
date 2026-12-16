@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.2
+
+For cm, whose memory now lives in lorebook (`.lorebook/`, `owner = "cm"`).
+
+- The landed export: a store can keep the export as main has it; a landing writes the files that differ from it, so a
+  lesson, a retire, an area or a discarded file with no carrier lands too. `discard` marks files of main for removal.
+- A numbered draft takes its number at once (`Subject::Numbered`); `Store::take` takes one record as a file says it.
+- `at` is a date or a UTC time (`YYYY-MM-DDTHH:MM:SSZ`).
+- Reading cm's old export drops a why link that closes a cycle with replaces; `lb import --cm` reports it.
+- `put_translation` no longer needs a mutable store.
+
 ## 0.1.1
 
 - Writers in parallel on one store: every write takes the store's write lock before it reads, so numbers (with a
