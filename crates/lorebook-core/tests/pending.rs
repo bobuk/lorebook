@@ -175,3 +175,39 @@ fn a_dropped_carrier_stays_visible_and_a_load_keeps_drafts() {
     );
     assert_eq!(s.land(&c, &["ticket:7".into()]).unwrap().keys[0].1, "d-0003");
 }
+
+#[test]
+fn a_numbered_draft_takes_its_number_now_and_lands_under_it() {
+    let mut s = store();
+    let c = cfg();
+    s.set_number_floor("decision", 40).unwrap();
+    let mut p = new("decision", "Deploys wait for green", "change:3");
+    p.subject = Subject::Numbered {
+        kind: "decision".into(),
+        area: Some("train".into()),
+    };
+    let d = s.propose(&c, &p).unwrap();
+    assert_eq!(d.record, "d-0041");
+    assert_eq!(s.show("d-0041").unwrap().state, State::Pending);
+    // A retry of the same carrier edits the same draft.
+    p.subject = Subject::Existing("d-0041".into());
+    p.body = "Again.".into();
+    s.propose(&c, &p).unwrap();
+    assert_eq!(s.drafts("change:3").unwrap().len(), 1);
+    let l = s.land(&c, &["change:3".into()]).unwrap();
+    assert!(l.keys.is_empty());
+    assert_eq!(l.records, vec!["d-0041"]);
+    assert_eq!(s.record("d-0041").unwrap().body, "Again.");
+    // The next number goes above it.
+    let mut q = new("decision", "Keep logs a week", "ticket:9");
+    q.subject = Subject::Numbered {
+        kind: "decision".into(),
+        area: None,
+    };
+    assert_eq!(s.propose(&c, &q).unwrap().record, "d-0042");
+    q.subject = Subject::Numbered {
+        kind: "spec".into(),
+        area: Some("train".into()),
+    };
+    assert!(matches!(s.propose(&c, &q), Err(Error::Rule(_))));
+}

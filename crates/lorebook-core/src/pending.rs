@@ -28,6 +28,10 @@ pub enum Subject {
         area: Option<String>,
         slug: String,
     },
+    /// A new record of a numbered kind that takes its number now, above the floor and
+    /// every number of the kind (cm's `memory add` prints the key at once); its draft lands
+    /// under that key. An abandoned draft leaves a gap in the numbers.
+    Numbered { kind: String, area: Option<String> },
 }
 
 /// One draft to write.
@@ -202,6 +206,24 @@ impl Store {
                 let key = new_key(cfg, kind, area.as_deref(), &s)?;
                 let cur = self.record(&key).ok();
                 (key, kind.clone(), area.clone(), cur)
+            }
+            Subject::Numbered { kind, area } => {
+                if let Some(a) = area {
+                    self.area(a)?;
+                }
+                let def = cfg.kind(kind)?;
+                if !def.numbered() {
+                    return Err(Error::Rule(format!("a {kind} has no number")));
+                }
+                let max: Option<i64> =
+                    tx.query_row("SELECT MAX(number) FROM records WHERE kind = ?1", [kind], |r| r.get(0))?;
+                let n = max.unwrap_or(0).max(self.number_floor(kind)?) + 1;
+                let key = def.key_template().render(&n.to_string());
+                tx.execute(
+                    "INSERT INTO records (key, kind, number, area, state) VALUES (?1, ?2, ?3, ?4, 'active')",
+                    params![key, kind, n, area],
+                )?;
+                (key, kind.clone(), area.clone(), None)
             }
         };
         if let Some(base) = &p.base {
