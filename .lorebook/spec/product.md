@@ -3,13 +3,14 @@ key = "spec-product"
 kind = "spec"
 area = "product"
 state = "active"
-version = "v-f3e9f9b66771766e"
-seq = 1
+version = "v-eba2e6e0ab71f113"
+seq = 2
+base = "v-f3e9f9b66771766e"
 author = "agent"
 human = false
 adr = false
 title = "product spec"
-at = 2026-12-15
+at = 2026-12-16
 ```
 
 # Product
@@ -23,3 +24,4 @@ at = 2026-12-15
 - MIT license; macOS and Linux; GitHub releases, install.sh, lorebook-core on crates.io. (decision 31)
 - Not in lorebook: a daemon, a Board, a merge train, a language model inside lb, anything on a schedule. (decisions 19, 30)
 - lorebook keeps its own documentation in lorebook. Discussions with the person are drafts in drafts/ (Russian); their results are decisions.
+- Published as lorebook-core and lorebook (binary lb) on crates.io, with GitHub releases for macOS and Linux. (decision 52)
