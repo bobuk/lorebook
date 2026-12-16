@@ -3,11 +3,11 @@ name = "stage-6-release-crate-metadata-ci"
 author = "Grigory Bakunov"
 created = "2026-12-16T00:42:06Z"
 base = "5039b64bcf9ff1a29b5984843267d3c5a18a9ea5"
-status = "open"
+status = "merged"
 head = "0e2f18fac38bae948d660fa79fd36e4a26d727d3"
 ready_head = "0e2f18fac38bae948d660fa79fd36e4a26d727d3"
-parent = "cm-parity-3-lessons-with-cues"
-parent_head = "5039b64bcf9ff1a29b5984843267d3c5a18a9ea5"
+merged_as = "7b59686aab3c498993f1f2e4c18a0179ba8ccbc0"
+merged_by = "Grigory Bakunov <bobuk@rubedo.cloud>"
 
 [[revisions]]
 n = 1
