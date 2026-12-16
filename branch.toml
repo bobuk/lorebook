@@ -1,0 +1,7 @@
+format = 1
+name = "atomic-record-numbers-under-concurrent"
+author = "Grigory Bakunov"
+created = "2026-12-16T02:10:27Z"
+base = "b132379dd9854299f93e4213466cd87aeef47c5e"
+status = "open"
+head = "b132379dd9854299f93e4213466cd87aeef47c5e"
