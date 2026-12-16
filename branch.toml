@@ -3,9 +3,11 @@ name = "atomic-record-numbers-under-concurrent"
 author = "Grigory Bakunov"
 created = "2026-12-16T02:10:27Z"
 base = "b132379dd9854299f93e4213466cd87aeef47c5e"
-status = "open"
+status = "merged"
 head = "c200b356e19103e1f22049683e1f4570069dab26"
 ready_head = "c200b356e19103e1f22049683e1f4570069dab26"
+merged_as = "84ef913c58893bfcb08acbb13a336866919ea02c"
+merged_by = "Grigory Bakunov <bobuk@rubedo.cloud>"
 
 [[revisions]]
 n = 1
