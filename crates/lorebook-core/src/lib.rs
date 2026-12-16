@@ -18,6 +18,7 @@ mod export;
 mod git;
 mod head;
 mod history;
+mod import;
 mod model;
 mod renumber;
 mod schema;
@@ -29,7 +30,9 @@ mod validate;
 
 pub use branch::{Entry, Pending, Status, has_markers, others_pending, status};
 pub use chunk::{Chunk, ChunkKind, cut};
-pub use config::{Config, INIT_TEXT, KindDef, Template, Var, default_kinds, slug};
+pub use config::{
+    CM_INIT_TEXT, Config, INIT_TEXT, Include, KindDef, Template, Var, cm_kinds, default_kinds, kind_text, slug,
+};
 pub use context::{Ask, Context, Piece, Reason, areas_of, render_piece};
 pub use date::{date_of_unix, is_date};
 pub use error::{Error, Result};
@@ -37,9 +40,10 @@ pub use export::{File, Finding, Loaded, adopt, area_path, check, hash, parse, re
 pub use git::{Commit, Git, blob_id};
 pub use head::{read_area, read_record, write_area, write_record};
 pub use history::{Stale, Step, history, stale};
+pub use import::{Imported, import_cm};
 pub use model::{Area, Record, State};
 pub use renumber::{Move, number_of_path, renumber, rewrite_keys, rewrite_prose};
-pub use search::{Hit, Query};
+pub use search::{Hit, Query, search_many};
 pub use stems::{stem, stems, words};
 pub use store::{Backlink, Change, Edit, FileState, Filter, New, Store};
 pub use tokens::count;

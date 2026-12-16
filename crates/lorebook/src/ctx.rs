@@ -95,3 +95,23 @@ pub fn repo_relative(repo: &Path, cwd: &Path, p: &Path) -> Option<String> {
         .ok()
         .map(|r| r.to_string_lossy().replace('\\', "/"))
 }
+
+/// The memories this one includes (decision 27), opened read only: (name, store). One that
+/// is not on this machine is skipped with a note.
+pub fn includes(c: &Ctx) -> Result<Vec<(String, Store)>> {
+    let mut out = Vec::new();
+    for i in &c.cfg.include {
+        let dir = c.repo.join(&i.path);
+        let Ok(text) = std::fs::read_to_string(dir.join(CONFIG)) else {
+            eprintln!("lb: note: include {} skipped: no {CONFIG} in {}", i.name, dir.display());
+            continue;
+        };
+        let cfg = Config::parse(&text).with_context(|| format!("include {}", i.name))?;
+        let mut store = Store::open(&store_path(&dir)?, &cfg)?;
+        store
+            .sync(&cfg, &dir.join(&cfg.root))
+            .with_context(|| format!("include {}", i.name))?;
+        out.push((i.name.clone(), store));
+    }
+    Ok(out)
+}

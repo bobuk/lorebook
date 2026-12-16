@@ -223,6 +223,12 @@ fn piece(reason: Reason, r: &Record, c: &Chunk) -> Piece {
 impl Store {
     /// The context for an ask.
     pub fn context(&self, ask: &Ask) -> Result<Context> {
+        self.context_with(ask, &[])
+    }
+
+    /// The context with the memories of other repositories included read only (decision
+    /// 27): their chunks found for the query compete with this memory's, keyed `name:KEY`.
+    pub fn context_with(&self, ask: &Ask, others: &[(&str, &Store)]) -> Result<Context> {
         let budget = if ask.budget == 0 { 1500 } else { ask.budget };
         let max_decisions = if ask.decisions == 0 { 5 } else { ask.decisions };
         let all_areas = self.areas()?;
@@ -326,13 +332,18 @@ impl Store {
 
         // 3. Chunks found for the query, of any kind, while the budget lasts.
         if let Some(q) = &ask.query {
-            let hits = self.search(&Query {
+            let q = Query {
                 text: q.clone(),
                 limit: 12,
                 ..Query::default()
-            })?;
-            for h in hits {
-                let r = self.record(&h.key)?;
+            };
+            let mut stores: Vec<(Option<&str>, &Store)> = vec![(None, self)];
+            stores.extend(others.iter().map(|(n, s)| (Some(*n), *s)));
+            for (name, h) in crate::search::search_many(&stores, &q)? {
+                let store = stores.iter().find(|(n, _)| *n == name).map(|(_, s)| *s).unwrap_or(self);
+                let bare = name.map_or(h.key.as_str(), |n| &h.key[n.len() + 1..]);
+                let mut r = store.record(bare)?;
+                r.key = h.key.clone();
                 let c = Chunk {
                     n: h.n,
                     kind: h.chunk,

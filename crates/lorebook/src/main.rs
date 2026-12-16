@@ -25,8 +25,18 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Cmd {
-    /// Make lorebook.toml and the export folder here.
-    Init,
+    /// Make lorebook.toml and the export folder here; --cm reads a cm project's memory
+    /// where cm keeps it (cm writes it, lb refuses writes).
+    Init {
+        #[arg(long)]
+        cm: bool,
+    },
+    /// Import cm's export (its docs/memory folder) into this memory; old versions stay in
+    /// cm's git history.
+    Import {
+        #[arg(long, value_name = "DIR", required = true)]
+        cm: PathBuf,
+    },
     /// The areas; `lb area show KEY`, `lb area add KEY …`, `lb area set KEY …`.
     Area {
         #[command(subcommand)]

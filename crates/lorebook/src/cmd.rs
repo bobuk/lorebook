@@ -7,7 +7,7 @@ use anyhow::{Result, bail};
 use lorebook_core::{Area, Ask, Edit, Filter, INIT_TEXT, New, Query, adopt, check, date_of_unix};
 use serde_json::json;
 
-use crate::ctx::{CONFIG, Ctx, find, open, repo_relative, start};
+use crate::ctx::{CONFIG, Ctx, find, includes, open, repo_relative, start};
 use crate::fail::Fail;
 use crate::git_cmd;
 use crate::out::{Out, area_list, area_show, chunk_one, findings, hit_list, record_list, record_show};
@@ -60,7 +60,8 @@ pub fn run(cli: Cli) -> Result<()> {
     let o = Out { json: cli.json };
     let dir = cli.dir.as_deref();
     match cli.cmd {
-        Cmd::Init => init(&o, dir),
+        Cmd::Init { cm } => init(&o, dir, cm),
+        Cmd::Import { cm } => import(&o, dir, &cm),
         Cmd::Area { cmd } => area(&o, dir, cmd),
         Cmd::Add(a) => {
             let mut c = open(dir)?;
@@ -137,8 +138,17 @@ pub fn run(cli: Cli) -> Result<()> {
                 ),
                 None => (target.clone(), None),
             };
-            let r = c.store.record(&key)?;
-            let chunks = c.store.chunks(&key)?;
+            let inc = includes(&c)?;
+            let (store, bare) = match key.split_once(':') {
+                Some((name, k)) => match inc.iter().find(|(n, _)| n == name) {
+                    Some((_, s)) => (s, k.to_string()),
+                    None => bail!(Fail::new(3, format!("no include named {name} in {CONFIG}"))),
+                },
+                None => (&c.store, key.clone()),
+            };
+            let mut r = store.record(&bare)?;
+            r.key = key.clone();
+            let chunks = store.chunks(&bare)?;
             match n {
                 Some(n) => {
                     let ch = chunks
@@ -151,7 +161,7 @@ pub fn run(cli: Cli) -> Result<()> {
                     );
                 }
                 None => {
-                    let back = c.store.backlinks(&key)?;
+                    let back = store.backlinks(&bare)?;
                     o.print(
                         &json!({ "record": r, "chunks": chunks, "backlinks": back }),
                         &record_show(&r, &chunks, &back, full),
@@ -180,7 +190,13 @@ pub fn run(cli: Cli) -> Result<()> {
             if pending {
                 return git_cmd::search_pending(&o, dir, &c.store, &c.cfg, &q);
             }
-            let hits = c.store.search(&q)?;
+            let inc = includes(&c)?;
+            let mut stores: Vec<(Option<&str>, &lorebook_core::Store)> = vec![(None, &c.store)];
+            stores.extend(inc.iter().map(|(n, s)| (Some(n.as_str()), s)));
+            let hits: Vec<_> = lorebook_core::search_many(&stores, &q)?
+                .into_iter()
+                .map(|(_, h)| h)
+                .collect();
             o.print(&json!({ "hits": hits }), &hit_list(&hits));
             Ok(())
         }
@@ -199,13 +215,18 @@ pub fn run(cli: Cli) -> Result<()> {
                     .ok_or_else(|| Fail::new(2, format!("{} is outside {}", p.display(), c.repo.display())))?;
                 rel.push(r);
             }
-            let ctx = c.store.context(&Ask {
-                paths: rel,
-                areas: area,
-                query,
-                budget,
-                decisions,
-            })?;
+            let inc = includes(&c)?;
+            let others: Vec<(&str, &lorebook_core::Store)> = inc.iter().map(|(n, s)| (n.as_str(), s)).collect();
+            let ctx = c.store.context_with(
+                &Ask {
+                    paths: rel,
+                    areas: area,
+                    query,
+                    budget,
+                    decisions,
+                },
+                &others,
+            )?;
             o.print(&json!(ctx), &ctx.render());
             Ok(())
         }
@@ -275,17 +296,87 @@ pub fn run(cli: Cli) -> Result<()> {
     }
 }
 
-fn init(o: &Out, dir: Option<&Path>) -> Result<()> {
+fn init(o: &Out, dir: Option<&Path>, cm: bool) -> Result<()> {
     let here = start(dir)?;
     if here.join(CONFIG).exists() {
         bail!(Fail::new(6, format!("{} exists", here.join(CONFIG).display())));
     }
     std::fs::create_dir_all(&here)?;
+    if cm {
+        if !here.join("docs/memory").is_dir() {
+            bail!(Fail::new(
+                3,
+                format!("no docs/memory/ in {}: is it a cm project?", here.display())
+            ));
+        }
+        std::fs::write(here.join(CONFIG), lorebook_core::CM_INIT_TEXT)?;
+        let c = open(dir)?;
+        let n = c.store.records(&Filter::default())?.len();
+        o.done(
+            &json!({ "config": here.join(CONFIG), "root": c.root, "owner": "cm", "records": n }),
+            &format!("lorebook.toml made: lb reads cm's docs/memory ({n} active records) and leaves writes to cm"),
+        );
+        return Ok(());
+    }
     std::fs::write(here.join(CONFIG), INIT_TEXT)?;
     std::fs::create_dir_all(here.join(".lorebook/areas"))?;
     o.done(
         &json!({ "config": here.join(CONFIG), "root": here.join(".lorebook") }),
         "lorebook.toml and .lorebook/ made; next: lb area add <key> --title … --about …",
+    );
+    Ok(())
+}
+
+fn import(o: &Out, dir: Option<&Path>, src: &Path) -> Result<()> {
+    let mut c = open(dir)?;
+    writable(&c)?;
+    let src = start(dir)?.join(src);
+    if !src.join("decisions").is_dir() && !src.join("areas").is_dir() {
+        bail!(Fail::new(
+            3,
+            format!("{} is not a cm export (no decisions/ or areas/)", src.display())
+        ));
+    }
+    // cm's kinds go into lorebook.toml once the import is done, so the memory can hold them.
+    let mut added = Vec::new();
+    for (name, def) in lorebook_core::cm_kinds() {
+        if !c.cfg.kinds.contains_key(&name) {
+            c.cfg.kinds.insert(name.clone(), def);
+            added.push(name);
+        }
+    }
+    let rep = lorebook_core::import_cm(&c.cfg, &mut c.store, &src)?;
+    if !added.is_empty() {
+        let path = c.repo.join(CONFIG);
+        let mut text = std::fs::read_to_string(&path)?;
+        for name in &added {
+            text += &lorebook_core::kind_text(name, &c.cfg.kinds[name]);
+        }
+        std::fs::write(&path, text)?;
+    }
+    let files = c.store.export(&c.cfg)?;
+    let written = c.store.write_export(&c.root, &files)?;
+    let mut s = format!(
+        "imported {} areas and {} records from {}",
+        rep.areas,
+        rep.records,
+        src.display()
+    );
+    if !added.is_empty() {
+        s += &format!("\nkinds added to lorebook.toml: {}", added.join(", "));
+    }
+    if rep.links_completed > 0 {
+        s += &format!(
+            "\n{} replaces links added where cm wrote only replaced_by",
+            rep.links_completed
+        );
+    }
+    for f in &rep.skipped {
+        s += &format!("\nskipped {}: {}", f.path.as_deref().unwrap_or(""), f.message);
+    }
+    o.done(
+        &json!({ "areas": rep.areas, "records": rep.records, "links_completed": rep.links_completed, "skipped": rep.skipped, "kinds_added": added, "written": written.len() }),
+        &s,
     );
     Ok(())
 }

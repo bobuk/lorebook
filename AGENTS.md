@@ -8,6 +8,7 @@ lorebook keeps the memory of a project for coding agents; its command is `lb` (`
 - Read: `lb area` lists the areas; `lb area show <area>`; `lb show spec-<area> --full` before you change an area's behaviour; `lb list --area <area>`; `lb show d-NNNN` (its short part), `lb show d-NNNN#2` (one chunk), `--full` (all).
 - Write: `lb add --area <area> --title "…" --text "…"` (a decision by default; `--why d-NNNN`, `--ref <path>`, `--replaces d-NNNN` when it changes an earlier one); `lb edit <key> --base <version from lb show> …`; then add a bullet to the area spec with `lb edit spec-<area>`.
 - Branches: `lb status` shows this branch's pending memory; after `spruce pull` (or when status lists numbers taken on main) run `lb renumber`; `lb pending` and `lb search --pending` show other branches' memory; `lb stale` lists records whose code changed after them.
+- Other repositories: `[[include]]` in lorebook.toml makes their memory searchable here as `name:KEY` (read only; write it with `lb -C <path>`). `lb init --cm` reads a cm project's memory; `lb import --cm <dir>` imports cm's export.
 - `lb check` must say "memory ok" before you finish.
 - Discussions with the person are drafts in drafts/ (Russian); their results are decisions in simplified English.
 

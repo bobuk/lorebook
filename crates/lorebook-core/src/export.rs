@@ -120,7 +120,14 @@ pub fn parse(cfg: &Config, files: &BTreeMap<String, String>) -> Loaded {
             continue;
         };
         match read_record(path, text) {
-            Ok(r) => {
+            Ok(mut r) => {
+                // cm's lessons carry their number only in the key.
+                if r.number.is_none()
+                    && let Ok(def) = cfg.kind(kind)
+                    && def.numbered()
+                {
+                    r.number = def.key_template().value_of(&r.key).and_then(|v| v.parse().ok());
+                }
                 if r.kind != kind {
                     let f = bad(path, "wrong_place", format!("{} is a {}, not a {kind}", r.key, r.kind));
                     l.bad.push(f);
@@ -317,7 +324,9 @@ pub fn check(cfg: &Config, root: &Path, repo: &Path) -> Result<Vec<Finding>> {
     let l = parse(cfg, &files);
     let mut out = l.bad.clone();
     let path_of = |key: &str| l.paths.get(key).cloned();
-    for a in &l.areas {
+    // The owner of a memory (cm) writes and seals it its own way (decision 22).
+    let own = cfg.owner.is_none();
+    for a in l.areas.iter().filter(|_| own) {
         let path = area_path(&a.key);
         if files.get(&path).map(String::as_str) != Some(write_area(a).as_str()) {
             out.push(Finding {
@@ -331,7 +340,9 @@ pub fn check(cfg: &Config, root: &Path, repo: &Path) -> Result<Vec<Finding>> {
     for r in &l.records {
         let path = path_of(&r.key);
         let text = path.as_ref().and_then(|p| files.get(p));
-        let (rule, message) = if r.version != r.content_version() {
+        let (rule, message) = if !own {
+            ("", String::new())
+        } else if r.version != r.content_version() {
             (
                 "edited_outside",
                 format!(
