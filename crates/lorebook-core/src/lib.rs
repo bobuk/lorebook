@@ -39,7 +39,7 @@ pub use config::{
     CM_INIT_TEXT, Config, INIT_TEXT, Include, KindDef, Template, Var, cm_kinds, default_kinds, kind_text, slug,
 };
 pub use context::{Ask, Context, Piece, Reason, areas_of, render_piece};
-pub use date::{date_of_unix, is_date};
+pub use date::{at_of_unix, date_of_unix, is_at, is_date, unix_of_at};
 pub use defrag::{Hint, cited_numbers, hints};
 pub use error::{Error, Result};
 pub use export::{File, Finding, Loaded, adopt, area_path, check, hash, parse, read_files, record_path};
