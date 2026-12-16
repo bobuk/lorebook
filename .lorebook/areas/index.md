@@ -2,7 +2,7 @@
 key = "index"
 title = "Index and search"
 position = 3
-paths = ["crates/lorebook-core/src/index/**"]
+paths = ["crates/lorebook-core/src/store.rs", "crates/lorebook-core/src/schema.rs", "crates/lorebook-core/src/chunk.rs", "crates/lorebook-core/src/tokens.rs"]
 ```
 
 The SQLite cache, stems, tokens, search and context.

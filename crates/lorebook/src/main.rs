@@ -1,0 +1,188 @@
+//! lb: the memory of a project for coding agents (lorebook).
+
+mod cmd;
+mod ctx;
+mod fail;
+mod out;
+
+use std::path::PathBuf;
+
+use clap::{Args, Parser, Subcommand};
+
+#[derive(Parser)]
+#[command(name = "lb", version, about = "lorebook: the memory of a project for coding agents")]
+pub struct Cli {
+    /// Run as if lb was started in this folder.
+    #[arg(short = 'C', global = true, value_name = "PATH")]
+    pub dir: Option<PathBuf>,
+    /// Machine-readable JSON output.
+    #[arg(long, global = true)]
+    pub json: bool,
+    #[command(subcommand)]
+    pub cmd: Cmd,
+}
+
+#[derive(Subcommand)]
+pub enum Cmd {
+    /// Make lorebook.toml and the export folder here.
+    Init,
+    /// The areas; `lb area show KEY`, `lb area add KEY …`, `lb area set KEY …`.
+    Area {
+        #[command(subcommand)]
+        cmd: Option<AreaCmd>,
+    },
+    /// Add a record. A decision gets its number at once.
+    Add(AddArgs),
+    /// Change a record on its current version (--base, from lb show).
+    Edit(EditArgs),
+    /// One record: its short part and its chunks; `KEY#N` is one chunk, --full every chunk.
+    Show {
+        target: String,
+        #[arg(long)]
+        full: bool,
+    },
+    /// The records, active ones unless --all.
+    List {
+        #[arg(long)]
+        kind: Option<String>,
+        #[arg(long)]
+        area: Option<String>,
+        #[arg(long)]
+        all: bool,
+    },
+    /// Check the export: readable, in place, written by lb, links and limits. Exit 4 on problems.
+    Check,
+    /// Load the export into the store when git changed it (every command does this first).
+    Sync,
+    /// Take files lb did not write into the memory as they are: new version, canonical form.
+    Adopt { files: Vec<String> },
+}
+
+#[derive(Subcommand)]
+pub enum AreaCmd {
+    Show {
+        key: String,
+    },
+    Add {
+        key: String,
+        #[command(flatten)]
+        a: AreaArgs,
+    },
+    Set {
+        key: String,
+        #[command(flatten)]
+        a: AreaArgs,
+    },
+}
+
+#[derive(Args)]
+pub struct AreaArgs {
+    #[arg(long)]
+    pub title: Option<String>,
+    /// What the area is about, in a sentence or two.
+    #[arg(long)]
+    pub about: Option<String>,
+    #[arg(long)]
+    pub parent: Option<String>,
+    /// Globs of the code that belongs to the area; repeat for several.
+    #[arg(long = "path")]
+    pub paths: Vec<String>,
+    #[arg(long)]
+    pub position: Option<i64>,
+}
+
+#[derive(Args)]
+pub struct Text {
+    /// The body.
+    #[arg(long)]
+    pub text: Option<String>,
+    /// Read the body from a file; `-` reads stdin.
+    #[arg(long)]
+    pub file: Option<PathBuf>,
+}
+
+#[derive(Args)]
+pub struct Who {
+    /// Who writes: agent (default), person, or a name.
+    #[arg(long, default_value = "agent")]
+    pub author: String,
+    /// The person wrote or asked for this text word for word.
+    #[arg(long)]
+    pub human: bool,
+}
+
+#[derive(Args)]
+pub struct AddArgs {
+    /// decision (default), spec, logic, map, plan, doc or a kind of lorebook.toml.
+    #[arg(long, default_value = "decision")]
+    pub kind: String,
+    #[arg(long)]
+    pub area: Option<String>,
+    #[arg(long)]
+    pub title: String,
+    /// The short part; the first paragraph of the body when missing.
+    #[arg(long, default_value = "")]
+    pub short: String,
+    #[command(flatten)]
+    pub text: Text,
+    /// For kinds keyed by slug; made from the title when missing.
+    #[arg(long)]
+    pub slug: Option<String>,
+    #[arg(long)]
+    pub replaces: Vec<String>,
+    #[arg(long)]
+    pub why: Vec<String>,
+    /// Paths of the code the record is about.
+    #[arg(long = "ref")]
+    pub refs: Vec<String>,
+    #[arg(long)]
+    pub adr: bool,
+    #[command(flatten)]
+    pub who: Who,
+}
+
+#[derive(Args)]
+pub struct EditArgs {
+    pub key: String,
+    /// The version you read (lb show prints it).
+    #[arg(long)]
+    pub base: String,
+    #[arg(long)]
+    pub title: Option<String>,
+    #[arg(long)]
+    pub short: Option<String>,
+    #[command(flatten)]
+    pub text: Text,
+    #[arg(long)]
+    pub area: Option<String>,
+    /// The whole new why list (repeat); --no-why clears it.
+    #[arg(long)]
+    pub why: Vec<String>,
+    #[arg(long)]
+    pub no_why: bool,
+    /// The whole new refs list (repeat); --no-refs clears it.
+    #[arg(long = "ref")]
+    pub refs: Vec<String>,
+    #[arg(long)]
+    pub no_refs: bool,
+    #[arg(long, conflicts_with = "no_adr")]
+    pub adr: bool,
+    #[arg(long)]
+    pub no_adr: bool,
+    #[command(flatten)]
+    pub who: Who,
+}
+
+fn main() {
+    let cli = Cli::parse();
+    let json = cli.json;
+    if let Err(e) = cmd::run(cli) {
+        let code = fail::code(&e);
+        if json {
+            println!("{}", serde_json::json!({ "error": format!("{e:#}"), "exit": code }));
+        } else {
+            eprintln!("lb: {e:#}");
+        }
+        std::process::exit(code);
+    }
+}

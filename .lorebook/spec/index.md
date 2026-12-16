@@ -3,6 +3,9 @@ key = "spec-index"
 kind = "spec"
 area = "index"
 state = "active"
+version = "v-706534ad8bf50964"
+seq = 2
+base = "v-c83be4f15ee28e7d"
 author = "agent"
 human = false
 adr = false
@@ -19,3 +22,4 @@ at = 2026-12-15
 - Other branches' pending versions are shown only with --pending; lb add warns about one on the same topic. (decision 23)
 - `lb context` fills a token budget chunk by chunk: area spec bullets, then the closest decisions. (decisions 10, 15)
 - Goal: a query under 50 ms on a thousand records.
+- Until stage 3 every worktree has its own store in its git dir. (decision 35)
