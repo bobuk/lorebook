@@ -61,7 +61,28 @@ pub fn run(cli: Cli) -> Result<()> {
     let dir = cli.dir.as_deref();
     match cli.cmd {
         Cmd::Init { cm } => init(&o, dir, cm),
-        Cmd::Import { cm } => import(&o, dir, &cm),
+        Cmd::Import { cm, prompt, area } => match cm {
+            Some(cm) if !prompt => import(&o, dir, &cm),
+            _ => crate::agent::import_prompt(&o, dir, area.as_deref()),
+        },
+        Cmd::Defrag { prompt } => {
+            if prompt {
+                return crate::agent::defrag_prompt(&o, dir);
+            }
+            let c = open(dir)?;
+            let hs = lorebook_core::hints(&c.cfg, &c.store)?;
+            let mut s: String = hs.iter().map(|h| format!("[{}] {}\n", h.rule, h.message)).collect();
+            if hs.is_empty() {
+                s = "memory is clean".into();
+            } else {
+                s += "lb defrag --prompt prints the cleaning task for an agent";
+            }
+            o.print(&json!({ "hints": hs }), &s);
+            Ok(())
+        }
+        Cmd::Agent {
+            cmd: crate::AgentCmd::Install { agents, dry_run },
+        } => crate::agent::install(&o, dir, &agents, dry_run),
         Cmd::Area { cmd } => area(&o, dir, cmd),
         Cmd::Add(a) => {
             let mut c = open(dir)?;
@@ -247,7 +268,21 @@ pub fn run(cli: Cli) -> Result<()> {
             let repo = find(&from).ok_or_else(|| Fail::new(3, format!("no {CONFIG} here or above")))?;
             let cfg = lorebook_core::Config::parse(&std::fs::read_to_string(repo.join(CONFIG))?)?;
             let found = check(&cfg, &repo.join(&cfg.root), &repo)?;
-            o.print(&json!({ "findings": found }), &findings(&found));
+            let note = if found.is_empty() {
+                open(dir)
+                    .ok()
+                    .and_then(|c| crate::agent::cleaning_note(&c.store, &c.cfg))
+            } else {
+                None
+            };
+            let mut text = findings(&found);
+            if let Some((_, n)) = &note {
+                text = format!("{}\n{n}", text.trim_end());
+            }
+            o.print(
+                &json!({ "findings": found, "cleaning_hints": note.map(|n| n.0).unwrap_or(0) }),
+                &text,
+            );
             if !found.is_empty() {
                 std::process::exit(4);
             }

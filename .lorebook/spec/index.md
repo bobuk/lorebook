@@ -3,9 +3,9 @@ key = "spec-index"
 kind = "spec"
 area = "index"
 state = "active"
-version = "v-5032ee7f945a107a"
-seq = 5
-base = "v-a0b0d16cdf5a4651"
+version = "v-da9c7a0f5287b24f"
+seq = 6
+base = "v-5032ee7f945a107a"
 author = "agent"
 human = false
 adr = false
@@ -15,7 +15,6 @@ at = 2026-12-15
 
 # Index and search
 
-- The store lives in the git common dir, one per clone, shared by its worktrees; lb sync follows the heads. (decision 17)
 - Versions are cut into chunks by structure: short, sections, spec bullets, long sections by paragraphs up to ~300 tokens. (decisions 15, 24)
 - Every answer is chunks (KEY#n) with token counts; a whole record only on --full. (decision 15)
 - Search and context see this checkout only; lb pending and lb search --pending read other branches from git; lb add notes one on the same topic. (decision 40)

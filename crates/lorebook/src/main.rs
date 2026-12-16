@@ -1,5 +1,6 @@
 //! lb: the memory of a project for coding agents (lorebook).
 
+mod agent;
 mod cmd;
 mod ctx;
 mod fail;
@@ -31,11 +32,31 @@ pub enum Cmd {
         #[arg(long)]
         cm: bool,
     },
-    /// Import cm's export (its docs/memory folder) into this memory; old versions stay in
-    /// cm's git history.
+    /// Bring existing material into memory: --prompt prints the task for an agent
+    /// (documents of the project); --cm DIR imports cm's export as it is.
     Import {
-        #[arg(long, value_name = "DIR", required = true)]
-        cm: PathBuf,
+        #[arg(
+            long,
+            value_name = "DIR",
+            conflicts_with = "prompt",
+            required_unless_present = "prompt"
+        )]
+        cm: Option<PathBuf>,
+        #[arg(long)]
+        prompt: bool,
+        /// With --prompt: the area to work on.
+        #[arg(long, requires = "prompt")]
+        area: Option<String>,
+    },
+    /// What makes memory need cleaning; --prompt prints the cleaning task for an agent.
+    Defrag {
+        #[arg(long)]
+        prompt: bool,
+    },
+    /// Set up coding agents: `lb agent install`.
+    Agent {
+        #[command(subcommand)]
+        cmd: AgentCmd,
     },
     /// The areas; `lb area show KEY`, `lb area add KEY …`, `lb area set KEY …`.
     Area {
@@ -118,6 +139,20 @@ pub enum Cmd {
 }
 
 #[derive(Subcommand)]
+pub enum AgentCmd {
+    /// The lorebook block in AGENTS.md (CLAUDE.md, GEMINI.md), the Claude Code skill, and
+    /// .ignore for the export. Safe to run again: it puts its block back in place.
+    Install {
+        /// claude, codex, cursor, gemini; every one but gemini when missing (gemini when
+        /// GEMINI.md exists).
+        #[arg(long = "agent")]
+        agents: Vec<String>,
+        #[arg(long)]
+        dry_run: bool,
+    },
+}
+
+#[derive(Subcommand)]
 pub enum AreaCmd {
     Show {
         key: String,
@@ -152,8 +187,8 @@ pub struct AreaArgs {
 
 #[derive(Args)]
 pub struct Text {
-    /// The body.
-    #[arg(long)]
+    /// The body (it may start with "-", as a list does).
+    #[arg(long, allow_hyphen_values = true)]
     pub text: Option<String>,
     /// Read the body from a file; `-` reads stdin.
     #[arg(long)]
@@ -180,7 +215,7 @@ pub struct AddArgs {
     #[arg(long)]
     pub title: String,
     /// The short part; the first paragraph of the body when missing.
-    #[arg(long, default_value = "")]
+    #[arg(long, default_value = "", allow_hyphen_values = true)]
     pub short: String,
     #[command(flatten)]
     pub text: Text,
