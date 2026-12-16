@@ -1,0 +1,1 @@
+lorebook-core for cm: land against the export main has, discards
