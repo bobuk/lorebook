@@ -185,6 +185,7 @@ fn a_numbered_draft_takes_its_number_now_and_lands_under_it() {
     p.subject = Subject::Numbered {
         kind: "decision".into(),
         area: Some("train".into()),
+        number: None,
     };
     let d = s.propose(&c, &p).unwrap();
     assert_eq!(d.record, "d-0041");
@@ -203,11 +204,22 @@ fn a_numbered_draft_takes_its_number_now_and_lands_under_it() {
     q.subject = Subject::Numbered {
         kind: "decision".into(),
         area: None,
+        number: None,
     };
     assert_eq!(s.propose(&c, &q).unwrap().record, "d-0042");
+    // A number given before is kept, once.
+    let mut kept = new("decision", "Kept number", "change:9");
+    kept.subject = Subject::Numbered {
+        kind: "decision".into(),
+        area: None,
+        number: Some(7),
+    };
+    assert_eq!(s.propose(&c, &kept).unwrap().record, "d-0007");
+    assert!(matches!(s.propose(&c, &kept), Err(Error::Rule(_))));
     q.subject = Subject::Numbered {
         kind: "spec".into(),
         area: Some("train".into()),
+        number: None,
     };
     assert!(matches!(s.propose(&c, &q), Err(Error::Rule(_))));
 }

@@ -163,3 +163,19 @@ fn discarded_files_are_removed_by_the_next_landing_once() {
     assert!(s.discards().unwrap().is_empty());
     assert!(s.land(&c, &[]).unwrap().files.is_empty());
 }
+
+#[test]
+fn take_puts_a_file_of_main_as_it_is_and_refuses_a_broken_link() {
+    let mut s = store();
+    let c = cfg();
+    let mut r = s.record("d-0001").unwrap();
+    r.body = "Deploy by hand, said main.".into();
+    r.version = "v-from-main".into();
+    s.take(&c, &r).unwrap();
+    let now = s.record("d-0001").unwrap();
+    assert_eq!((now.version.as_str(), now.seq), ("v-from-main", 2));
+    assert_eq!(s.versions("d-0001").unwrap().len(), 2);
+    r.why = vec!["d-0404".into()];
+    assert!(s.take(&c, &r).is_err());
+    assert_eq!(s.record("d-0001").unwrap().version, "v-from-main");
+}

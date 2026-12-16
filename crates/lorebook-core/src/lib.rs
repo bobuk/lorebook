@@ -46,7 +46,7 @@ pub use export::{File, Finding, Loaded, adopt, area_path, check, hash, parse, re
 pub use git::{Commit, Git, blob_id};
 pub use head::{read_area, read_record, write_area, write_record};
 pub use history::{Stale, Step, history, stale};
-pub use import::{Imported, import_cm};
+pub use import::{Imported, break_cycles, cm_files, complete_replaces, import_cm};
 pub use lessons::{Cue, LESSON, Lesson, NewLesson, Work, score};
 pub use model::{Area, Record, State};
 pub use pending::{DraftRef, Landing, Proposal, Subject};

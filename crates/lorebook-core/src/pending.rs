@@ -30,8 +30,13 @@ pub enum Subject {
     },
     /// A new record of a numbered kind that takes its number now, above the floor and
     /// every number of the kind (cm's `memory add` prints the key at once); its draft lands
-    /// under that key. An abandoned draft leaves a gap in the numbers.
-    Numbered { kind: String, area: Option<String> },
+    /// under that key. An abandoned draft leaves a gap in the numbers. `number` keeps a
+    /// number given before (a host moving its drafts over); it must be free.
+    Numbered {
+        kind: String,
+        area: Option<String>,
+        number: Option<i64>,
+    },
 }
 
 /// One draft to write.
@@ -207,7 +212,7 @@ impl Store {
                 let cur = self.record(&key).ok();
                 (key, kind.clone(), area.clone(), cur)
             }
-            Subject::Numbered { kind, area } => {
+            Subject::Numbered { kind, area, number } => {
                 if let Some(a) = area {
                     self.area(a)?;
                 }
@@ -217,8 +222,14 @@ impl Store {
                 }
                 let max: Option<i64> =
                     tx.query_row("SELECT MAX(number) FROM records WHERE kind = ?1", [kind], |r| r.get(0))?;
-                let n = max.unwrap_or(0).max(self.number_floor(kind)?) + 1;
+                let n = match number {
+                    Some(n) => *n,
+                    None => max.unwrap_or(0).max(self.number_floor(kind)?) + 1,
+                };
                 let key = def.key_template().render(&n.to_string());
+                if record_id(&tx, &key)?.is_some() {
+                    return Err(Error::Rule(format!("{key} is taken")));
+                }
                 tx.execute(
                     "INSERT INTO records (key, kind, number, area, state) VALUES (?1, ?2, ?3, ?4, 'active')",
                     params![key, kind, n, area],
