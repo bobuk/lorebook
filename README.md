@@ -9,7 +9,8 @@ Agents read and write the memory; people ask agents. `lb` calls no model and run
 ## Install
 
 ```sh
-cargo install lorebook                 # from crates.io: the `lb` command
+brew install bobuk-io/tap/lorebook     # Homebrew, macOS or Linux: the `lb` command
+cargo install lorebook                 # or from crates.io
 ./install.sh                           # or from a checkout, into ~/.local/bin
 ```
 
