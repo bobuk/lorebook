@@ -14,6 +14,8 @@ cargo install lorebook                 # or from crates.io
 ./install.sh                           # or from a checkout, into ~/.local/bin
 ```
 
+If Homebrew asks you to trust the formula, run `brew trust --formula bobuk-io/tap/lorebook`, then install again.
+
 Prebuilt binaries for macOS and Linux (x86_64, arm64) are on the
 [releases page](https://github.com/bobuk/lorebook/releases).
 
