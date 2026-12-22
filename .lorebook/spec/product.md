@@ -3,14 +3,14 @@ key = "spec-product"
 kind = "spec"
 area = "product"
 state = "active"
-version = "v-cd6299e310322c9b"
-seq = 5
-base = "v-786c690655638ab9"
+version = "v-e9c705d7173b7b70"
+seq = 7
+base = "v-cd6299e310322c9b"
 author = "foreman"
 human = false
 adr = false
 title = "product spec"
-at = 2026-12-16T18:24:46Z
+at = 2026-12-22T07:09:42Z
 ```
 
 # Product
@@ -20,7 +20,7 @@ at = 2026-12-16T18:24:46Z
 - lorebook-core replaces cm-memory: carrier, activation, store path, kinds and translations are the client's choice. (decision 20)
 - In a cm project lb reads memory and refuses to write it: cm is the writer there. (decision 22)
 - A large project is one repository split by areas, or several repositories, each with its own memory and the main one's included read only. (decision 27)
-- A Rust workspace: lorebook-core, lorebook-spruce behind a feature, and the binary lb. (decision 2)
+- A Rust workspace: lorebook-core and lorebook (the binary lb); lorebook-spruce behind a feature is planned, not built yet. (decision 2)
 - MIT; macOS and Linux; lorebook-core and lorebook (binary lb) on crates.io, GitHub releases built from a tag, install.sh from a checkout. (decision 52)
 - Not in lorebook: a daemon, a Board, a merge train, a language model inside lb, anything on a schedule. (decisions 19, 30)
 - lorebook keeps its own documentation in lorebook. Discussions with the person are drafts in drafts/, in English like everything in the repository; their results are decisions.
