@@ -3,14 +3,14 @@ key = "spec-product"
 kind = "spec"
 area = "product"
 state = "active"
-version = "v-e9c705d7173b7b70"
-seq = 7
-base = "v-cd6299e310322c9b"
-author = "foreman"
+version = "v-9a3245cd9343bc95"
+seq = 9
+base = "v-e9c705d7173b7b70"
+author = "worker:work"
 human = false
 adr = false
 title = "product spec"
-at = 2026-12-22T07:09:42Z
+at = 2026-12-22T07:29:03Z
 ```
 
 # Product
@@ -24,3 +24,5 @@ at = 2026-12-22T07:09:42Z
 - MIT; macOS and Linux; lorebook-core and lorebook (binary lb) on crates.io, GitHub releases built from a tag, install.sh from a checkout. (decision 52)
 - Not in lorebook: a daemon, a Board, a merge train, a language model inside lb, anything on a schedule. (decisions 19, 30)
 - lorebook keeps its own documentation in lorebook. Discussions with the person are drafts in drafts/, in English like everything in the repository; their results are decisions.
+- A release is one script, scripts/release_next.sh, run by the CM deploy: it publishes only what is missing, all from the commit of the tag. (decision release-by-one-script)
+
