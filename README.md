@@ -9,9 +9,12 @@ Agents read and write the memory; people ask agents. `lb` calls no model and run
 ## Install
 
 ```sh
-cargo install lorebook                 # from crates.io: the `lb` command
+brew install bobuk-io/tap/lorebook     # Homebrew, macOS or Linux: the `lb` command
+cargo install lorebook                 # or from crates.io
 ./install.sh                           # or from a checkout, into ~/.local/bin
 ```
+
+If Homebrew asks you to trust the formula, run `brew trust --formula bobuk-io/tap/lorebook`, then install again.
 
 Prebuilt binaries for macOS and Linux (x86_64, arm64) are on the
 [releases page](https://github.com/bobuk/lorebook/releases).

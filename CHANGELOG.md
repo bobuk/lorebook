@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The release updates the Homebrew formula `bobuk-io/tap/lorebook` (`scripts/homebrew.sh --publish`, step 5 of RELEASING.md) from `packaging/homebrew/lorebook.rb.in`.
+- `scripts/release_next.sh` releases the version in `Cargo.toml` with one command, on Linux or macOS: tag, GitHub release, Homebrew formula, crates.io (RELEASING.md).
+
 ## 0.1.2
 
 For cm, whose memory now lives in lorebook (`.lorebook/`, `owner = "cm"`).
