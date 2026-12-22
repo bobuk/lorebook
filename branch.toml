@@ -1,0 +1,8 @@
+format = 1
+name = "cm/release-01"
+author = "CM"
+created = "2026-12-22T07:31:04Z"
+base = "1eda840d9b594a098caf790e6eb24a73d5aadd3d"
+status = "open"
+head = "f16e66167fb165e16fa5b388b636b56b43943ef9"
+external_id = "release#01"
