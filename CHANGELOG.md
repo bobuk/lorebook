@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The release updates the Homebrew formula `bobuk-io/tap/lorebook` (`scripts/homebrew.sh --publish`, step 5 of RELEASING.md) from `packaging/homebrew/lorebook.rb.in`.
+
 ## 0.1.2
 
 For cm, whose memory now lives in lorebook (`.lorebook/`, `owner = "cm"`).
