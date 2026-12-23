@@ -3,9 +3,11 @@ name = "cm/r444-02"
 author = "CM"
 created = "2026-12-23T13:06:30Z"
 base = "5ea52d90e32d49b51e570aa6b8cb683241eddb54"
-status = "open"
+status = "merged"
 head = "9e2d555fa719831f833321174b79cf16dba65b95"
 ready_head = "9e2d555fa719831f833321174b79cf16dba65b95"
+merged_as = "e2ce1119913ba08ab8b72e9d40ad121fea21f9a5"
+merged_by = "CM <cm@localhost>"
 external_id = "r444#02"
 
 [[revisions]]
