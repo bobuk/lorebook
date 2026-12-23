@@ -14,6 +14,7 @@ cargo-nextest when it is there.
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -110,26 +111,28 @@ def main():
     ask.add_argument("--dry-run", action="store_true")
     args = ask.parse_args()
     root = Path(out("git", "rev-parse", "--show-toplevel").strip())
+    os.chdir(root)  # git and cargo then give the same paths from every folder
     nextest = shutil.which("cargo-nextest") is not None
     if args.part <= 1:
         command = ["cargo", "nextest", "run", "--workspace"] if nextest else ["cargo", "test", "--workspace"]
         print("every test:", " ".join(command), flush=True)
-        return 0 if args.dry_run else subprocess.run(command, cwd=root).returncode
+        return 0 if args.dry_run else subprocess.run(command).returncode
 
     every = programs(root)
     changes = changed_lines(out("git", "merge-base", args.base, "HEAD").strip())
     total = sum(p.count() for p in every)
     room = max(total // args.part, 1)
-    picks, left, taken = {}, 0, set()  # program -> the names of its tests
+    picks, taken = {}, set()  # program -> the names of its tests
+    skipped = {}  # the tests that did not fit when their file was taken -> their cases
 
     def take(program, path):
         """The tests of one file, as many as there is room for."""
-        nonlocal room, left
-        for name, _, _, cases in program.files.get(path, []):
+        nonlocal room
+        for name, first, _, cases in program.files.get(path, []):
             if (path, name) in taken:
                 continue
             if cases > room:
-                left += cases
+                skipped[path, name, first] = cases
                 continue
             taken.add((path, name))
             room -= cases
@@ -169,6 +172,7 @@ def main():
             take(program, path)
 
     ran = sum(map(len, picks.values()))
+    left = sum(cases for (path, name, _), cases in skipped.items() if (path, name) not in taken)
     print(f"{ran} tests of {total} (at most one of {args.part}); close to the change but over it: {left}")
     for program, names in picks.items():
         print(f"  {program.package} {' '.join(program.build())}: {len(names)}")
@@ -181,11 +185,11 @@ def main():
                 f" & test(/(^|::)({'|'.join(sorted(set(names)))})(::|$)/))" for p, names in picks.items()]
         command = ["cargo", "nextest", "run", "--no-tests", "pass", "--no-fail-fast"]
         command += [word for pair in sorted(build) for word in pair if word] + ["-E", " | ".join(only)]
-        return subprocess.run(command, cwd=root).returncode
+        return subprocess.run(command).returncode
     code = 0
     for program, names in picks.items():
         command = ["cargo", "test", "-q", "-p", program.package, *program.build(), "--", *sorted(set(names))]
-        code = subprocess.run(command, cwd=root).returncode or code
+        code = subprocess.run(command).returncode or code
     return code
 
 

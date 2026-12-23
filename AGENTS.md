@@ -23,7 +23,7 @@ lorebook keeps the memory of a project for coding agents; its command is `lb` (`
 
 - To release, land a task that sets the new version in `Cargo.toml` (`[workspace.package]` and the `lorebook-core` dependency) and `Cargo.lock` (`cargo update --workspace`), and renames `## Unreleased` in `CHANGELOG.md` to `## <version>`. Then a person starts the CM deploy, which runs `scripts/release_next.sh`. An agent never runs it.
 - The script publishes only what is missing, so after a failure start it again on the same commit. It prints `NOTHING_TO_RELEASE v<version>` when all is out. It does not repeat the tests when the workflow `ci` passed on that commit.
-- After a change in `scripts/`: `bash ci/release_next_test.sh` and `bash ci/homebrew_test.sh`. Details: `RELEASING.md`.
+- After a change in `scripts/`: `bash ci/release_next_test.sh`, `bash ci/homebrew_test.sh` and `bash ci/test_changed_test.sh`. Details: `RELEASING.md`.
 
 <!-- lorebook:begin -->
 ## Project memory (lorebook)
