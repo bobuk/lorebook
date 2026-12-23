@@ -70,7 +70,7 @@ gh_err() { head -n 1 "$ERR"; }
 release=$(gh release view "$TAG" --repo "$GH_REPO_NAME" --json isDraft,isPrerelease,assets \
     --jq '"draft=\(.isDraft) prerelease=\(.isPrerelease)", .assets[].name' 2>"$ERR") ||
     die "cannot read the GitHub release $TAG of $GH_REPO_NAME: $(gh_err)"
-state=$(printf '%s\n' "$release" | head -n 1)
+state=${release%%$'\n'*}
 case "$state" in
     "draft=false prerelease=false") ;;
     draft=true*) die "the GitHub release $TAG of $GH_REPO_NAME is a draft: publish it first" ;;
@@ -80,7 +80,7 @@ missing=""
 for t in $TARGETS; do
     archive="$ARCHIVE_PREFIX-$TAG-$t.tar.gz"
     for asset in "$archive" "$archive.sha256"; do
-        printf '%s\n' "$release" | grep -Fqx -- "$asset" || missing="$missing $asset"
+        grep -Fqx -- "$asset" <<<"$release" || missing="$missing $asset"
     done
 done
 [ -z "$missing" ] || die "the GitHub release $TAG of $GH_REPO_NAME lacks:$missing"

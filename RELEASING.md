@@ -1,5 +1,41 @@
 # Releasing
 
+## Through CM (the usual way)
+
+A release is an ordinary task: it sets the new version in `Cargo.toml` (`[workspace.package]` and the `lorebook-core`
+entry of `[workspace.dependencies]`), updates `Cargo.lock` (`cargo update --workspace`) and renames `## Unreleased` in
+`CHANGELOG.md` to `## <version>`. When it is on `main` in GitHub, the CM deploy runs `scripts/release_next.sh` from a
+clean checkout of that commit, on Linux or macOS. The person sets the deploy command in CM and starts the deploy.
+
+The script:
+
+1. Refuses when `Cargo.toml`, `Cargo.lock` and the newest version section of `CHANGELOG.md` do not name one version.
+2. Prints `NOTHING_TO_RELEASE v<version>` and exits 0 when the version is out everywhere, so a deploy after every
+   landing is harmless. When only the Homebrew formula is stale, it writes only that. When GitHub or crates.io does not
+   answer, it stops: no answer does not mean "missing".
+3. Refuses when the checkout has uncommitted changes, the commit is not on `main` in GitHub, or the tag of a release
+   that is not finished is on another commit.
+4. Runs the stages, each headed `==> [mm:ss] <stage>`:
+   - **checks**: asks GitHub for the latest run of the workflow `ci` for the push of this commit to `main`. Passed:
+     fmt, clippy and the tests are not repeated. Still going: waits up to 30 minutes (one minute for a run that has not
+     shown up). Failed or cancelled: refuses. No run, no answer or the wait over: runs them here, the tests with
+     `cargo nextest run --workspace` and `cargo test --workspace --doc`, or `cargo test --workspace` without nextest.
+     `RELEASE_FULL_CHECKS=1` runs them here without asking. `cargo package --workspace` always runs here;
+   - **tag**: creates `v<version>` on the commit in GitHub, which starts the `release` workflow;
+   - **workflow release**: waits for that run; skipped when the release has its 4 archives;
+   - **homebrew**: `scripts/homebrew.sh --publish` (below);
+   - **crates.io**: `cargo publish` for `lorebook-core`, then `lorebook`, skipping what is already there;
+   - **final check**: the archives, the crates and the formula; exit 1 with one line that names what is missing.
+
+After a failure, fix the cause (rerun a failed workflow on GitHub) and run the script again **on the same commit**: it
+goes on where it stopped. When `main` has moved on since the tag, check out the tagged commit and run it there.
+
+It needs `gh auth login` (this repository and `bobuk-io/homebrew-tap`) and `cargo login`, and no git remote. It never
+reads credential files or prints the environment. The waits are environment variables, listed at the top of the script.
+`ci/release_next_test.sh` tests it with stub tools and no network.
+
+## By hand (the fallback)
+
 1. Update the version in `Cargo.toml` (`[workspace.package]` and the `lorebook-core` entry of
    `[workspace.dependencies]`); add a section to `CHANGELOG.md` headed `## <version>`.
 2. Check:
