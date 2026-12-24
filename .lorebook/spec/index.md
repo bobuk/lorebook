@@ -3,14 +3,14 @@ key = "spec-index"
 kind = "spec"
 area = "index"
 state = "active"
-version = "v-c95ce4b36def1c14"
-seq = 15
-base = "v-2704555681b5f00c"
+version = "v-7823c9cf60ceebd0"
+seq = 17
+base = "v-c95ce4b36def1c14"
 author = "worker:work"
 human = false
 adr = false
 title = "index spec"
-at = 2026-12-24T21:19:35Z
+at = 2026-12-24T21:23:40Z
 ```
 
 # Index and search
@@ -21,11 +21,13 @@ at = 2026-12-24T21:19:35Z
 - Goal: a query under 50 ms on a thousand records.
 - One store per worktree, a cache of its export; sync reads only files whose size or mtime changed. (decision 38)
 - Search: prefix or stem over title, kind fields and chunk; every-word chunks first, any-word ones fill the limit; 2 chunks per record. (decision 36)
-- lb context fills a token budget: area specs up to 60% of it, then up to 5 decisions (refs, query, newest), then query chunks; never over the budget. (decision 37)
+- lb context fills a token budget: area specs up to 60% of it, then up to 5 decisions (links, query, newest), then query chunks; never over the budget. A decision linked to the path is enough without an area. (decision "lb context finds direct links first and fills its budget")
 - Included memories: searched with this one, merged by score, keys name:KEY; read only. (decision 42)
 - Host API: number floor, retire and bring back, versions, journal, translation cache. (decision 47)
 - [search] language stems non-ASCII words; queries may carry other texts; search_records gives one hit per record. (decision 48)
 - Hosts write drafts on carriers and land them: numbers, key fixes, export files to write; drafts survive sync. (decision 50)
 - Every write takes the store's write lock before it reads: parallel writers get each number once, and one edit on a base goes through. (decision 53)
 - Context shows a record only with its open conflicts, in the same budget; the other side's short part comes last, if it fits. Search does not return conflicts. (new-conflict-context, new-conflict-link)
+- Links of records and areas to files are indexed both ways in the store: a cache of the records and git, two git calls for a warm question. (decision "The link index is a cache of the records and git")
+- A link follows its files through confirmed renames; a copy moves nothing, an unclear history is said and not guessed. (decision "Links follow files through confirmed renames")
 

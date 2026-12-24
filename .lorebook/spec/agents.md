@@ -3,14 +3,14 @@ key = "spec-agents"
 kind = "spec"
 area = "agents"
 state = "active"
-version = "v-b9d0cef6d531979c"
-seq = 4
-base = "v-5a71e47de33dc898"
+version = "v-4a2b16806f5128f1"
+seq = 6
+base = "v-b9d0cef6d531979c"
 author = "worker:work"
 human = false
 adr = false
 title = "agents spec"
-at = 2026-12-24T21:19:35Z
+at = 2026-12-24T21:23:40Z
 ```
 
 # Agents
@@ -24,4 +24,5 @@ at = 2026-12-24T21:19:35Z
 - `lb import --prompt` lists documents by area, marking those records already refer to. (decision 45)
 - Cleaning hints: over limit, one-sided replace, spec citing a replaced record, possible duplicate; lb check says so in one line. (decision 46)
 - An agent that finds two records that cannot both hold links them with `lb conflict add` and tells the person; it does not pick the winner by itself. (new-conflict-link)
+- Agents link decisions to code with `--ref` and areas with `--path`, read links with `lb refs`, and choose every suggested link themselves. (decision "Links are suggested to a list and applied from it by choice")
 
