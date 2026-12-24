@@ -1082,6 +1082,274 @@ fn migration_mutations_and_public_api() {
     assert!(!l.links.is_empty() && l.limitations[0].contains("not in a git"));
 }
 
+/// Asks about files and folders and compares with what the records and areas say of their files:
+/// a folder has the targets of everything in it, and nobody else.
+fn folders_agree(r: &Repo, places: &[&str]) {
+    let areas = r.store.areas().unwrap().into_iter().map(|a| format!("area:{}", a.key));
+    let records = r.store.records(&Filter::default()).unwrap().into_iter().map(|r| r.key);
+    let of: Vec<(String, Vec<Link>)> = areas.chain(records).map(|t| (t.clone(), r.of(&t))).collect();
+    for place in places {
+        let inside =
+            |p: &str| place.is_empty() || p == *place || p.strip_prefix(place).is_some_and(|x| x.starts_with('/'));
+        let want: BTreeSet<&str> = of
+            .iter()
+            .filter(|(_, l)| paths(l).into_iter().any(inside))
+            .map(|(t, _)| t.as_str())
+            .collect();
+        let on = r.on(place);
+        let got: BTreeSet<&str> = on
+            .iter()
+            // Absent: the expression would match a path git does not list.
+            .filter(|l| l.path.is_some() && l.state != LinkState::Absent)
+            .map(|l| l.target.as_str())
+            .collect();
+        assert_eq!(got, want, "«{place}»: {on:#?}");
+        let once: BTreeSet<_> = on.iter().map(|l| (&l.target, &l.path, &l.was, &l.expression)).collect();
+        assert_eq!(once.len(), on.len(), "each once: {on:#?}");
+    }
+}
+
+/// A mask that starts above the asked folder is a link of it when it matches a file in it.
+#[test]
+fn a_folder_has_the_masks_that_start_above_it() {
+    let mut r = Repo::new();
+    r.files(&[
+        "src/main.rs",
+        "src/train/land.rs",
+        "src/train/deep/queue.rs",
+        "src/train/deep/notes.md",
+        "src/other/x.ts",
+        "docs/plan.md",
+    ]);
+    r.write(".gitignore", "*.gen\n");
+    r.store.add_area(area("rust", &["src/**/*.rs"])).unwrap();
+    r.store.add_area(area("words", &["**/*.md"])).unwrap();
+    let mut of = BTreeMap::new();
+    for (i, e) in [
+        "src/**/*.rs",
+        "**/*.md",
+        "**/deep/*",
+        "s*/train/**",
+        "src/{train,none}/land.rs:3",
+        "src/train/*.rs",
+        "src/train",
+        "src/train/deep/queue.rs",
+        "src/*.ts",
+        "**/*.py",
+        "src/train/none/*.rs",
+        "src/train/out.gen",
+        "src/train/empty",
+        ".",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        // Half of them in an area, so that inherited links take part.
+        let of_area = if i % 2 == 0 { "rust" } else { "" };
+        of.insert(e, r.add(new(of_area, e, "x", &[e])).key);
+    }
+    r.commit("start");
+    let places = [
+        "",
+        "src",
+        "src/train",
+        "src/train/deep",
+        "src/other",
+        "docs",
+        "src/train/land.rs",
+        "src/train/deep/notes.md",
+        "src/other/x.ts",
+        "src/train/out.gen",
+        "src/train/empty",
+        "lib",
+        "lib/land.rs",
+    ];
+    folders_agree(&r, &places);
+    let on = r.on("src/train");
+    for t in [
+        "area:rust",
+        "area:words",
+        of["src/**/*.rs"].as_str(),
+        of["**/*.md"].as_str(),
+    ] {
+        let l = on.iter().find(|l| l.target == t && l.via == Via::Direct).expect(t);
+        assert_eq!(
+            (l.state, l.path.as_deref()),
+            (LinkState::Linked, Some("src/train")),
+            "{t}"
+        );
+    }
+    let on = r.on("src/other");
+    assert!(!targets(&on).contains(&"area:rust") && !targets(&on).contains(&"area:words"));
+    assert!(targets(&on).contains(&of["src/*.ts"].as_str()));
+
+    // context reads the same answer.
+    let ask = |r: &Repo, p: &str| {
+        let ask = Ask {
+            paths: vec![p.into()],
+            decisions: 20,
+            budget: 4000,
+            ..Ask::default()
+        };
+        r.store.context_in(&ask, &[], Some(&r.co())).unwrap()
+    };
+    let got = ask(&r, "src/train/deep/");
+    assert_eq!(got.areas, ["rust", "words"]);
+    assert!(got.pieces.iter().any(|p| p.key == of["**/*.md"]));
+    assert_eq!(ask(&r, "docs").areas, ["words"]);
+
+    // What git does not list comes and goes, and the index is not made again for it.
+    r.write("src/train/out.gen", "made\n");
+    std::fs::create_dir(r.path().join("src/train/empty")).unwrap();
+    for e in ["src/train/out.gen", "src/train/empty"] {
+        let direct = r.of(&of[e]).into_iter().find(|l| l.via == Via::Direct).unwrap();
+        assert_eq!((direct.state, direct.path.as_deref()), (LinkState::Linked, Some(e)));
+    }
+    folders_agree(&r, &places);
+    std::fs::remove_file(r.path().join("src/train/out.gen")).unwrap();
+    std::fs::remove_dir(r.path().join("src/train/empty")).unwrap();
+    let direct = r.of(&of["src/train/out.gen"]);
+    let direct = direct.iter().find(|l| l.expression == "src/train/out.gen").unwrap();
+    assert_eq!((direct.state, direct.reason.is_some()), (LinkState::Unmatched, true));
+    folders_agree(&r, &places);
+
+    // Files leave the folder, one goes for good.
+    r.mv("src/train/land.rs", "lib/land.rs");
+    r.git(&["rm", "-q", "src/train/deep/queue.rs"]);
+    r.commit("work");
+    // Asked by a name that is gone, a link answers with where its file is now.
+    let still: Vec<&str> = places.into_iter().filter(|p| *p != "src/train/land.rs").collect();
+    folders_agree(&r, &still);
+    let queue = of["src/train/deep/queue.rs"].as_str();
+    let on = r.on("src/train/deep");
+    let l = on.iter().find(|l| l.target == queue && l.via == Via::Direct).unwrap();
+    assert_eq!(
+        (l.state, l.was.as_deref(), l.path.as_deref()),
+        (LinkState::Lost, Some("src/train/deep/queue.rs"), None),
+        "a link that lost everything in the folder is said with its reason"
+    );
+    assert!(l.commit.is_some() && l.reason.is_some());
+
+    // The whole folder moves: its old name still says where its files are.
+    r.mv("src/train", "lib/train");
+    r.commit("the folder moves");
+    folders_agree(
+        &r,
+        &["", "src", "src/other", "docs", "lib", "lib/train", "lib/train/deep"],
+    );
+    let on = r.on("src/train");
+    let of_folder = on
+        .iter()
+        .filter(|l| l.target == of["src/train"] && l.via == Via::Direct);
+    let moved: Vec<_> = of_folder.filter(|l| l.state == LinkState::Renamed).collect();
+    assert_eq!(moved.len(), 2, "{on:#?}");
+    assert_eq!(moved[1].path.as_deref(), Some("lib/train/deep/notes.md"));
+    assert!(moved.iter().all(|l| !l.evidence.is_empty()));
+}
+
+/// A mask can be a file's own name; when that file moved, a new one of the name is not it for
+/// the folder either.
+#[test]
+fn a_reused_name_is_no_link_of_its_folder() {
+    let mut r = Repo::new();
+    r.files(&["app/[id]/page.tsx"]);
+    let d = r.add(new("", "Page", "x", &["app/[id]/page.tsx"])).key;
+    r.commit("start");
+    assert_eq!(targets(&r.on("app/[id]")), [d.as_str()]);
+    r.mv("app/[id]/page.tsx", "lib/page.tsx");
+    r.commit("move");
+    r.write("app/[id]/page.tsx", &text("another page"));
+    r.commit("reuse");
+    assert_eq!(r.one(&d).path.as_deref(), Some("lib/page.tsx"));
+    assert!(r.on("app/[id]").is_empty());
+    assert!(r.on("app").is_empty());
+    assert_eq!(targets(&r.on("lib")), [d.as_str()]);
+}
+
+/// The commit where a shallow clone ends has other events once its parents are there.
+#[test]
+fn the_end_of_a_shallow_clone_is_read_again() {
+    let mut r = Repo::new();
+    r.files(&["src/a.rs", "src/b.rs", "src/c.rs", "src/d.rs"]);
+    r.store.add_area(area("all", &["src/*.rs"])).unwrap();
+    for f in ["a", "b", "c", "d"] {
+        r.add(new("", f, "x", &[&format!("src/{f}.rs")]));
+    }
+    r.commit("start");
+    r.mv("src/d.rs", "lib/d.rs");
+    r.commit("before the end");
+    r.mv("src/a.rs", "lib/a.rs");
+    r.git(&["rm", "-q", "src/b.rs"]);
+    r.commit("the end of the clone");
+    r.write("src/c.rs", "changed\n");
+    r.commit("after it");
+
+    let c = cfg();
+    let tmp = tempfile::tempdir().unwrap();
+    let url = format!("file://{}", r.path().display());
+    let branch = ["clone", "-q", "--depth", "2", "--branch", "main", &url, "x"];
+    git(tmp.path(), &branch);
+    let dir = tmp.path().join("x");
+    let root = dir.join(".lorebook");
+    let db = tmp.path().join("x.db");
+    let all = |s: &Store| {
+        let co = Checkout::open(&dir, &c);
+        let mut links = Vec::new();
+        for t in ["area:all", "d-0001", "d-0002", "d-0003", "d-0004"] {
+            links.push(s.refs_files(&co, t).unwrap());
+        }
+        for p in ["src/a.rs", "lib/a.rs", "src/b.rs", "lib", "src", "lib/d.rs"] {
+            links.push(s.refs_for(&co, p, true).unwrap());
+        }
+        let stale = serde_json::to_value(s.stale(&co).unwrap()).unwrap();
+        (links, stale, check_in(&c, &root, &co, Some(s)).unwrap())
+    };
+    // The same store through every depth says what a new one says.
+    let same_as_new = |s: &Store| {
+        let mut new = Store::in_memory(&c).unwrap();
+        new.sync(&c, &root).unwrap();
+        let answers = all(&new);
+        assert_eq!(all(s), answers);
+        answers
+    };
+    let mut s = Store::open(&db, &c).unwrap();
+    s.sync(&c, &root).unwrap();
+    let (short, ..) = same_as_new(&s);
+    assert_eq!(short[1].links[0].state, LinkState::Unresolved);
+    git(&dir, &["fetch", "-q", "--deepen", "1"]);
+    same_as_new(&s);
+    git(&dir, &["fetch", "-q", "--unshallow"]);
+    let (full, _, found) = same_as_new(&s);
+    let state = |i: usize| (full[i].links[0].state, full[i].links[0].path.as_deref());
+    assert_eq!(state(1), (LinkState::Renamed, Some("lib/a.rs")));
+    assert_eq!(state(2), (LinkState::Lost, None));
+    assert_eq!(state(4), (LinkState::Renamed, Some("lib/d.rs")));
+    let rules: Vec<_> = found
+        .iter()
+        .map(|f| (f.key.as_deref().unwrap(), f.rule.as_str()))
+        .collect();
+    assert_eq!(rules, [("d-0002", "missing_ref")]);
+    // And back: a whole clone can be cut.
+    git(&dir, &["fetch", "-q", "--depth", "2"]);
+    let (cut, ..) = same_as_new(&s);
+    assert_eq!(cut[1].links[0].state, LinkState::Unresolved);
+    git(&dir, &["fetch", "-q", "--unshallow"]);
+    assert_eq!(all(&s).0, full);
+
+    // A store of the version that kept the wrong events is mended when it is opened.
+    drop(s);
+    {
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        conn.execute_batch(
+            "UPDATE ref_links SET state = 'unmatched'; DELETE FROM ref_members; UPDATE ref_commits SET events = '[[]]'; \
+             UPDATE meta SET value = '1' WHERE key = 'refs';",
+        )
+        .unwrap();
+    }
+    let s = Store::open(&db, &c).unwrap();
+    assert_eq!(all(&s).0, full);
+}
+
 /// A repository of `n` decisions: exact links, folders, masks and links of an area only.
 fn big(n: usize) -> (Repo, Duration) {
     let mut r = Repo::new();

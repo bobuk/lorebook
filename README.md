@@ -63,6 +63,8 @@ lb stale                                   # what changed, was renamed or is gon
   everything under it. A mask is a [globset](https://docs.rs/globset) one, where `*` also crosses folders. `:12` or
   `#anchor` at the end stays in the ref and does not take part in matching. In a name, write a special character in
   brackets: `docs/a[#]b.md`.
+- `lb refs for` a folder gives every link that has a file in it, also through a mask that starts above it
+  (`src/**/*.rs` for `src/train`).
 - A link is direct (the record names the file) or inherited (its area does). `lb refs`, `lb context`, `lb stale` and
   `lb check` read links by the same rules.
 - **Renames.** A link follows a file through committed renames, also several in a row and renames with edits, and out of

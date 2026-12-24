@@ -17,14 +17,14 @@ use sha2::{Digest, Sha256};
 
 use crate::document_import::area_text;
 use crate::git::{Changes, Checkout, Commit};
-use crate::history::{Kept, LinkState, Member, Origin, RenameStep, Stale, World, short, stale_in, within};
+use crate::history::{Kept, LinkState, Member, NOTHING, Origin, RenameStep, Stale, World, short, stale_in, within};
 use crate::model::{Area, LinkExpr, Record, State, holds};
 use crate::store::{Filter, Store};
 use crate::{Error, Result};
 
 /// The version of the link rows and of what is kept about the checkout; another one is
 /// made again.
-const VERSION: &str = "1";
+const VERSION: &str = "2";
 const AREA: &str = "area:";
 
 // ---- the index of what is written ----
@@ -159,6 +159,7 @@ const OF_LINK: &str = "m.link = ?1";
 const NOW_AT: &str = "m.path = ?1";
 const NOW_IN: &str = "m.path >= ?1 AND m.path < ?2";
 const ONCE_AT: &str = "m.was = ?1";
+const ONCE_IN: &str = "m.was >= ?1 AND m.was < ?2";
 const FILES: &str = "SELECT path FROM ref_paths WHERE path >= ?1 AND path < ?2 ORDER BY path";
 const MEMBER: &str = "SELECT l.id, l.owner, l.pos, l.expr, l.mask, l.folder, l.state, l.moved, l.reason, m.detail \
     FROM ref_members m JOIN ref_links l ON l.id = m.link";
@@ -211,6 +212,27 @@ fn around(path: &str) -> impl Iterator<Item = &str> {
         };
         Some(p)
     })
+}
+
+/// How a link stands at this moment. Git does not list an ignored file or an empty folder, so
+/// one that came or went does not make the index old: a name is looked up on the disk.
+fn stands(co: &Checkout, row: &Row, e: &LinkExpr) -> LinkState {
+    let state = row.state.unwrap_or(LinkState::Linked);
+    if row.moved || !matches!(state, LinkState::Linked | LinkState::Unmatched) {
+        return state;
+    }
+    if on_disk(co, e).is_some() {
+        LinkState::Linked
+    } else if e.is_mask || e.path.is_empty() {
+        state
+    } else {
+        LinkState::Unmatched
+    }
+}
+
+/// The name of an expression that is on the disk.
+fn on_disk<'a>(co: &Checkout, e: &'a LinkExpr) -> Option<&'a str> {
+    e.as_names().filter(|n| !n.is_empty() && co.exists(n)).last()
 }
 
 /// The first text after everything under a folder ('0' follows '/').
@@ -453,15 +475,16 @@ impl Store {
             .exists([path])?)
     }
 
-    /// The links that match a path by what is written, with no look at the checkout.
-    fn written_for(&self, path: &str, parsed: &mut Parsed) -> Result<Vec<Row>> {
+    /// The links that match a path by what is written, with no look at the checkout. `above`:
+    /// also every mask that starts in a folder around it, which may match files inside it.
+    fn written_for(&self, path: &str, above: bool, parsed: &mut Parsed) -> Result<Vec<Row>> {
         let mut out = Vec::new();
         for folder in around(path) {
             out.extend(self.link_rows(NAMED, [folder])?);
         }
         let (from, to) = under(path);
         out.extend(self.link_rows(INSIDE, [&from, &to])?);
-        out.retain(|r| parsed.get(&r.expr).is_some_and(|e| e.touches(path)));
+        out.retain(|r| parsed.get(&r.expr).is_some_and(|e| above || e.touches(path)));
         out.extend(self.link_rows(UNREAD, [path])?);
         Ok(out)
     }
@@ -473,7 +496,9 @@ impl Store {
         let folder = there && co.dir.join(path).is_dir() && !self.is_file_now(path)?;
         let listed = !there || folder || self.is_file_now(path)?;
         let files = if folder { self.paths_under(path)? } else { Vec::new() };
-        for row in self.written_for(path, parsed)? {
+        // Many links share a mask, and a folder can have many files.
+        let mut in_folder: HashMap<(String, bool), bool> = HashMap::new();
+        for row in self.written_for(path, folder, parsed)? {
             let Some(e) = parsed.get(&row.expr) else {
                 out.push(Found {
                     path: there.then(|| path.to_string()),
@@ -484,7 +509,7 @@ impl Store {
                 continue;
             };
             let named = e.names(path);
-            let stands = row.state.unwrap_or(LinkState::Linked);
+            let stands = stands(co, &row, e);
             let (path, state) = if named && (row.moved || !there) {
                 // The file of this name went away; where to is in the members, when it is known.
                 if there {
@@ -494,22 +519,26 @@ impl Store {
                     LinkState::Linked => (Some(path.to_string()), LinkState::Absent),
                     _ => (None, stands),
                 }
+            } else if !there && !e.matches(path) {
+                // A folder that is not there, and the link is to something in it.
+                (None, stands)
             } else if !there || (!listed && !named) {
                 (Some(path.to_string()), LinkState::Absent)
-            } else if !folder {
+            } else if !folder || (named && !e.is_mask) {
                 (Some(path.to_string()), LinkState::Linked)
-            } else if !row.folder.is_empty() && row.folder != path && holds(path, &row.folder) {
-                // Inside the asked folder.
+            } else if holds(path, &row.folder) {
+                // Everything the link can match is in the asked folder.
                 match stands {
                     LinkState::Linked if row.mask == 0 => (Some(row.folder.clone()), stands),
                     LinkState::Linked => (Some(path.to_string()), stands),
-                    LinkState::Unmatched => (None, stands),
+                    LinkState::Unmatched | LinkState::Lost | LinkState::Unresolved => (None, stands),
                     _ => continue,
                 }
-            } else if files.iter().any(|f| e.matches(f)) || (named && !e.is_mask) {
+            } else if *in_folder
+                .entry((row.expr.clone(), row.moved))
+                .or_insert_with(|| files.iter().any(|f| e.matches(f) && !(row.moved && e.names(f))))
+            {
                 (Some(path.to_string()), LinkState::Linked)
-            } else if row.folder == path && stands == LinkState::Unmatched {
-                (None, stands)
             } else {
                 continue;
             };
@@ -520,23 +549,33 @@ impl Store {
                 member: None,
             });
         }
-        if folder {
-            let (from, to) = under(path);
+        let (from, to) = under(path);
+        // What the asked name or folder had and has no more, with the reason. In a folder that
+        // is still there a loss counts only when the whole link leads nowhere.
+        let gone = if folder {
             out.extend(self.link_members(NOW_IN, [&from, &to])?);
+            let mut gone = self.link_members(ONCE_IN, [&from, &to])?;
+            let whole = |f: &Found| matches!(f.row.state, Some(LinkState::Lost | LinkState::Unresolved));
+            gone.retain(|f| f.path.is_none() && whole(f));
+            gone
         } else {
             out.extend(self.link_members(NOW_AT, [path])?);
-            if !there {
-                let gone = self.link_members(ONCE_AT, [path])?;
-                let ids: HashSet<i64> = gone.iter().map(|f| f.row.id).collect();
-                out.retain(|f| f.member.is_some() || !ids.contains(&f.row.id));
-                out.extend(gone);
+            if there {
+                Vec::new()
+            } else {
+                let mut gone = self.link_members(ONCE_AT, [path])?;
+                gone.extend(self.link_members(ONCE_IN, [&from, &to])?);
+                gone
             }
-        }
+        };
+        let ids: HashSet<i64> = gone.iter().map(|f| f.row.id).collect();
+        out.retain(|f| f.member.is_some() || !ids.contains(&f.row.id));
+        out.extend(gone);
         Ok(out)
     }
 
     /// Everything one link leads to.
-    fn found_of(&self, row: &Row, parsed: &mut Parsed) -> Result<Vec<Found>> {
+    fn found_of(&self, co: &Checkout, row: &Row, parsed: &mut Parsed) -> Result<Vec<Found>> {
         let mut out = Vec::new();
         let found = |path: Option<String>, state| Found {
             row: row.clone(),
@@ -544,8 +583,9 @@ impl Store {
             state,
             member: None,
         };
-        let stands = row.state.unwrap_or(LinkState::Linked);
+        let mut now = row.state.unwrap_or(LinkState::Linked);
         if let Some(e) = parsed.get(&row.expr) {
+            now = stands(co, row, e);
             let folder = e.folder().to_string();
             let mut files = self.paths_under(&folder)?;
             for n in e.as_names() {
@@ -554,15 +594,15 @@ impl Store {
                 }
             }
             files.retain(|p| e.matches(p) && !(row.moved && e.names(p)));
-            if files.is_empty() && stands == LinkState::Linked {
+            if files.is_empty() && now == LinkState::Linked {
                 // There, and not among the files git lists: ignored, or an empty folder.
-                files.push(e.as_names().last().unwrap_or_default().to_string());
+                files.extend(on_disk(co, e).map(String::from));
             }
             out.extend(files.into_iter().map(|p| found(Some(p), LinkState::Linked)));
         }
         out.extend(self.link_members(OF_LINK, [row.id])?);
         if out.is_empty() {
-            out.push(found(None, stands));
+            out.push(found(None, now));
         }
         Ok(out)
     }
@@ -638,7 +678,7 @@ impl Store {
         let mut parsed = Parsed::default();
         let mut links = Vec::new();
         for row in self.link_rows(OWNED, [target])? {
-            for f in self.found_of(&row, &mut parsed)? {
+            for f in self.found_of(co, &row, &mut parsed)? {
                 links.push(link(&t, Via::Direct, &f));
             }
         }
@@ -648,7 +688,7 @@ impl Store {
                     .query_row("SELECT area FROM records WHERE key = ?1", [target], |r| r.get(0))?;
             if let Some(a) = area {
                 for row in self.link_rows(OWNED, [format!("{AREA}{a}")])? {
-                    for f in self.found_of(&row, &mut parsed)? {
+                    for f in self.found_of(co, &row, &mut parsed)? {
                         links.push(link(&t, Via::Inherited, &f));
                     }
                 }
@@ -669,7 +709,7 @@ impl Store {
             .map(|f| format!("{ROW} WHERE {f}"))
             .collect();
         queries.extend(
-            [OF_LINK, NOW_AT, NOW_IN, ONCE_AT]
+            [OF_LINK, NOW_AT, NOW_IN, ONCE_AT, ONCE_IN]
                 .iter()
                 .map(|f| format!("{MEMBER} WHERE {f}")),
         );
@@ -698,7 +738,7 @@ impl Store {
                 .map(|f| f.row.owner)
                 .collect(),
             None => self
-                .written_for(path, &mut parsed)?
+                .written_for(path, false, &mut parsed)?
                 .into_iter()
                 .map(|r| r.owner)
                 .collect(),
@@ -751,6 +791,7 @@ fn link(t: &Target, via: Via, f: &Found) -> (i64, Link) {
             (None, LinkState::Absent) => {
                 Some("not among the files of the checkout; the expression would match it".into())
             }
+            (None, LinkState::Unmatched) => f.row.reason.clone().or_else(|| Some(NOTHING.into())),
             (None, _) => f.row.reason.clone(),
         },
     };

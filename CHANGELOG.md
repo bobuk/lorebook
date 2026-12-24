@@ -32,6 +32,11 @@
 - Links between memory and code. `lb refs for PATH` lists the records and areas linked to a file or a folder, `lb refs
   files KEY` (or `area:KEY`) the files of a record or an area. Refs and area paths take files, folders and globset
   masks; one that cannot be read is refused. `lb area set --no-paths` clears the paths of an area.
+- `lb refs for` and `lb context` on a folder count masks that start above it: `src/**/*.rs` and `**/*.md` are links of
+  `src/train` when they match a file in it. A link in the folder that lost all its files is listed with the reason, and
+  the name of a folder that moved says where its files are.
+- After `git fetch --unshallow` or `--deepen` the commit where the clone ended is read again, so its renames and
+  deletions count. A store that kept the wrong answer is made right when it is opened.
 - Links follow files through committed renames. A deleted file is a lost link; a rename that is not clear is said, not
   guessed. Refs, paths and the export are never rewritten for it.
 - `lb refs suggest` finds links for records that have none, from their text and their first commit; `lb refs apply` adds

@@ -344,6 +344,40 @@ fn command_contract() {
 }
 
 #[test]
+fn a_folder_question_finds_masks_that_start_above() {
+    let d = tempfile::tempdir().unwrap();
+    let p = &d.path().join("one");
+    project(p);
+    ok(p, &["area", "set", "train", "--path", "src/**/*.rs"]);
+    let add = [
+        "add",
+        "--title",
+        "Notes are short",
+        "--text",
+        "Every note.",
+        "--ref",
+        "**/*.md",
+    ];
+    let notes = json(p, &add)["key"].as_str().unwrap().to_string();
+    write(p, "src/train/notes.md", &text("notes"));
+    commit(p, "start");
+
+    let v = json(p, &["refs", "for", "src/train"]);
+    assert_eq!(column(&v, "target"), ["area:train", &notes]);
+    assert_eq!(column(&v, "expression"), ["src/**/*.rs", "**/*.md"]);
+    assert_eq!(column(&v, "path"), ["src/train", "src/train"]);
+    assert_eq!(column(&v, "state"), ["linked", "linked"]);
+    // The masks match nothing in docs but the notes.
+    assert_eq!(column(&json(p, &["refs", "for", "docs"]), "target"), [notes.as_str()]);
+    let v = json(p, &["context", "src/train"]);
+    assert_eq!(
+        (&v["areas"][0], &v["pieces"][0]["key"]),
+        (&"train".into(), &notes.as_str().into())
+    );
+    assert_eq!(json(p, &["context", "docs/"])["areas"], Value::Array(vec![]));
+}
+
+#[test]
 fn ownership_and_documented_examples() {
     let d = tempfile::tempdir().unwrap();
     // The commands of the README, line by line, in a project like the one they speak of.

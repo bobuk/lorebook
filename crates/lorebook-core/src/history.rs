@@ -1,7 +1,7 @@
 //! What git's history says about a memory (decision 17): the commits of a record, where the
 //! files a link names went, and records whose code moved on. The commits of HEAD are read
 //! once, in a fixed number of git calls, into a graph; every link is then followed in
-//! memory. What a commit did never changes, so a store keeps it (see `refs`).
+//! memory. What a commit did against its parents never changes, so a store keeps it (see `refs`).
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -106,6 +106,9 @@ pub(crate) enum Op {
     /// Gone; every file of `to` could be it. None: git compared no contents.
     Unsure,
 }
+
+/// Why a link is [`LinkState::Unmatched`].
+pub(crate) const NOTHING: &str = "nothing in the checkout matches it, and no commit shows that it did";
 
 /// What a commit did to one path, against one parent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -258,11 +261,20 @@ pub(crate) struct History {
     before: RefCell<HashMap<usize, Rc<Set>>>,
 }
 
-/// What a store kept of the history: events by commit, link expressions by blob.
+/// What a store kept of the history: what a commit did ([`Did`]) by commit, link expressions
+/// by blob.
 #[derive(Debug, Default)]
 pub(crate) struct Kept {
     pub commits: HashMap<String, String>,
     pub blobs: HashMap<String, String>,
+}
+
+/// What a commit did against the parents it was read with. The end of a shallow clone has no
+/// parents until more of the history comes: then its events are other ones.
+#[derive(Debug, Serialize, Deserialize)]
+struct Did {
+    parents: Vec<String>,
+    events: Vec<Vec<Event>>,
 }
 
 impl History {
@@ -309,9 +321,11 @@ impl History {
             if !live {
                 continue;
             }
-            let id = &self.nodes[i].commit.id;
-            if let Some(events) = kept.commits.get(id).and_then(|t| serde_json::from_str(t).ok()) {
-                self.nodes[i].events = events;
+            let did = kept.commits.get(&self.nodes[i].commit.id);
+            if let Some(did) = did.and_then(|t| serde_json::from_str::<Did>(t).ok())
+                && did.parents == self.parents_of(i)
+            {
+                self.nodes[i].events = did.events;
                 continue;
             }
             if self.nodes[i].parents.is_empty() {
@@ -336,9 +350,13 @@ impl History {
         let mut fresh: Vec<usize> = pairs.iter().map(|(i, _)| *i).collect();
         fresh.dedup();
         for i in fresh {
-            let node = &self.nodes[i];
-            let text = serde_json::to_string(&node.events).unwrap_or_default();
-            self.new_commits.push((node.commit.id.clone(), text));
+            let did = Did {
+                parents: self.parents_of(i),
+                events: std::mem::take(&mut self.nodes[i].events),
+            };
+            let text = serde_json::to_string(&did).unwrap_or_default();
+            self.new_commits.push((self.nodes[i].commit.id.clone(), text));
+            self.nodes[i].events = did.events;
         }
         for (i, node) in self.nodes.iter().enumerate() {
             for (k, events) in node.events.iter().enumerate() {
@@ -349,6 +367,12 @@ impl History {
         }
         self.places = place;
         self.read_blobs(co, kept)
+    }
+
+    /// The ids of a commit's parents, as far as the history here has them.
+    fn parents_of(&self, i: usize) -> Vec<String> {
+        let node = &self.nodes[i];
+        node.parents.iter().map(|p| self.nodes[*p].commit.id.clone()).collect()
     }
 
     fn named(&self, pairs: &[(usize, Option<usize>)]) -> Vec<(&str, Option<&str>)> {
@@ -774,7 +798,7 @@ impl<'a> World<'a> {
         };
         r.reason = match r.state {
             LinkState::Linked | LinkState::Renamed => None,
-            LinkState::Unmatched => Some("nothing in the checkout matches it, and no commit shows that it did".into()),
+            LinkState::Unmatched => Some(NOTHING.into()),
             s => why(s).or_else(|| {
                 Some(self.history.gap.clone().unwrap_or_else(|| {
                     "nothing in the checkout matches it, and the git history here does not go back to the link".into()
