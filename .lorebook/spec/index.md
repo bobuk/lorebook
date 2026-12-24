@@ -3,14 +3,14 @@ key = "spec-index"
 kind = "spec"
 area = "index"
 state = "active"
-version = "v-a80bb055b781eb17"
-seq = 19
-base = "v-7823c9cf60ceebd0"
+version = "v-2f486a90582fc805"
+seq = 21
+base = "v-a80bb055b781eb17"
 author = "worker:work"
 human = false
 adr = false
 title = "index spec"
-at = 2026-12-24T21:48:06Z
+at = 2026-12-24T22:24:23Z
 ```
 
 # Index and search
@@ -32,5 +32,6 @@ at = 2026-12-24T21:48:06Z
 - Every write takes the store's write lock before it reads: parallel writers get each number once, and one edit on a base goes through. (decision 53)
 - Context shows a record only with its open conflicts, in the same budget; the other side's short part comes last, if it fits. Search does not return conflicts. (new-conflict-context, new-conflict-link)
 - Links of records and areas to files are indexed both ways in the store: a cache of the records and git, two git calls for a warm question. (decision "The link index is a cache of the records and git")
+- A folder has every link with a file in it, also through a mask that starts above it; what a commit did is kept with its parents and read again when they differ. (decision "The link index is a cache of the records and git")
 - A link follows its files through confirmed renames; a copy moves nothing, an unclear history is said and not guessed. (decision "Links follow files through confirmed renames")
 
