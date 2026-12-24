@@ -4,12 +4,13 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params};
 use serde::Serialize;
 
 use crate::chunk::{Chunk, ChunkKind, cut};
 use crate::config::{Config, slug};
 use crate::conflict::{CONFLICT, is_link, refuse_link};
+use crate::document_import::is_provenance;
 use crate::model::{Area, Record, State, check_links};
 use crate::stems::Stems;
 use crate::validate::validate;
@@ -113,7 +114,8 @@ fn search_title(r: &Record) -> String {
         }
     }
     let mut parts = vec![r.title.clone()];
-    for v in r.extra.values() {
+    // Where an imported record came from is not what it is about.
+    for (_, v) in r.extra.iter().filter(|(k, _)| !is_provenance(k)) {
         text(v, &mut parts);
     }
     parts.join(" · ")
@@ -163,6 +165,35 @@ impl Store {
         let conn = Connection::open(path)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         Self::init(conn, cfg)
+    }
+
+    /// The records of a store file, read without changing the file or anything next to it: no
+    /// migration, no index, no new `-wal` file. The records are as the store last had them;
+    /// the export may be newer.
+    pub fn peek(path: &Path, cfg: &Config) -> Result<Store> {
+        let mut name = path.as_os_str().to_os_string();
+        name.push("-wal");
+        // Without a log nobody writes now and SQLite can take the file as it is; with one it
+        // has to read the log too, and its index file is there already.
+        let still = std::fs::metadata(Path::new(&name)).map_or(true, |m| m.len() == 0);
+        let mut uri = String::from("file:");
+        for &b in path.as_os_str().as_encoded_bytes() {
+            match b {
+                b'?' | b'#' | b'%' | 0x80.. => uri.push_str(&format!("%{b:02X}")),
+                _ => uri.push(b as char),
+            }
+        }
+        uri.push_str(if still { "?immutable=1" } else { "?mode=ro" });
+        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        let conn = Connection::open_with_flags(uri, flags)?;
+        conn.busy_timeout(std::time::Duration::from_secs(10))?;
+        Ok(Store {
+            conn,
+            ix: Ix {
+                limit: cfg.tokens.chunk,
+                lang: cfg.search.language.clone(),
+            },
+        })
     }
 
     /// A store in memory, for tests and checks.
@@ -472,6 +503,13 @@ impl Store {
     /// Writes an area, new or changed.
     pub fn put_area(&mut self, a: Area) -> Result<()> {
         let tx = self.write()?;
+        self.put_area_in(&tx, &a)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// [`Store::put_area`] inside a write transaction of the caller.
+    pub(crate) fn put_area_in(&self, tx: &Transaction, a: &Area) -> Result<()> {
         if a.key.is_empty() || !a.key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
             return Err(Error::Rule(format!(
                 "«{}» is not an area key: use letters, digits, - and _",
@@ -485,15 +523,20 @@ impl Store {
         }
         let old = self.area(&a.key).map(|a| a.paths).unwrap_or_default();
         check_links(&a.paths, &old)?;
-        Self::insert_area(&tx, &a)?;
-        tx.commit()?;
-        Ok(())
+        Self::insert_area(tx, a)
     }
 
     /// Adds a record (decisions 4, 16): a decision gets the next number at once; the records
     /// it replaces become replaced.
     pub fn add(&mut self, cfg: &Config, n: New) -> Result<Change> {
         let tx = self.write()?;
+        let ch = self.add_in(&tx, cfg, n)?;
+        tx.commit()?;
+        Ok(ch)
+    }
+
+    /// [`Store::add`] inside a write transaction of the caller.
+    pub(crate) fn add_in(&self, tx: &Transaction, cfg: &Config, n: New) -> Result<Change> {
         let def = cfg.kind(&n.kind)?;
         if n.kind == CONFLICT && cfg.conflict_kind().is_ok() {
             return Err(Error::Rule(
@@ -583,8 +626,7 @@ impl Store {
                 params![o.key, key],
             )?;
         }
-        Self::insert_version(&tx, &ix, &r, None)?;
-        tx.commit()?;
+        Self::insert_version(tx, &ix, &r, None)?;
         Ok(Change { record: r, touched })
     }
 
@@ -592,6 +634,13 @@ impl Store {
     /// same one when nothing changed.
     pub fn edit(&mut self, cfg: &Config, key: &str, base: &str, e: Edit) -> Result<Change> {
         let tx = self.write()?;
+        let ch = self.edit_in(&tx, cfg, key, base, e)?;
+        tx.commit()?;
+        Ok(ch)
+    }
+
+    /// [`Store::edit`] inside a write transaction of the caller.
+    pub(crate) fn edit_in(&self, tx: &Transaction, cfg: &Config, key: &str, base: &str, e: Edit) -> Result<Change> {
         let cur = self.record(key)?;
         refuse_link(&cur)?;
         if cur.version != base {
@@ -652,8 +701,7 @@ impl Store {
         all.push(r.clone());
         self.check_after(cfg, &self.areas()?, &all)?;
         let ix = self.ix.clone();
-        Self::insert_version(&tx, &ix, &r, None)?;
-        tx.commit()?;
+        Self::insert_version(tx, &ix, &r, None)?;
         Ok(Change {
             record: r,
             touched: vec![key.into()],
@@ -664,6 +712,13 @@ impl Store {
     /// then swapped in one transaction; on a fatal problem the store stays as it was.
     pub fn load(&mut self, cfg: &Config, areas: &[Area], records: &[Record]) -> Result<()> {
         let tx = self.write()?;
+        self.load_in(&tx, cfg, areas, records)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// [`Store::load`] inside a write transaction of the caller.
+    pub(crate) fn load_in(&self, tx: &Transaction, cfg: &Config, areas: &[Area], records: &[Record]) -> Result<()> {
         // Records of kinds that are never exported stay, and so do the conflicts with them:
         // the export does not carry them.
         let mut kept: Vec<Record> = Vec::new();
@@ -708,14 +763,12 @@ impl Store {
              DELETE FROM ref_links WHERE owner NOT IN (SELECT key FROM records);",
         )?;
         for a in areas {
-            Self::insert_area(&tx, a)?;
+            Self::insert_area(tx, a)?;
         }
         for r in records {
-            Self::insert_version(&tx, &ix, r, None)?;
+            Self::insert_version(tx, &ix, r, None)?;
         }
-        Self::put_drafts(&tx, &drafts)?;
-        tx.commit()?;
-        Ok(())
+        Self::put_drafts(tx, &drafts)
     }
 
     /// Takes one record as a file says it (cm's adopt of a file of main): its version,
@@ -796,6 +849,13 @@ impl Store {
     /// Remembers export files; `replace` forgets every other file.
     pub fn remember_files(&mut self, files: &BTreeMap<String, FileState>, replace: bool) -> Result<()> {
         let tx = self.write()?;
+        Self::remember_in(&tx, files, replace)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// [`Store::remember_files`] inside a write transaction of the caller.
+    pub(crate) fn remember_in(tx: &Transaction, files: &BTreeMap<String, FileState>, replace: bool) -> Result<()> {
         if replace {
             tx.execute("DELETE FROM files", [])?;
         }
@@ -805,7 +865,6 @@ impl Store {
                 params![p, f.hash, f.size, f.mtime],
             )?;
         }
-        tx.commit()?;
         Ok(())
     }
 }

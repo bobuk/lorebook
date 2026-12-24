@@ -117,8 +117,35 @@ fn the_import_task_lists_documents_and_what_memory_has() {
         task.contains("- docs/ui.md · ") && !task.contains("AGENTS.md ·"),
         "{task}"
     );
-    assert!(task.contains("delete it, replace it with a short stub"));
+    for destructive in ["delete", "stub", "replace it", "lb add", "lb edit", "lb area add"] {
+        assert!(!task.contains(destructive), "{destructive}: {task}");
+    }
+    assert!(task.contains("do not change, move or remove any document"));
+    assert!(task.contains("lb import --apply <file> --yes") && task.contains("Only when they agree"));
     assert_eq!(lb(p, &["import", "--prompt", "--area", "nope"]).status.code(), Some(3));
+
+    // One area: its own documents and those no area has.
+    std::fs::create_dir_all(p.join("src")).unwrap();
+    std::fs::write(p.join("src/notes.md"), "# Notes\n\nThe core.\n").unwrap();
+    std::fs::write(p.join("web.md"), "# Web\n").unwrap();
+    ok(
+        p,
+        &[
+            "area", "add", "web", "--title", "Web", "--about", "Pages.", "--path", "web.md",
+        ],
+    );
+    let core = json(p, &["import", "--prompt", "--area", "core"]);
+    let text = core["prompt"].as_str().unwrap();
+    assert!(text.contains("### core\n\n- src/notes.md · ") && text.contains("- docs/ui.md · "));
+    assert!(!text.contains("web.md ·") && text.contains("This task is area `core`."));
+    assert_eq!(core["documents"]["core"][0][0], "src/notes.md");
+    assert!(core["documents"].get("web").is_none());
+    assert_eq!(
+        core["documents"]["(no area)"][0][2], true,
+        "docs/deploy.md is in memory"
+    );
+    let web = ok(p, &["import", "--prompt", "--area", "web"]);
+    assert!(web.contains("- web.md · ") && !web.contains("src/notes.md ·"));
 }
 
 #[test]

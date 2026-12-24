@@ -26,6 +26,17 @@ pub fn today() -> String {
     date_of_unix(secs)
 }
 
+/// A file of the command line, relative to the folder lb runs in; `-` is stdin.
+pub fn read_input(dir: Option<&Path>, file: &Path) -> Result<String> {
+    if file.as_os_str() == "-" {
+        let mut s = String::new();
+        std::io::stdin().read_to_string(&mut s)?;
+        return Ok(s);
+    }
+    let read = std::fs::read_to_string(start(dir)?.join(file));
+    Ok(read.map_err(|e| Fail::new(2, format!("{}: {e}", file.display())))?)
+}
+
 fn body(t: &Text) -> Result<Option<String>> {
     let raw = match (&t.text, &t.file) {
         (Some(_), Some(_)) => bail!(Fail::new(2, "give --text or --file, not both")),
@@ -66,9 +77,17 @@ pub fn run(cli: Cli) -> Result<()> {
     let dir = cli.dir.as_deref();
     match cli.cmd {
         Cmd::Init { cm } => init(&o, dir, cm),
-        Cmd::Import { cm, prompt, area } => match cm {
-            Some(cm) if !prompt => import(&o, dir, &cm),
-            _ => crate::agent::import_prompt(&o, dir, area.as_deref()),
+        Cmd::Import {
+            prompt,
+            area,
+            apply,
+            yes,
+            cm,
+        } => match (cm, apply) {
+            (Some(cm), _) => import(&o, dir, &cm),
+            (None, Some(list)) => crate::import_cmd::apply(&o, dir, &list, yes),
+            (None, None) if prompt => crate::agent::import_prompt(&o, dir, area.as_deref()),
+            (None, None) => crate::import_cmd::preview(&o, dir),
         },
         Cmd::Defrag { prompt } => {
             if prompt {

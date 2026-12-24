@@ -211,6 +211,25 @@ pub fn kind_text(name: &str, def: &KindDef) -> String {
     s
 }
 
+/// The text of lorebook.toml with one more kind at its end, and what it says then. Every
+/// byte that was there stays. Refused when the file cannot take the kind: its name or its
+/// folder is in use, or the kinds are written in a way that a table cannot follow.
+pub fn with_kind(text: &str, name: &str, def: &KindDef) -> Result<(String, Config)> {
+    let before = Config::parse(text)?;
+    let new = format!("{text}{}", kind_text(name, def));
+    let refused = |why: String| Error::Config(format!("the kind {name} cannot be added: {why}"));
+    if before.kinds.contains_key(name) {
+        return Err(refused("it is there already".into()));
+    }
+    let after = Config::parse(&new).map_err(|e| refused(e.to_string()))?;
+    let mut expected = before;
+    expected.kinds.insert(name.to_string(), def.clone());
+    if after != expected {
+        return Err(refused("another setting would change".into()));
+    }
+    Ok((new, after))
+}
+
 /// The lorebook.toml of a project whose memory cm owns (decision 22): lb reads cm's
 /// export where it is and refuses writes.
 pub const CM_INIT_TEXT: &str = r#"# lorebook reads the memory of this cm project; cm writes it (`cm memory add`).
@@ -450,6 +469,23 @@ mod tests {
         assert!(Config::parse("rot = 1").is_err());
         assert!(Config::parse("[kinds.x]\nfolder = \"decisions\"\nkey = \"x-{slug}\"").is_err());
         assert!(Config::parse("[kinds.x]\nfolder = \"xs\"\nkey = \"x\"").is_err());
+    }
+
+    #[test]
+    fn a_kind_is_added_and_nothing_else_changes() {
+        let lesson = &cm_kinds()["lesson"];
+        let text = "root = \"mem\" # ours\n\n[kinds.runbook]\nfolder = \"runbooks\"\nkey = \"runbook-{slug}\"";
+        let (new, cfg) = with_kind(text, "lesson", lesson).unwrap();
+        assert!(new.starts_with(text));
+        assert_eq!(cfg.kind("lesson").unwrap(), lesson);
+        assert_eq!(cfg.kind("runbook").unwrap().folder, "runbooks");
+        assert!(with_kind(&new, "lesson", lesson).is_err(), "it is there");
+        for taken in [
+            "[kinds.course]\nfolder = \"lessons\"\nkey = \"course-{slug}\"\n",
+            "kinds = { a = { folder = \"as\", key = \"a-{slug}\" } }\n",
+        ] {
+            assert!(with_kind(taken, "lesson", lesson).is_err(), "{taken}");
+        }
     }
 
     #[test]

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- `lb import` shows what AGENTS.md, CLAUDE.md and the decision records of a project (`adr/`, `docs/adr/`, `decisions/`,
+  `docs/decisions/`) could become in memory: decisions, lessons and areas, each with its source, and the texts it cannot
+  decide on with the reason. It writes nothing. Before, `lb import` alone was an error.
+- `lb import --apply FILE` checks a chosen list and shows the result, `--yes` writes all of it or nothing: records, areas,
+  the export and, for the first lesson, the kind `lesson` in `lorebook.toml`. A document or a record that changed since
+  ends with code 5.
+- A repeated import knows its records by the source: `new`, `unchanged`, `changed`, `disputed`. It updates the same record
+  with history, asks before it writes over an edit by hand, and keeps records whose source is gone.
+- `lb import --prompt` gives an agent the proposals, the unresolved texts, the other documents and the schema of its answer.
+  The agent answers with a list for `--apply`. The task no longer tells it to write records itself or to ask about removing
+  documents; `lb import` never changes them.
+- `lb show` says where an imported record came from. With `--json` a refused list has its reasons in `problems`.
+- lorebook-core: `preview_import`, `check_import`, `apply_import`, `parse_list`, `Memory`, `Sources`, `Document`,
+  `fragments`, `Provenance`, `with_kind`, `Store::peek`. The new head fields `import_path`, `import_fragment`,
+  `import_source` and `import_content` are kept by an older lb; the format of the export is the same.
+- A sync loads the export and remembers its files in one transaction.
 - A Russian question finds English records by itself: `lb search`, `lb context --query` and `Store::search` read Russian
   words through a bundled word list, with no model and no network. `Query::also` works as before.
 - Search ranks anew: title and short part weigh more, words that stand close count, misspelled words find the nearest

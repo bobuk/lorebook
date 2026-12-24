@@ -113,11 +113,44 @@ and the state. Adding the pair again changes nothing: the first link and its rea
 A project with its own kind named `conflict`, or with the folder `conflicts`, keeps it and has no conflicts until that
 kind is renamed. An lb older than this one cannot load an export that has conflicts.
 
+## Import documents
+
+A project often has its rules and decisions written down already. `lb import` reads every `AGENTS.md` and `CLAUDE.md`
+and the Markdown under `adr/`, `docs/adr/`, `decisions/` and `docs/decisions/` (in any case), and shows what they could
+become in memory. You choose; `lb` writes only what you confirm, and it never changes the documents.
+
+```sh
+lb import                                  # the proposals; writes nothing
+lb import --json > /tmp/list.json          # the same as a list: take out of "proposals" what you do not want
+lb import --apply /tmp/list.json           # check the list and show what it would write; writes nothing
+lb import --apply /tmp/list.json --yes     # write all of it, or nothing
+lb import --prompt --area train            # a task for an agent that completes the list
+```
+
+- **What is proposed.** A choice with its reason becomes a decision, advice for a condition ("when the build is red, …") a
+  lesson, the description of the project or of a folder an area. A decision record needs the status "accepted" and a
+  decision section. The areas you have are used first. Files that git ignores, the block of `lb agent install` and
+  references to `@AGENTS.md` are left out.
+- **What is not.** `unresolved` lists every other text with the reason: a rule without its reason, a proposed or rejected
+  decision, a record without a status. `lb` calls no model and does not guess. `lb import --prompt` gives these texts, the
+  other documents of the project and the shape of the answer to an agent. Its list goes through the same `--apply`.
+- **The list** is `{"proposals": [...]}`. You may edit `title`, `area`, `content`, `cue` and `kind`. An added proposal needs
+  `kind`, `content`, `source` with the `path`, the `fragment` and its `hash`, and a `title` unless it is a lesson.
+- **Again.** A record keeps its source and the fingerprints of the source and of the accepted text (`import_*` in the head;
+  an area has them in the last line of its text). So a later `lb import` tells `new`, `unchanged`, `changed` (with the old
+  and the new text) and `disputed`, also after lines moved. A confirmed change is a new version of the same record.
+- **Disputed** means that you have to look: the record was edited by hand, the text fits several records, or an older record
+  only names the file in its refs. Set `"resolve"` to one of the `options`: `update` writes over the `target`, `keep`
+  leaves the record and accepts the source, `new` adds another record.
+- **Gone.** When a document or a text disappears, its records stay and are listed under `gone`.
+- **Refusals.** The whole list is checked before the first write. Exit 2: it cannot be read or is empty. Exit 5: a document
+  or a record changed since; make the list again. Exit 6: a rule, such as an area whose proposal was not chosen. With
+  `--json` the reasons are in `problems`. The first lesson adds the kind `lesson` to `lorebook.toml`.
+
 ## More
 
-`[[include]]` makes another repository's memory searchable (read only); `lb import --prompt` prints the task
-of bringing a project's documents into memory; `lb defrag --prompt` prints a cleaning task; `lb import --cm` and
-`lb init --cm` read memory written by cm. Every command takes `--json` and `-C <dir>`.
+`[[include]]` makes another repository's memory searchable (read only); `lb defrag --prompt` prints a cleaning task;
+`lb import --cm` and `lb init --cm` read memory written by cm. Every command takes `--json` and `-C <dir>`.
 
 ## Search
 
@@ -140,6 +173,17 @@ let files = store.refs_files(&co, "area:train")?;
 let list = store.suggest_refs(&co, &[])?;
 let chosen: Vec<Suggestion> = list.suggestions.into_iter().filter(|s| wanted(s)).collect();
 let done = store.apply_refs(&co, &chosen, &by, false)?; // then write the export files of done.touched
+```
+
+The import of documents takes its input from the caller too: `preview_import` and `check_import` open and write nothing.
+
+```rust
+let memory = Memory::read(&cfg, &export, Some(&store_file))?;
+let sources = Sources { documents: vec![Document::new("AGENTS.md", &text)], files };
+let preview = preview_import(&cfg, &memory, &sources);
+let list = ImportList { format: 1, proposals: preview.proposals.into_iter().filter(|p| wanted(p)).collect() };
+let dry = check_import(&config_text, &memory, &sources, &list, &by)?;   // dry.problems, dry.actions
+let done = apply_import(&place, &sources, &list, &by)?;                 // store, export and lorebook.toml, or nothing
 ```
 
 ## Design

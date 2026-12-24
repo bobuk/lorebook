@@ -10,6 +10,8 @@ use lorebook_core::Error;
 pub struct Fail {
     pub code: i32,
     pub message: String,
+    /// What --json adds to the message.
+    pub details: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 impl Fail {
@@ -17,7 +19,13 @@ impl Fail {
         Fail {
             code,
             message: message.into(),
+            details: None,
         }
+    }
+
+    pub fn with(mut self, key: &str, value: serde_json::Value) -> Fail {
+        self.details.get_or_insert_default().insert(key.into(), value);
+        self
     }
 }
 
@@ -28,6 +36,18 @@ impl std::fmt::Display for Fail {
 }
 
 impl std::error::Error for Fail {}
+
+/// An error as --json prints it.
+pub fn json(e: &anyhow::Error) -> serde_json::Value {
+    let mut out = serde_json::json!({ "error": format!("{e:#}"), "exit": code(e) });
+    if let (Some(all), Some(more)) = (
+        out.as_object_mut(),
+        e.downcast_ref::<Fail>().and_then(|f| f.details.clone()),
+    ) {
+        all.extend(more);
+    }
+    out
+}
 
 /// The exit code of an error.
 pub fn code(e: &anyhow::Error) -> i32 {

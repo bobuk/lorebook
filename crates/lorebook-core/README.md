@@ -18,6 +18,9 @@ The library behind [`lb`](https://github.com/bobuk/lorebook): the memory of a pr
   never exported, and `Store::context` puts them next to the records it selects, inside the budget. Two links of one
   pair after a merge are the problem `ambiguous_conflict`. After `renumber`, call `Store::follow_moves` before the
   next sync if the store has kinds kept out of the export.
+- The reviewed import of a project's documents (AGENTS.md, CLAUDE.md, decision records): `preview_import` proposes records
+  and areas and compares them with the memory, `check_import` validates a chosen list, `apply_import` writes all of it or
+  nothing. The documents are given by the caller and never changed.
 - For host programs with their own landing (such as a merge train): drafts on carriers, landing, lessons with cues,
   a translation cache, kinds kept out of the export.
 

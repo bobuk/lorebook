@@ -54,8 +54,19 @@ pub fn store_path(repo: &Path) -> Result<PathBuf> {
     Ok(data.join("lorebook").join(id).join("store.db"))
 }
 
-/// Opens the memory around a folder and brings its store up to the export.
-pub fn open(dir: Option<&Path>) -> Result<Ctx> {
+/// A memory that is found and not opened: nothing is made or changed by looking at it.
+pub struct Place {
+    /// The folder of lorebook.toml.
+    pub repo: PathBuf,
+    /// The text of lorebook.toml.
+    pub text: String,
+    pub cfg: Config,
+    /// The export root.
+    pub root: PathBuf,
+}
+
+/// Finds the memory around a folder.
+pub fn locate(dir: Option<&Path>) -> Result<Place> {
     let from = start(dir)?;
     let Some(repo) = find(&from) else {
         bail!(crate::fail::Fail::new(
@@ -66,6 +77,12 @@ pub fn open(dir: Option<&Path>) -> Result<Ctx> {
     let text = std::fs::read_to_string(repo.join(CONFIG))?;
     let cfg = Config::parse(&text)?;
     let root = repo.join(&cfg.root);
+    Ok(Place { repo, text, cfg, root })
+}
+
+/// Opens the memory around a folder and brings its store up to the export.
+pub fn open(dir: Option<&Path>) -> Result<Ctx> {
+    let Place { repo, cfg, root, .. } = locate(dir)?;
     let mut store = Store::open(&store_path(&repo)?, &cfg)?;
     store.sync(&cfg, &root)?;
     Ok(Ctx { repo, cfg, root, store })

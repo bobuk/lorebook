@@ -1,7 +1,6 @@
 //! `lb refs`: links between memory and code, asked both ways, suggested and applied.
 
-use std::io::Read as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use anyhow::{Result, bail};
 use lorebook_core::{
@@ -9,7 +8,7 @@ use lorebook_core::{
 };
 use serde_json::json;
 
-use crate::cmd::{export, today, writable};
+use crate::cmd::{export, read_input, today, writable};
 use crate::ctx::{CONFIG, Ctx, includes, open, repo_relative, start};
 use crate::fail::Fail;
 use crate::out::Out;
@@ -227,16 +226,10 @@ fn own(c: &Ctx, target: &str) -> Result<()> {
     Ok(())
 }
 
-fn apply(o: &Out, dir: Option<&Path>, file: &PathBuf, select: &[String], dry: bool, who: Who) -> Result<()> {
+fn apply(o: &Out, dir: Option<&Path>, file: &Path, select: &[String], dry: bool, who: Who) -> Result<()> {
     let mut c = open(dir)?;
     writable(&c)?;
-    let text = if file.as_os_str() == "-" {
-        let mut s = String::new();
-        std::io::stdin().read_to_string(&mut s)?;
-        s
-    } else {
-        std::fs::read_to_string(start(dir)?.join(file)).map_err(|e| Fail::new(2, format!("{}: {e}", file.display())))?
-    };
+    let text = read_input(dir, file)?;
     let list: Suggestions = serde_json::from_str(&text).map_err(|e| {
         Fail::new(
             2,

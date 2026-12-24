@@ -12,6 +12,7 @@ use serde::Serialize;
 use toml::Value;
 
 use crate::config::Config;
+use crate::document_import::is_provenance;
 use crate::model::{Record, State};
 use crate::store::{Edit, New, Store};
 use crate::{Error, Result};
@@ -159,6 +160,22 @@ impl NewLesson {
             self.evidence.trim()
         )
     }
+
+    /// The record of this lesson, whose cue is cleaned.
+    pub(crate) fn record(&self) -> New {
+        New {
+            kind: LESSON.into(),
+            area: self.cue.areas.first().cloned(),
+            title: self.cue.line(),
+            short: self.lesson.trim().to_string(),
+            body: self.body(),
+            author: self.author.clone(),
+            human: self.human,
+            at: self.at.clone(),
+            extra: self.cue.to_extra(),
+            ..New::default()
+        }
+    }
 }
 
 /// A lesson as it is read back.
@@ -267,33 +284,22 @@ impl Store {
     pub fn write_lesson(&mut self, cfg: &Config, l: &NewLesson) -> Result<Record> {
         cfg.kind(LESSON)?;
         let l = self.checked(l)?;
-        let ch = self.add(
-            cfg,
-            New {
-                kind: LESSON.into(),
-                area: l.cue.areas.first().cloned(),
-                title: l.cue.line(),
-                short: l.lesson.trim().to_string(),
-                body: l.body(),
-                author: l.author.clone(),
-                human: l.human,
-                at: l.at.clone(),
-                extra: l.cue.to_extra(),
-                ..New::default()
-            },
-        )?;
-        Ok(ch.record)
+        Ok(self.add(cfg, l.record())?.record)
     }
 
     /// A new version of a lesson, only while its current version is `base`.
     pub fn rewrite_lesson(&mut self, cfg: &Config, key: &str, base: &str, l: &NewLesson) -> Result<Record> {
         let l = self.checked(l)?;
+        let mut extra = l.cue.to_extra();
+        // A new text does not change where an imported lesson came from.
+        let cur = self.record(key)?;
+        extra.extend(cur.extra.into_iter().filter(|(k, _)| is_provenance(k)));
         let ch = self.edit(
             cfg,
             key,
             base,
             Edit {
-                extra: Some(l.cue.to_extra()),
+                extra: Some(extra),
                 title: Some(l.cue.line()),
                 short: Some(l.lesson.trim().to_string()),
                 body: Some(l.body()),

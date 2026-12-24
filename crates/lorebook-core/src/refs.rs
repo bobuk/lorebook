@@ -15,6 +15,7 @@ use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::document_import::area_text;
 use crate::git::{Changes, Checkout, Commit};
 use crate::history::{Kept, LinkState, Member, Origin, RenameStep, Stale, World, short, stale_in, within};
 use crate::model::{Area, LinkExpr, Record, State, holds};
@@ -1149,7 +1150,7 @@ fn record_text(r: &Record) -> (String, String) {
 impl Store {
     fn area_subject(&self, co: &Checkout, a: Area) -> Result<Subject> {
         let key = format!("{AREA}{}", a.key);
-        let mut texts = vec![(key.clone(), format!("{}\n{}", a.title, a.about))];
+        let mut texts = vec![(key.clone(), format!("{}\n{}", a.title, area_text(&a.about)))];
         let specs = self.records(&Filter {
             kind: Some("spec".into()),
             area: Some(a.key.clone()),

@@ -5,6 +5,7 @@ mod cmd;
 mod ctx;
 mod fail;
 mod git_cmd;
+mod import_cmd;
 mod out;
 mod refs_cmd;
 mod search_eval;
@@ -34,21 +35,26 @@ pub enum Cmd {
         #[arg(long)]
         cm: bool,
     },
-    /// Bring existing material into memory: --prompt prints the task for an agent
-    /// (documents of the project); --cm DIR imports cm's export as it is.
+    /// Bring existing documents into memory. Alone it shows what AGENTS.md, CLAUDE.md and the
+    /// decision records of the project could become, and writes nothing. The documents
+    /// themselves are never changed.
     Import {
-        #[arg(
-            long,
-            value_name = "DIR",
-            conflicts_with = "prompt",
-            required_unless_present = "prompt"
-        )]
-        cm: Option<PathBuf>,
-        #[arg(long)]
+        /// Print the task for an agent that completes the list of proposals.
+        #[arg(long, conflicts_with_all = ["apply", "yes"])]
         prompt: bool,
         /// With --prompt: the area to work on.
         #[arg(long, requires = "prompt")]
         area: Option<String>,
+        /// Check a chosen list (the JSON of lb import --json, shortened or edited; `-` reads
+        /// stdin) and show what it would write.
+        #[arg(long, value_name = "FILE")]
+        apply: Option<PathBuf>,
+        /// With --apply: write the list, all of it or nothing.
+        #[arg(long, requires = "apply")]
+        yes: bool,
+        /// Import cm's export as it is instead.
+        #[arg(long, value_name = "DIR", conflicts_with_all = ["prompt", "area", "apply", "yes"])]
+        cm: Option<PathBuf>,
     },
     /// What makes memory need cleaning; --prompt prints the cleaning task for an agent.
     Defrag {
@@ -385,7 +391,7 @@ fn main() {
     if let Err(e) = cmd::run(cli) {
         let code = fail::code(&e);
         if json {
-            println!("{}", serde_json::json!({ "error": format!("{e:#}"), "exit": code }));
+            println!("{}", fail::json(&e));
         } else {
             eprintln!("lb: {e:#}");
         }

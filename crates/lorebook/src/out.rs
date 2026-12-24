@@ -1,6 +1,8 @@
 //! The output of lb: short text for agents, or JSON with --json.
 
-use lorebook_core::{Area, Backlink, Chunk, Closure, Conflict, ConflictView, Finding, Hit, Record, Severity, State};
+use lorebook_core::{
+    Area, Backlink, Chunk, Closure, Conflict, ConflictView, Finding, Hit, Provenance, Record, Severity, State,
+};
 use serde_json::Value;
 
 pub struct Out {
@@ -136,6 +138,9 @@ pub fn record_show(r: &Record, chunks: &[Chunk], back: &[Backlink], conflicts: &
         or_dash(&r.why),
         or_dash(&r.refs)
     );
+    if let Some(p) = Provenance::of_record(r) {
+        s += &format!("imported from {}#{}\n", p.path, p.fragment);
+    }
     if r.state == State::Replaced {
         s += &match &r.replaced_by {
             Some(by) => format!("REPLACED by {by}\n"),

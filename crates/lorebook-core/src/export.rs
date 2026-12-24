@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use rusqlite::Transaction;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
@@ -251,6 +252,23 @@ impl Store {
     /// are as the store last saw them are not read; when any file's text differs, the whole
     /// memory is loaded again. Returns whether it was.
     pub fn sync(&mut self, cfg: &Config, root: &Path) -> Result<bool> {
+        self.sync_with(cfg, root, None)
+    }
+
+    /// [`Store::sync`]; `within` is the write transaction of the caller, else each write
+    /// takes its own.
+    pub(crate) fn sync_with(&self, cfg: &Config, root: &Path, within: Option<&Transaction>) -> Result<bool> {
+        let write = |all: &dyn Fn(&Transaction) -> Result<()>| -> Result<()> {
+            match within {
+                Some(tx) => all(tx),
+                None => {
+                    let tx = self.write()?;
+                    all(&tx)?;
+                    tx.commit()?;
+                    Ok(())
+                }
+            }
+        };
         let stats = stat_files(root)?;
         let known = self.file_states()?;
         let same_stats = stats.len() == known.len()
@@ -280,40 +298,49 @@ impl Store {
                 .iter()
                 .all(|(p, s)| known.get(p).is_some_and(|k| k.hash == s.hash));
         if same_text {
-            self.remember_files(&states, true)?;
+            write(&|tx| Store::remember_in(tx, &states, true))?;
             return Ok(false);
         }
-        let marked: Vec<&str> = files
-            .iter()
-            .filter(|(_, t)| crate::branch::has_markers(t))
-            .map(|(p, _)| p.as_str())
-            .collect();
-        if !marked.is_empty() {
-            let links = if marked.iter().any(|p| cfg.is_conflict_path(p)) {
-                "; in conflicts/ keep one side with git checkout --ours or --theirs, then lb conflict resolve"
-            } else {
-                ""
-            };
-            return Err(Error::Rule(format!(
-                "conflict markers in {}: lb renumber settles two new records with one number, lb status shows the rest{links}",
-                marked.join(", ")
-            )));
-        }
-        let l = parse(cfg, &files);
-        if let Some(f) = l.bad.first() {
-            return Err(Error::Rule(format!(
-                "the export cannot be loaded: {}: {} (lb check lists every problem)",
-                f.path.as_deref().unwrap_or(""),
-                f.message
-            )));
-        }
-        self.load(cfg, &l.areas, &l.records)?;
-        self.remember_files(&states, true)?;
+        let l = load_files(cfg, &files)?;
+        write(&|tx| {
+            self.load_in(tx, cfg, &l.areas, &l.records)?;
+            Store::remember_in(tx, &states, true)
+        })?;
         Ok(true)
     }
 }
 
-fn stat(path: &Path) -> Result<(i64, i64)> {
+/// A memory from export files, whole or not at all: refused when a file has conflict markers
+/// or cannot be read.
+pub(crate) fn load_files(cfg: &Config, files: &BTreeMap<String, String>) -> Result<Loaded> {
+    let marked: Vec<&str> = files
+        .iter()
+        .filter(|(_, t)| crate::branch::has_markers(t))
+        .map(|(p, _)| p.as_str())
+        .collect();
+    if !marked.is_empty() {
+        let links = if marked.iter().any(|p| cfg.is_conflict_path(p)) {
+            "; in conflicts/ keep one side with git checkout --ours or --theirs, then lb conflict resolve"
+        } else {
+            ""
+        };
+        return Err(Error::Rule(format!(
+            "conflict markers in {}: lb renumber settles two new records with one number, lb status shows the rest{links}",
+            marked.join(", ")
+        )));
+    }
+    let l = parse(cfg, files);
+    if let Some(f) = l.bad.first() {
+        return Err(Error::Rule(format!(
+            "the export cannot be loaded: {}: {} (lb check lists every problem)",
+            f.path.as_deref().unwrap_or(""),
+            f.message
+        )));
+    }
+    Ok(l)
+}
+
+pub(crate) fn stat(path: &Path) -> Result<(i64, i64)> {
     let m = std::fs::metadata(path)?;
     let mtime = m
         .modified()

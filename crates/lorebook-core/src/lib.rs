@@ -15,6 +15,10 @@
 //! notice about every open conflict of what it selects inside the same token budget, and
 //! [`check`] reports each as a finding of [`Severity::Warning`].
 //!
+//! Documents a project has already (instruction files of agents, decision records) become
+//! proposals ([`preview_import`]); a person chooses from the list, [`check_import`] validates
+//! the choice and [`apply_import`] writes all of it or nothing. The sources stay as they are.
+//!
 //! The library reads no environment and no current folder and never prints: paths, dates
 //! and authors come from the caller.
 
@@ -25,6 +29,7 @@ mod conflict;
 mod context;
 mod date;
 mod defrag;
+mod document_import;
 mod error;
 mod export;
 mod git;
@@ -51,6 +56,7 @@ pub use branch::{Entry, Pending, Status, has_markers, others_pending, status};
 pub use chunk::{Chunk, ChunkKind, cut};
 pub use config::{
     CM_INIT_TEXT, Config, INIT_TEXT, Include, KindDef, Template, Var, cm_kinds, default_kinds, kind_text, slug,
+    with_kind,
 };
 pub use conflict::{
     CONFLICT, Closure, Conflict, ConflictChange, ConflictSide, ConflictState, ConflictView, NewConflict, Resolution,
@@ -59,6 +65,12 @@ pub use conflict::{
 pub use context::{Ask, ConflictNotice, Context, Piece, Reason, areas_of, render_notice, render_piece};
 pub use date::{at_of_unix, date_of_unix, is_at, is_date, unix_of_at};
 pub use defrag::{Hint, cited_numbers, hints};
+pub use document_import::{
+    Candidate, DOCUMENT, Document, DocumentKind, Fragment, FragmentRef, Gone, ImportAction, ImportCue, ImportList,
+    ImportOutcome, ImportPlace, ImportPreview, ImportProblem, ImportProposal, ImportStatus, ImportVerb, Memory,
+    Previous, Provenance, Resolve, Sources, Target, Unresolved, apply_import, area_text, check_import, document_kind,
+    fragments, parse_list, preview_import, proposal_id,
+};
 pub use error::{Error, Result};
 pub use export::{
     File, Finding, Loaded, Severity, adopt, area_path, check, check_in, hash, parse, read_files, record_path,
