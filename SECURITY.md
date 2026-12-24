@@ -5,7 +5,27 @@ Please report a security problem privately: open a
 open a public issue for it.
 
 `lb` is a local program. It opens no network connection, calls no model and runs no daemon. The only
-other program it starts is `git`.
+other program it starts is `git`. There is one exception, and only while you run it: `lb view`.
+
+## `lb view`
+
+`lb view` shows the memory in the browser of this computer. Until you stop it with Ctrl+C:
+
+- It listens on `127.0.0.1`, at a free port, and on no other address. It connects to nothing.
+- It starts one more program: `xdg-open` (Linux) or `open` (macOS), with the address of the page. In place
+  of the key this address has a ticket that works once, because every account of the computer can see
+  the arguments of a program. With `--json` it starts nothing.
+- It only reads, and only the memory: there is no request that writes, and none that names a file.
+- Every request for the memory needs the key of the session, 256 random bits made at the start. The
+  key is in the part of the address after `#`, which a browser sends to nobody; the page takes it out of
+  the address bar and sends it back in a header. Requests with another `Host`, `Origin` or
+  `Sec-Fetch-Site` are refused, so other web pages cannot read the memory, also not through a name that
+  leads to `127.0.0.1`.
+- The page comes whole from `lb`, loads nothing from outside, and its policy forbids it. Records, paths and
+  search results are shown as text and never as HTML. Answers are marked `no-store`.
+
+Whoever has the printed address can read the memory until Ctrl+C, but only on this computer: do not share
+it. The programs of your own account are trusted, and so are the extensions of your browser.
 
 ## Trusted
 
@@ -32,4 +52,9 @@ other program it starts is `git`.
 
 `lb` writes outside the repository and its own store; a record or a config makes `lb`
 run a program; a record of a kind with `export = false` gets into the export; `lb` opens a network
-connection.
+connection or starts a program other than `git`, except for `lb view` as described above.
+
+For `lb view`: it answers on an address other than `127.0.0.1` or after it was stopped; it gives something of
+the memory without the key or to another web site; it changes a record, the configuration or the export; it
+gives a file that is not part of the page; a record runs as code in the page or makes the browser ask for
+something outside.

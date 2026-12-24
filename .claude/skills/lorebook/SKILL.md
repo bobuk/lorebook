@@ -9,12 +9,15 @@ The memory of this project lives in a SQLite store and is exported to .lorebook/
 
 ## Read
 
-- `lb context <paths…> [--query "<topic>"] [--budget 1500]`: what to know before touching these files: the specs of their areas, the closest decisions, chunks found for the query. It never goes over the budget; "Did not fit" lists addresses you can `lb show`.
+- `lb context <paths…> [--query "<topic>"] [--area <area>] [--budget 4000]`: what to know before touching these files: the mandatory rules of their areas, then the closest chunks of specs, decisions and what the query finds. Give a query: it finds the right part of a long spec. The budget (4000 tokens by default, `--budget 0` is the same) holds for the whole text.
+- "Did not fit" at the end of a context lists what matched and is left out, the closest first: run its `lb show KEY#n` commands for what your task needs. `+N more` gives a `lb context … --json` command: the complete list is under `omissions`. Run them in the same folder, with the same `-C`.
+- `lb context` ends with exit 6 and "a budget of N tokens is too small": repeat it with the `--budget` the message names (`minimum_budget` with `--json`). There is no partial context.
 - `lb search <words…> [--kind decision] [--area a] [--all]`: chunks by word, word form or near spelling. Ask in English or in Russian: a Russian question finds English records by itself. When nothing fits, try the words the record would use. `--all` adds replaced records after the active ones, `--pending` searches other branches.
 - `lb show KEY` (short part and chunk list), `lb show KEY#n` (one chunk), `lb show KEY --full`.
 - `lb area`, `lb area show <area>`, `lb list [--kind] [--area]`.
 - `lb refs for <path>`: every decision, other record and area linked to a file or folder, directly or through an area (`--all` adds replaced ones). `lb refs files KEY` or `lb refs files area:<area>`: its files, and its lost links with the reason.
 - `lb history KEY`, `lb stale` (records whose linked code changed, was renamed or went away after them).
+- `lb view` opens the memory in the person's browser, to read; it runs until Ctrl+C. It is for people: read with the commands above. Suggest it when the person wants to look around. Do not run it in the foreground of your shell; when you started it, end it with `kill -INT <pid>` after the person is done. Never put its address into a file, a commit or a message: it has the key of the session.
 - `lb search-eval`: how well search works, measured on an invented memory (never this one); only when somebody asks about search itself.
 
 ## Write
@@ -24,6 +27,7 @@ The memory of this project lives in a SQLite store and is exported to .lorebook/
   The first paragraph is the short part that context shows: make it stand alone.
 - A decision that changes an earlier one replaces it (`--replaces d-NNNN`): never edit an old decision into a new meaning.
 - The area spec is a list of bullets, each ending with the decisions behind it, `(decision 12)`. Change it with `lb show spec-<area>` (for the version) and `lb edit spec-<area> --base <version> --file -`.
+- Rules that every task in an area must know go into the section `## Mandatory rules` (or `## Обязательные правила`) of its spec: they are in every context of the area and of the areas inside it, up to the next heading. Keep it short, because it takes its tokens each time.
 - `lb edit KEY --base <version from lb show> …` changes a record; a stale base is refused (exit 5): read it again.
 - Link a decision to its code with `--ref`, an area with `lb area set <area> --path`: a file, a folder or a mask (`'src/train/**'`), relative to the folder of lorebook.toml. Each gives the whole list; `--no-refs` and `--no-paths` clear it. Committed renames are followed, so do not rewrite a ref only because its file moved; fix the ones `lb check` calls missing or unresolved.
 - Other kinds: logic (how something works), map (where things are), plan, doc. `lb add --kind <kind>`.

@@ -23,6 +23,8 @@ The library behind [`lb`](https://github.com/bobuk/lorebook): the memory of a pr
 - The reviewed import of a project's documents (AGENTS.md, CLAUDE.md, decision records): `preview_import` proposes records
   and areas and compares them with the memory, `check_import` validates a chosen list, `apply_import` writes all of it or
   nothing. The documents are given by the caller and never changed.
+- A `Reader` of a memory together with the ones it includes, for programs that show it to a person: areas, lists, search,
+  one record with its links and replacement chain, and its commits. Equal keys of two memories stay apart.
 - For host programs with their own landing (such as a merge train): drafts on carriers, landing, lessons with cues,
   a translation cache, kinds kept out of the export.
 

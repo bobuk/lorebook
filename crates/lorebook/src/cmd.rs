@@ -6,11 +6,11 @@ use std::path::Path;
 use anyhow::{Result, bail};
 use lorebook_core::{
     Area, Ask, CONFLICT, Checkout, ConflictChange, Edit, Filter, INIT_TEXT, New, NewConflict, Query, Resolution,
-    Severity, Store, adopt, check_in, date_of_unix,
+    Selection, Severity, States, Store, adopt, check_in, date_of_unix, split_key,
 };
 use serde_json::json;
 
-use crate::ctx::{CONFIG, Ctx, find, includes, open, repo_relative, start};
+use crate::ctx::{CONFIG, Ctx, find, includes, open, reader, repo_relative, start};
 use crate::fail::Fail;
 use crate::git_cmd;
 use crate::out::{
@@ -217,26 +217,15 @@ pub fn run(cli: Cli) -> Result<()> {
                 ),
                 None => (target.clone(), None),
             };
-            let inc = includes(&c)?;
-            let (store, bare) = match key.split_once(':') {
-                Some((name, k)) => match inc.iter().find(|(n, _)| n == name) {
-                    Some((_, s)) => (s, k.to_string()),
-                    None => bail!(Fail::new(3, format!("no include named {name} in {CONFIG}"))),
-                },
-                None => (&c.store, key.clone()),
-            };
-            let mut r = store.record(&bare)?;
-            r.key = key.clone();
-            let chunks = store.chunks(&bare)?;
-            let named = |x: lorebook_core::Conflict| match key.split_once(':') {
-                Some((name, _)) => x.prefixed(name),
-                None => x,
-            };
-            let views: Vec<_> = store
-                .conflicts_of(&bare)?
-                .into_iter()
-                .filter_map(|x| named(x).seen_from(&key))
-                .collect();
+            let (memory, bare) = split_key(&key);
+            let (reader, _) = reader(c)?;
+            if let Some(name) = memory
+                && !reader.volumes().iter().any(|v| v.name.as_deref() == Some(name))
+            {
+                bail!(Fail::new(3, format!("no include named {name} in {CONFIG}")));
+            }
+            let shown = reader.show(memory, bare)?;
+            let (r, chunks, views) = (&shown.record, &shown.chunks, &shown.conflicts);
             match n {
                 Some(n) => {
                     let ch = chunks
@@ -245,26 +234,13 @@ pub fn run(cli: Cli) -> Result<()> {
                         .ok_or_else(|| Fail::new(3, format!("{key} has chunks #1 to #{}", chunks.len())))?;
                     o.print(
                         &json!({ "key": key, "version": r.version, "chunk": ch, "conflicts": views }),
-                        &chunk_one(&key, ch, &views),
+                        &chunk_one(&key, ch, views),
                     );
                 }
-                None => {
-                    let back = store.backlinks(&bare)?;
-                    if r.kind == CONFLICT
-                        && let Ok(x) = store.conflict(&bare)
-                    {
-                        let x = named(x);
-                        o.print(
-                            &json!({ "record": r, "chunks": chunks, "backlinks": back, "conflicts": [], "conflict": x }),
-                            &conflict_one(&x),
-                        );
-                        return Ok(());
-                    }
-                    o.print(
-                        &json!({ "record": r, "chunks": chunks, "backlinks": back, "conflicts": views }),
-                        &record_show(&r, &chunks, &back, &views, full),
-                    );
-                }
+                None => match &shown.conflict {
+                    Some(x) => o.print(&json!(shown), &conflict_one(x)),
+                    None => o.print(&json!(shown), &record_show(r, chunks, &shown.backlinks, views, full)),
+                },
             }
             Ok(())
         }
@@ -277,24 +253,29 @@ pub fn run(cli: Cli) -> Result<()> {
             pending,
         } => {
             let c = open(dir)?;
-            let q = Query {
-                text: words.join(" "),
-                kind,
-                areas: area,
-                all,
-                limit,
-                per_record: 0,
-                also: Vec::new(),
-            };
+            let text = words.join(" ");
             if pending {
+                let q = Query {
+                    text,
+                    kind,
+                    areas: area,
+                    all,
+                    limit,
+                    ..Query::default()
+                };
                 return git_cmd::search_pending(&o, dir, &c.store, &c.cfg, &q);
             }
-            let inc = includes(&c)?;
-            let mut stores: Vec<(Option<&str>, &Store)> = vec![(None, &c.store)];
-            stores.extend(inc.iter().map(|(n, s)| (Some(n.as_str()), s)));
-            let hits: Vec<_> = lorebook_core::search_many(&stores, &q)?
+            let s = Selection {
+                kind,
+                areas: area,
+                states: if all { States::Every } else { States::Active },
+                ..Selection::default()
+            };
+            let hits: Vec<_> = reader(c)?
+                .0
+                .search(&text, &s, limit)?
                 .into_iter()
-                .map(|(_, h)| h)
+                .map(|f| f.hit)
                 .collect();
             o.print(&json!({ "hits": hits }), &hit_list(&hits));
             Ok(())
@@ -355,6 +336,7 @@ pub fn run(cli: Cli) -> Result<()> {
             o.print(&json!(rows), &record_list(&recs, &tokens));
             Ok(())
         }
+        Cmd::View => crate::view::run(&o, dir),
         Cmd::Check => {
             let from = start(dir)?;
             let repo = find(&from).ok_or_else(|| Fail::new(3, format!("no {CONFIG} here or above")))?;

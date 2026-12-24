@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context as _, Result, bail};
-use lorebook_core::{Config, Store};
+use lorebook_core::{Config, Reader, Store, Volume};
 use sha2::{Digest, Sha256};
 
 pub const CONFIG: &str = "lorebook.toml";
@@ -113,14 +113,15 @@ pub fn repo_relative(repo: &Path, cwd: &Path, p: &Path) -> Option<String> {
         .map(|r| r.to_string_lossy().replace('\\', "/"))
 }
 
-/// The memories this one includes (decision 27), opened read only: (name, store). One that
-/// is not on this machine is skipped with a note.
-pub fn includes(c: &Ctx) -> Result<Vec<(String, Store)>> {
-    let mut out = Vec::new();
-    for i in &c.cfg.include {
-        let dir = c.repo.join(&i.path);
+/// The memories this one includes (decision 27), synced, and the names of those that are not
+/// on this machine (skipped with a note).
+fn included(repo: &Path, cfg: &Config) -> Result<(Vec<Volume>, Vec<String>)> {
+    let (mut found, mut missing) = (Vec::new(), Vec::new());
+    for i in &cfg.include {
+        let dir = repo.join(&i.path);
         let Ok(text) = std::fs::read_to_string(dir.join(CONFIG)) else {
             eprintln!("lb: note: include {} skipped: no {CONFIG} in {}", i.name, dir.display());
+            missing.push(i.name.clone());
             continue;
         };
         let cfg = Config::parse(&text).with_context(|| format!("include {}", i.name))?;
@@ -128,7 +129,33 @@ pub fn includes(c: &Ctx) -> Result<Vec<(String, Store)>> {
         store
             .sync(&cfg, &dir.join(&cfg.root))
             .with_context(|| format!("include {}", i.name))?;
-        out.push((i.name.clone(), store));
+        found.push(Volume {
+            name: Some(i.name.clone()),
+            store,
+            cfg,
+            dir,
+        });
     }
-    Ok(out)
+    Ok((found, missing))
+}
+
+/// The included memories, read only: (name, store).
+pub fn includes(c: &Ctx) -> Result<Vec<(String, Store)>> {
+    let (found, _) = included(&c.repo, &c.cfg)?;
+    Ok(found
+        .into_iter()
+        .map(|v| (v.name.unwrap_or_default(), v.store))
+        .collect())
+}
+
+/// This memory and the included ones as one reader, and the names of the skipped ones.
+pub fn reader(c: Ctx) -> Result<(Reader, Vec<String>)> {
+    let (found, missing) = included(&c.repo, &c.cfg)?;
+    let this = Volume {
+        name: None,
+        store: c.store,
+        cfg: c.cfg,
+        dir: c.repo,
+    };
+    Ok((Reader::new(this, found), missing))
 }

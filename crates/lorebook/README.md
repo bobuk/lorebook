@@ -11,4 +11,7 @@ cargo install lorebook   # installs the `lb` command
 measures it on a bundled invented memory; see
 [how search is measured](https://github.com/bobuk/lorebook/blob/main/docs/search-evaluation.md).
 
+`lb view` shows the memory in the browser of this computer, to read;
+[the guide](https://github.com/bobuk/lorebook/blob/main/docs/guide.md) goes through the first week.
+
 License: MIT.

@@ -22,6 +22,10 @@
 //! proposals ([`preview_import`]); a person chooses from the list, [`check_import`] validates
 //! the choice and [`apply_import`] writes all of it or nothing. The sources stay as they are.
 //!
+//! A [`Reader`] reads this memory together with the ones it includes: areas, lists, search,
+//! one record with its links and replacement chain, and its commits. `lb show`, `lb search`
+//! and the pages of `lb view` come from it.
+//!
 //! The library reads no environment and no current folder and never prints: paths, dates
 //! and authors come from the caller.
 
@@ -54,6 +58,7 @@ mod stems;
 mod store;
 mod tokens;
 mod validate;
+mod view;
 
 pub use branch::{Entry, Pending, Status, has_markers, others_pending, status};
 pub use chunk::{Chunk, ChunkKind, cut};
@@ -97,3 +102,7 @@ pub use stems::{language, stem, stems, stems_in, words};
 pub use store::{Backlink, Change, Edit, FileState, Filter, New, Store};
 pub use tokens::count;
 pub use validate::{Problem, validate};
+pub use view::{
+    AreaEntry, ChainLink, Found, Listed, Memories, Page, Past, Reader, Related, Selection, Shown, States, Trail,
+    Volume, split_key,
+};

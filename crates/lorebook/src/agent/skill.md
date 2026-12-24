@@ -17,6 +17,7 @@ The memory of this project lives in a SQLite store and is exported to .lorebook/
 - `lb area`, `lb area show <area>`, `lb list [--kind] [--area]`.
 - `lb refs for <path>`: every decision, other record and area linked to a file or folder, directly or through an area (`--all` adds replaced ones). `lb refs files KEY` or `lb refs files area:<area>`: its files, and its lost links with the reason.
 - `lb history KEY`, `lb stale` (records whose linked code changed, was renamed or went away after them).
+- `lb view` opens the memory in the person's browser, to read; it runs until Ctrl+C. It is for people: read with the commands above. Suggest it when the person wants to look around. Do not run it in the foreground of your shell; when you started it, end it with `kill -INT <pid>` after the person is done. Never put its address into a file, a commit or a message: it has the key of the session.
 - `lb search-eval`: how well search works, measured on an invented memory (never this one); only when somebody asks about search itself.
 
 ## Write

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>lorebook viewer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 1h9a1 1 0 0 1 1 1v13H4a2 2 0 0 1-2-2V2a1 1 0 0 1 1-1z' fill='%230a6170'/%3E%3Cpath d='M4 12h9v3H4a1.500 1.500 0 0 1 0-3z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js"></script>
+</head>
+<body data-pane="results">
+<header id="top">
+  <button type="button" id="skip">Skip to results</button>
+  <p id="brand">lorebook</p>
+  <form id="search" role="search">
+    <label for="q" class="unseen">Search this memory</label>
+    <input id="q" type="search" placeholder="Search in English or Russian" autocomplete="off" autocapitalize="off" spellcheck="false" aria-keyshortcuts="/">
+  </form>
+  <div id="look">
+    <label for="theme">Theme</label>
+    <select id="theme">
+      <option value="system">System</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+  </div>
+</header>
+<main id="panes">
+  <nav id="nav" class="pane" aria-label="Areas">
+    <button type="button" id="nav-back" class="back narrow">Results</button>
+    <div id="nav-list"></div>
+  </nav>
+  <section id="results" class="pane" aria-labelledby="results-title">
+    <div id="filters">
+      <button type="button" id="open-nav" class="narrow">Areas</button>
+      <span class="field"><label for="kind">Kind</label> <select id="kind"><option value="">Any</option></select></span>
+      <span class="field"><label for="state">State</label> <select id="state">
+        <option value="active">Active</option>
+        <option value="replaced">Replaced</option>
+        <option value="all">All</option>
+      </select></span>
+    </div>
+    <h1 id="results-title" tabindex="-1">Records</h1>
+    <div id="fresh">
+      <p id="count" role="status"></p>
+      <p id="read-at"></p>
+      <button type="button" id="refresh" class="plain">Refresh</button>
+    </div>
+    <p id="partial"></p>
+    <div id="area-card"></div>
+    <div id="results-body"></div>
+  </section>
+  <article id="detail" class="pane" aria-label="Record"></article>
+</main>
+</body>
+</html>

@@ -4,7 +4,11 @@ The memory of a project for coding agents. Decisions, area specs, plans and note
 small pieces with token counts, so an agent reads what it needs and nothing more. A deterministic text export in
 `.lorebook/` carries the memory through git, with the code. The command is `lb`.
 
-Agents read and write the memory; people ask agents. `lb` calls no model and runs no daemon.
+Agents write the memory; people ask agents, or read it in the browser with `lb view`. `lb` calls no model and runs no
+daemon.
+
+**New here? [The guide](docs/guide.md) goes through the first week with one small project**: decisions and their reasons,
+agents, search, two branches, review.
 
 ## Install
 
@@ -21,12 +25,29 @@ Prebuilt binaries for macOS and Linux (x86_64, arm64) are on the
 
 ## Start
 
+Five minutes, in the git repository of your project. The example is an invented ferry line:
+
 ```sh
-lb init                                 # lorebook.toml and .lorebook/
-lb agent install                        # the block in AGENTS.md, the Claude Code skill, .ignore
-lb area add train --title "Merge train" --about "How work lands on main." --path 'src/train/**'
-lb add --area train --title "Deploy only from main" --text "No deploys from branches."
+lb init
+lb area add booking --title "Seat booking" --about "How a seat is held, paid for and released."
+lb add --area booking --title "A seat is held for ten minutes" --text "A seat is held for ten minutes while a passenger pays.
+
+## Why
+
+Most cards answer within a minute."
+lb view
 ```
+
+```text
+lorebook.toml and .lorebook/ made; next: lb area add <key> --title … --about …
+area booking added
+d-0001 A seat is held for ten minutes (v-…)
+http://127.0.0.1:…/#key=…
+This memory is open for reading at the address above. Ctrl+C ends it.
+```
+
+`lb view` opens the memory in your browser, to read: areas, records, search, reasons, links and commits. Ctrl+C ends it.
+Then let your agents in with `lb agent install`, and commit.
 
 ## What agents do
 
@@ -186,6 +207,14 @@ first Russian answer of a fresh process took at most 28 ms, and the right record
 questions in each language. `lb search-eval` measures this on your machine;
 [docs/search-evaluation.md](docs/search-evaluation.md) has the method, its limits and what is still missed.
 
+## Read it in the browser
+
+`lb view` serves this memory on `127.0.0.1` at a free port, prints the address and opens the browser; `--json` prints one
+line, `{"ready":true,"url":"…"}`, and opens nothing. It only reads, it ends with Ctrl+C, and it leaves nothing running.
+Each session has its own key in the address, and the page asks nothing from outside ([SECURITY.md](SECURITY.md)). The search
+is the one of `lb search`; included memories are there under their names. [The guide](docs/guide.md#the-viewer) has the
+keys.
+
 ## The library
 
 [`lorebook-core`](crates/lorebook-core) is the store, search, context and export, for programs that keep project
@@ -210,6 +239,16 @@ match store.context_in(&ask, &included, Some(&co)) {
     Err(Error::Budget { minimum, .. }) => ask_again(minimum),
     Err(e) => return Err(e),
 }
+```
+
+A `Reader` reads this memory together with the ones it includes, as `lb show`, `lb search` and `lb view` do:
+
+```rust
+let volume = Volume { name: None, store, cfg, dir };     // `dir` is the folder of lorebook.toml; its git has the commits
+let reader = Reader::new(volume, included);              // included: volumes with the names of their [[include]]
+let hits = reader.search("held seat", &Selection::default(), 8)?;     // each with its memory and its key there
+let page = reader.page(hits[0].memory.as_deref(), &hits[0].id)?;      // the record, its links and replacement chain
+let past = reader.trail(None, "d-0001")?.read(20);       // commits, not committed yet, never exported, or no git
 ```
 
 The import of documents takes its input from the caller too: `preview_import` and `check_import` open and write nothing.

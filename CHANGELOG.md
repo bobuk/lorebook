@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `lb view` shows the memory in the browser, to read: areas and specs, records by area, kind and state, the search of
+  `lb search` in English and Russian, the whole text, the reason, code, links in both directions, replacement chains and
+  commits, also of included memories. It listens on 127.0.0.1 only, with a key for each session, and ends with Ctrl+C.
+  `--json` prints the address as one line and opens no browser. The list says when it was read; `Refresh` reads it again
+  and keeps the place.
+- [docs/guide.md](docs/guide.md) goes through the first week with lorebook around one invented project. The quick start of
+  the README ends in `lb view`. The tests run the commands of both.
+- lorebook-core: `Reader` with `areas`, `list`, `search`, `show`, `page` and `trail` reads a memory and its includes as `lb`
+  does; `Volume`, `Selection`, `Memories`, `States`, `Past`, `split_key`.
 - `lb context` chooses by one ranking inside a strict budget: what the files and the query both lead to, then direct links
   and strong matches, then the rest. It takes chunks from the middle of a spec and passes over one that is too long. Before,
   the beginning of the specs filled up to 60% of the budget.

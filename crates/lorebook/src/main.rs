@@ -9,6 +9,7 @@ mod import_cmd;
 mod out;
 mod refs_cmd;
 mod search_eval;
+mod view;
 
 use std::path::PathBuf;
 
@@ -158,6 +159,10 @@ pub enum Cmd {
         #[arg(long)]
         all: bool,
     },
+    /// Read this memory in the browser: areas, records, search, links and commits. Listens on
+    /// 127.0.0.1 only, writes nothing, ends with Ctrl+C. --json prints the address as one
+    /// line and opens no browser.
+    View,
     /// Check the export: readable, in place, written by lb, links and limits. Exit 4 on
     /// problems; an open conflict is a warning and does not change the exit code.
     Check,
