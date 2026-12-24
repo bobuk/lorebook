@@ -3,14 +3,14 @@ key = "spec-index"
 kind = "spec"
 area = "index"
 state = "active"
-version = "v-b58a0c915c8512e7"
-seq = 25
-base = "v-2f486a90582fc805"
-author = "worker:work"
+version = "v-3fcb2074fa474f17"
+seq = 27
+base = "v-b58a0c915c8512e7"
+author = "worker:fix"
 human = false
 adr = false
 title = "index spec"
-at = 2026-12-24T23:11:27Z
+at = 2026-12-24T23:24:23Z
 ```
 
 # Index and search
@@ -38,4 +38,5 @@ at = 2026-12-24T23:11:27Z
 - Links of records and areas to files are indexed both ways in the store: a cache of the records and git, two git calls for a warm question. (decision "The link index is a cache of the records and git")
 - A folder has every link with a file in it, also through a mask that starts above it; what a commit did is kept with its parents and read again when they differ. (decision "The link index is a cache of the records and git")
 - A link follows its files through confirmed renames; a copy moves nothing, an unclear history is said and not guessed. (decision "Links follow files through confirmed renames")
+- `Reader` reads this memory and its includes for `lb show`, `lb search` and `lb view`: a record is named by its memory and its key, history comes from the git of its own memory. (new-one-reader)
 

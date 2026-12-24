@@ -3,14 +3,14 @@ key = "spec-cli"
 kind = "spec"
 area = "cli"
 state = "active"
-version = "v-103ab010cff3d653"
-seq = 13
-base = "v-ef916213b3afce6b"
-author = "worker:work"
+version = "v-16f018f5c357ecdc"
+seq = 15
+base = "v-103ab010cff3d653"
+author = "worker:fix"
 human = false
 adr = false
 title = "cli spec"
-at = 2026-12-24T23:13:38Z
+at = 2026-12-24T23:24:23Z
 ```
 
 # lb command
@@ -28,4 +28,5 @@ at = 2026-12-24T23:13:38Z
 - `lb refs suggest` writes nothing; `lb refs apply` adds the chosen links of a saved list, all or none. (decision "Links are suggested to a list and applied from it by choice")
 - `lb check` reports links that are lost, unclear or cannot be read; a rename is no finding. (decision "What lb check says about links")
 - `lb context` prints its text as it is counted; a budget under the mandatory part exits 6 and names the smallest one that works (`minimum_budget` with --json). The commands it prints run in the folder where it ran, with the same -C. (decision "lb context ranks chunks inside a strict budget and keeps mandatory rules")
+- `lb view` serves the memory to the browser of this computer, read only, until Ctrl+C, also when its starter ignores Ctrl+C: 127.0.0.1 alone, a key for each session, a one-time ticket for the opened browser. `--json` prints one line and opens nothing. (new-view-session)
 

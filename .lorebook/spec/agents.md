@@ -3,14 +3,14 @@ key = "spec-agents"
 kind = "spec"
 area = "agents"
 state = "active"
-version = "v-4f72f3cbb6a0254b"
-seq = 12
-base = "v-c7eabd095705652f"
-author = "worker:work"
+version = "v-66d6e928ab607b4f"
+seq = 14
+base = "v-4f72f3cbb6a0254b"
+author = "worker:fix"
 human = false
 adr = false
 title = "agents spec"
-at = 2026-12-24T23:13:38Z
+at = 2026-12-24T23:24:23Z
 ```
 
 # Agents
@@ -27,4 +27,5 @@ at = 2026-12-24T23:13:38Z
 - An agent that finds two records that cannot both hold links them with `lb conflict add` and tells the person; it does not pick the winner by itself. (new-conflict-link)
 - Agents link decisions to code with `--ref` and areas with `--path`, read links with `lb refs`, and choose every suggested link themselves. (decision "Links are suggested to a list and applied from it by choice")
 - Rules that every task in an area must know go into the section «Mandatory rules» or «Обязательные правила» of its spec; what a context leaves out an agent reads with the `lb show` commands it lists. (decision "lb context ranks chunks inside a strict budget and keeps mandatory rules")
+- `lb view` is for people. An agent may suggest it; it reads with the commands and never writes the address of a session down. (new-people-read-in-the-browser, new-view-session)
 
