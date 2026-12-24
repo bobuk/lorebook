@@ -1,5 +1,9 @@
 # Security of lorebook
 
+Please report a security problem privately: open a
+[security advisory](https://github.com/bobuk/lorebook/security/advisories/new) in this repository. Do not
+open a public issue for it.
+
 `lb` is a local program. It opens no network connection, calls no model and runs no daemon. The only
 other program it starts is `git`.
 
