@@ -3,14 +3,14 @@ key = "spec-index"
 kind = "spec"
 area = "index"
 state = "active"
-version = "v-2f486a90582fc805"
-seq = 21
-base = "v-a80bb055b781eb17"
+version = "v-b58a0c915c8512e7"
+seq = 25
+base = "v-2f486a90582fc805"
 author = "worker:work"
 human = false
 adr = false
 title = "index spec"
-at = 2026-12-24T22:24:23Z
+at = 2026-12-24T23:11:27Z
 ```
 
 # Index and search
@@ -24,7 +24,11 @@ at = 2026-12-24T22:24:23Z
 - A Russian question finds English records by bundled word lists: no model, no network. The lists are written without sight of the evaluation questions. (decision "Search finds English records by Russian questions and ranks by its own rules")
 - Active records come before replaced ones; equal scores go by memory, key and chunk number. (decision "Search finds English records by Russian questions and ranks by its own rules")
 - lb search-eval measures search on a frozen corpus; CI refuses less than the floors and a first Russian answer over 300 ms. Goal: Hit@5 of 90%; held out it is 84%. (decision "Search finds English records by Russian questions and ranks by its own rules")
-- lb context fills a token budget: area specs up to 60% of it, then up to 5 decisions (links, query, newest), then query chunks; never over the budget. A decision linked to the path is enough without an area. (decision "lb context finds direct links first and fills its budget")
+- lb context has a strict budget of the whole text, 4000 tokens by default. A budget under the mandatory part is refused with the smallest one that works, without a partial context. (decision "lb context ranks chunks inside a strict budget and keeps mandatory rules")
+- The sections «Mandatory rules» and «Обязательные правила» of the specs of the areas and of the areas above are in every context; keep them short. (decision "lb context ranks chunks inside a strict budget and keeps mandatory rules")
+- All other chunks compete in one ranking: path and query together, direct links, strong matches, the rest; a chunk that is too long is passed over. A decision linked to the path is enough without an area. (decision "lb context ranks chunks inside a strict budget and keeps mandatory rules")
+- A text that a spec and a decision share is shown once, with the address of the decision; what is left out is listed with its commands, complete in --json. (decision "lb context ranks chunks inside a strict budget and keeps mandatory rules")
+- context_quality measures the recall of the context on frozen invented tasks; it must not fall at an equal budget. (decision "lb context ranks chunks inside a strict budget and keeps mandatory rules")
 - Included memories: searched with this one and ranked as one memory, keys name:KEY; read only. (decision 42, decision "Search finds English records by Russian questions and ranks by its own rules")
 - Host API: number floor, retire and bring back, versions, journal, translation cache. (decision 47)
 - Cyrillic words take Russian stems, [search] language is for other scripts; queries may carry other texts; search_records gives one hit per record. (decision 48)

@@ -3,14 +3,14 @@ key = "spec-cli"
 kind = "spec"
 area = "cli"
 state = "active"
-version = "v-ef916213b3afce6b"
-seq = 9
-base = "v-728163b1bafc8500"
+version = "v-103ab010cff3d653"
+seq = 13
+base = "v-ef916213b3afce6b"
 author = "worker:work"
 human = false
 adr = false
 title = "cli spec"
-at = 2026-12-24T21:23:40Z
+at = 2026-12-24T23:13:38Z
 ```
 
 # lb command
@@ -27,4 +27,5 @@ at = 2026-12-24T21:23:40Z
 - `lb refs for PATH` and `lb refs files KEY|area:KEY` show links both ways; a direct link comes before one through the area. (decision "What a ref and an area path can name")
 - `lb refs suggest` writes nothing; `lb refs apply` adds the chosen links of a saved list, all or none. (decision "Links are suggested to a list and applied from it by choice")
 - `lb check` reports links that are lost, unclear or cannot be read; a rename is no finding. (decision "What lb check says about links")
+- `lb context` prints its text as it is counted; a budget under the mandatory part exits 6 and names the smallest one that works (`minimum_budget` with --json). The commands it prints run in the folder where it ran, with the same -C. (decision "lb context ranks chunks inside a strict budget and keeps mandatory rules")
 
