@@ -5,6 +5,7 @@ lorebook keeps the memory of a project for coding agents; its command is `lb` (`
 - The Spec of lorebook lives in lorebook itself (decision 19). Build lb first, `cargo build`, and use `./target/debug/lb` wherever the block below says `lb`.
 - `lb show spec-<area> --full` before you change an area's behaviour; record each decision with lb and add its bullet to the area spec.
 - Discussions with the person are drafts in drafts/; their results are decisions in simplified English. Everything in this repository is in English.
+- Read SECURITY.md before you propose a protection or report a weak place: it says what is trusted and what is already decided.
 
 ## Develop
 
