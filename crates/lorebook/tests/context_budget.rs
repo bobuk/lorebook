@@ -221,6 +221,7 @@ fn text_json_and_the_library_are_one_answer() {
         query: query.map(Into::into),
         budget,
         decisions: 0,
+        ..Ask::default()
     };
     let arm = ["port/crane/arm.rs"];
     for a in [

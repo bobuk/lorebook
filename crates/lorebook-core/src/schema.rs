@@ -152,6 +152,29 @@ CREATE TABLE ref_blobs (id TEXT PRIMARY KEY, links TEXT NOT NULL);
 CREATE INDEX records_area ON records(area);
 ";
 
+/// What agents did with records (see `usage`). No row belongs to a record by a foreign key: a
+/// rebuild from the export deletes and makes the records anew, and the observations stay.
+const V8: &str = "
+CREATE TABLE usage (
+    run TEXT NOT NULL,
+    key TEXT NOT NULL,
+    version TEXT NOT NULL,
+    signal TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    source TEXT NOT NULL,
+    form TEXT,
+    note TEXT NOT NULL,
+    PRIMARY KEY (run, key, version, signal)
+) WITHOUT ROWID;
+CREATE INDEX usage_key ON usage(key, version);
+CREATE TABLE usage_runs (
+    run TEXT PRIMARY KEY,
+    role TEXT NOT NULL,
+    agent INTEGER NOT NULL,
+    at INTEGER NOT NULL
+) WITHOUT ROWID;
+";
+
 /// The migrations of a store, oldest first.
 pub(crate) fn migrations() -> Migrations<'static> {
     Migrations::new(vec![
@@ -162,6 +185,7 @@ pub(crate) fn migrations() -> Migrations<'static> {
         M::up(V5),
         M::up(V6),
         M::up(V7),
+        M::up(V8),
     ])
 }
 

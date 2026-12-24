@@ -313,6 +313,7 @@ pub fn run(cli: Cli) -> Result<()> {
                     query,
                     budget,
                     decisions,
+                    ..Ask::default()
                 },
                 &others,
                 Some(&co),

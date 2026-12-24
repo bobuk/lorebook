@@ -410,6 +410,7 @@ fn conflict_context_contract() {
         query: query.map(Into::into),
         budget,
         decisions: 0,
+        ..Ask::default()
     };
     // Without conflicts the text has nothing new.
     let plain = s.context(&ask(&["bin/ship.rs"], &["ui"], None, 0)).unwrap();

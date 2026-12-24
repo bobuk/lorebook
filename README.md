@@ -251,6 +251,20 @@ let page = reader.page(hits[0].memory.as_deref(), &hits[0].id)?;      // the rec
 let past = reader.trail(None, "d-0001")?.read(20);       // commits, not committed yet, never exported, or no git
 ```
 
+A host can note what its agents did with the records. The notes stay in the store: no export has them and a rebuild keeps
+them. While a store observes, `context_in` orders equally close decisions and lessons by how often they helped, and keeps one
+place for a record that few runs got; mandatory and closer text never gives way. lb itself notes nothing.
+
+```rust
+store.start_usage(now)?;                                // observes from here on; nothing is guessed about before
+let ctx = store.context_in(&ask, &included, None)?;     // ask.lessons: the lessons whose cue fits the work
+send(ctx.render())?;                                    // note only what was sent
+store.note_uses(&delivered(run, now, &ctx.records))?;   // each record that is there, with its version
+let counts = store.usage_counts(Some(ninety_days_ago))?; // different runs: delivered, opened, mentioned, applied, useful
+```
+
+An opened or applied record is a sign that it helped, not a proof.
+
 The import of documents takes its input from the caller too: `preview_import` and `check_import` open and write nothing.
 
 ```rust

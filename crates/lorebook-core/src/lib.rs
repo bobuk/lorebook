@@ -12,6 +12,10 @@
 //! [`Store::context_in`] chooses what an agent reads before work inside a strict token budget, or
 //! ends with [`Error::Budget`]; what it leaves out is in [`Context::omissions`].
 //!
+//! A host may note what its agents did with records ([`Store::note_uses`]). The notes stay in the
+//! store, never in the export; between equally close records a context prefers the ones that
+//! were opened or applied more often ([`Counts::rank`]) and keeps one place for a new record.
+//!
 //! Two records that contradict each other are linked by a conflict
 //! ([`Store::add_conflict`]): one versioned record per pair, open while both sides are
 //! active and nobody explained it ([`Store::resolve_conflict`]). [`Store::context`] puts a
@@ -57,6 +61,7 @@ pub mod search_eval;
 mod stems;
 mod store;
 mod tokens;
+mod usage;
 mod validate;
 mod view;
 
@@ -71,8 +76,8 @@ pub use conflict::{
     conflicts_in,
 };
 pub use context::{
-    Ask, ConflictNotice, Context, DEFAULT_BUDGET, DEFAULT_DECISIONS, LeftOut, Omission, Piece, Reason, areas_of,
-    render_notice, render_piece,
+    Ask, ConflictNotice, Context, DEFAULT_BUDGET, DEFAULT_DECISIONS, DEFAULT_LESSONS, Fitting, InContext, LeftOut,
+    Omission, Piece, Reason, areas_of, render_notice, render_piece,
 };
 pub use date::{at_of_unix, date_of_unix, is_at, is_date, unix_of_at};
 pub use defrag::{Hint, cited_numbers, hints};
@@ -101,6 +106,7 @@ pub use search::{Hit, Query, RecordHit, search_many};
 pub use stems::{language, stem, stems, stems_in, words};
 pub use store::{Backlink, Change, Edit, FileState, Filter, New, Store};
 pub use tokens::count;
+pub use usage::{Counts, FEW_DELIVERIES, Form, Signal, UsageRun, Use};
 pub use validate::{Problem, validate};
 pub use view::{
     AreaEntry, ChainLink, Found, Listed, Memories, Page, Past, Reader, Related, Selection, Shown, States, Trail,

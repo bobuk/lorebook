@@ -9,6 +9,13 @@
 //! The budget is that of the whole rendered text. When the mandatory part does not fit, the
 //! answer is [`Error::Budget`] with the budget that is enough, and no context.
 //!
+//! When the store observes the use of records (`usage`), equally close chunks are ordered by how
+//! often their record helped, and one place is kept for a record that few runs got: the one with
+//! the fewest deliveries that fits after everything closer. It goes before its equals only, so it
+//! takes no place of a mandatory or a closer chunk. A store that observes nothing ranks as before.
+//!
+//! Lessons whose cue fits the work ([`Ask::lessons`]) compete in the same ranking and budget.
+//!
 //! A record is never shown without its open conflicts: the first piece of a record is
 //! charged together with a notice for each of them, and stays out when they do not fit
 //! together. The short parts of the other sides come last, in what is left of the budget;
@@ -30,6 +37,7 @@ use crate::model::{Area, LinkExpr, Record, State};
 use crate::search::{Hit, Query, search_many};
 use crate::store::Filter;
 use crate::tokens::count;
+use crate::usage::{Counts, FEW_DELIVERIES};
 use crate::{Error, Result, Store};
 use same::essence;
 
@@ -37,6 +45,16 @@ use same::essence;
 pub const DEFAULT_BUDGET: usize = 4000;
 /// The decisions of a context when the caller names no limit.
 pub const DEFAULT_DECISIONS: usize = 5;
+/// The lessons of a context when the caller names no limit.
+pub const DEFAULT_LESSONS: usize = 5;
+
+/// A lesson whose cue fits the work, as the caller matched it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Fitting {
+    pub key: String,
+    /// How many fields of the cue matched: more is closer.
+    pub matched: usize,
+}
 
 /// What an agent asks for.
 #[derive(Debug, Clone, Default)]
@@ -49,6 +67,14 @@ pub struct Ask {
     pub budget: usize,
     /// At most this many decisions of this memory; 0 means [`DEFAULT_DECISIONS`].
     pub decisions: usize,
+    /// The lessons that fit the work. They come before everything else that is optional: their
+    /// cue says that they are for this work. An unknown or retired one is passed over.
+    pub lessons: Vec<Fitting>,
+    /// At most this many lessons; 0 means [`DEFAULT_LESSONS`].
+    pub lesson_places: usize,
+    /// The kinds of records that the query may bring in besides the specs and decisions of the
+    /// areas; empty: every kind.
+    pub kinds: Vec<String>,
 }
 
 /// Why a piece is in the context.
@@ -56,6 +82,8 @@ pub struct Ask {
 #[serde(rename_all = "snake_case")]
 pub enum Reason {
     Spec,
+    /// A lesson of [`Ask::lessons`].
+    Lesson,
     Decision,
     Found,
     /// The short part of the other side of an open conflict.
@@ -98,6 +126,8 @@ pub enum LeftOut {
     Budget,
     /// Closer decisions took every place of [`Ask::decisions`].
     Decisions,
+    /// Closer lessons took every place of [`Ask::lesson_places`].
+    Lessons,
 }
 
 /// A chunk that matched and is not in the context.
@@ -128,6 +158,15 @@ pub struct ConflictNotice {
     pub tokens: usize,
 }
 
+/// A record of this memory whose text is in the context.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct InContext {
+    pub key: String,
+    pub version: String,
+    /// Every chunk of it is there, not only some.
+    pub full: bool,
+}
+
 /// The context: its areas, its pieces and what is not in it.
 #[derive(Debug, Clone, Serialize)]
 pub struct Context {
@@ -140,6 +179,9 @@ pub struct Context {
     pub tokens: usize,
     /// Every chunk that matched and is not here, the closest first.
     pub omissions: Vec<Omission>,
+    /// The records whose text is here, by key, with their versions; those of included memories
+    /// are not listed.
+    pub records: Vec<InContext>,
     /// How many of the omissions the text names, from the first; it gives the number of the others.
     pub listed: usize,
     /// The command that answers the same ask with every omission.
@@ -229,6 +271,7 @@ pub fn render_piece(p: &Piece) -> String {
 fn headings(before: Option<&Piece>, p: &Piece) -> String {
     let group = |p: &Piece| match p.reason {
         Reason::Spec => format!("\n## {} · {}\n", p.key, p.title),
+        Reason::Lesson => "\n## Lessons\n".into(),
         Reason::Decision => "\n## Decisions\n".into(),
         Reason::Found => "\n## Found\n".into(),
         Reason::Conflict => "\n## Other sides of conflicts\n".into(),
@@ -250,6 +293,7 @@ fn render_omission(o: &Omission) -> String {
     let over = match o.cause {
         LeftOut::Budget => "",
         LeftOut::Decisions => " · over the limit of decisions",
+        LeftOut::Lessons => " · over the limit of lessons",
     };
     format!("{}{over}\n", line.split_whitespace().collect::<Vec<_>>().join(" "))
 }
@@ -459,6 +503,8 @@ const LEAST_LINE: usize = 6;
 /// How close a chunk is, the closest first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Tier {
+    /// A lesson whose cue fits the work.
+    Lesson,
     /// The paths (or areas) and the query lead to it, and the query strongly.
     Joint,
     /// The short part of a decision that links to a path.
@@ -490,10 +536,19 @@ struct Rank {
     path: usize,
     /// The place of the area: deeper ones first.
     area: usize,
+    /// How often the record helped the runs that got it ([`crate::Counts::rank`]). Everything
+    /// above says how close a chunk is; this and what follows only order equals.
+    helped: Reverse<i64>,
     /// Newer decisions first.
     number: Reverse<i64>,
     key: String,
     n: usize,
+}
+
+impl Rank {
+    fn as_close_as(&self, other: &Rank) -> bool {
+        (self.tier, self.text, self.path, self.area) == (other.tier, other.text, other.path, other.area)
+    }
 }
 
 /// A match with a score under this is a weak one, and so is one this much weaker than the best,
@@ -537,11 +592,17 @@ impl Matches {
     }
 }
 
+/// The places a record takes one of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Places {
+    Decisions,
+    Lessons,
+}
+
 /// One way to show a chunk.
 struct Form {
     piece: Piece,
-    /// Takes one of the places for decisions with its record.
-    decision: bool,
+    places: Option<Places>,
 }
 
 /// A chunk that competes. A decision that says the same as a spec stands for both; where it
@@ -549,6 +610,8 @@ struct Form {
 struct Candidate {
     rank: Rank,
     forms: Vec<Form>,
+    /// The deliveries of its record, when they are few: it may get the kept place.
+    few: Option<usize>,
 }
 
 /// Where a piece stands in the text: its group, its record there and its number.
@@ -567,6 +630,7 @@ struct Selection {
     /// The open conflicts by the key of each side.
     open: BTreeMap<String, Vec<ConflictNotice>>,
     decisions: usize,
+    lessons: usize,
     budget: usize,
     request: String,
     /// Tokens of texts that are counted again and again.
@@ -607,73 +671,55 @@ impl Selection {
         *self.lines[i][form].get_or_init(|| line_tokens(&self.candidates[i].forms[form].piece))
     }
 
-    /// Goes through the ranking and takes what fits, whatever did not before it. Sums the
-    /// tokens of the lines: the text is counted as a whole at the end.
+    fn limit(&self, places: Places) -> usize {
+        match places {
+            Places::Decisions => self.decisions,
+            Places::Lessons => self.lessons,
+        }
+    }
+
+    /// The choice for a budget, with the kept place for a record that few runs got.
     fn select(&self, budget: usize) -> Vec<Pick> {
-        let mut picks: Vec<Pick> = Vec::new();
-        let mut shown: Vec<(Place, &Piece, usize)> =
-            self.mandatory.iter().map(|p| (self.place(p), p, p.tokens)).collect();
-        shown.sort_by_key(|s| s.0);
-        let mut noticed: BTreeSet<&str> = BTreeSet::new();
-        let mut fixed = self.count(&header(&self.areas));
-        for n in self.mandatory.iter().flat_map(|p| self.notices(p)) {
-            if noticed.is_empty() {
-                fixed += self.count(CONFLICTS_HEADING);
-            }
-            if noticed.insert(&n.id) {
-                fixed += n.tokens;
-            }
+        let mut few: Option<(usize, &str, usize)> = None;
+        let picks = self.walk(budget, None, &mut few);
+        match few {
+            Some((_, _, i)) if !picks.iter().any(|p| p.0 == i) => self.walk(budget, Some(i), &mut None),
+            _ => picks,
         }
-        let mut used = 0;
-        let mut taken = vec![false; self.candidates.len()];
-        let mut decisions: BTreeSet<&str> = BTreeSet::new();
-        for (i, c) in self.candidates.iter().enumerate() {
-            for (k, f) in c.forms.iter().enumerate() {
-                let p = &f.piece;
-                let place_taken = !decisions.contains(p.key.as_str()) && decisions.len() >= self.decisions;
-                // A chunk that is longer than the rest of the budget needs no closer look.
-                if f.decision && place_taken || used + p.tokens > budget.saturating_add(8) {
-                    continue;
-                }
-                let mut new: Vec<&ConflictNotice> = Vec::new();
-                for n in self.notices(p) {
-                    if !noticed.contains(n.id.as_str()) && !new.iter().any(|x| x.id == n.id) {
-                        new.push(n);
+    }
+
+    /// Goes through the ranking and takes what fits, whatever did not before it. `kept` goes
+    /// before its equals. `few` gets the candidate of the record with the fewest deliveries, then
+    /// the first key, that fits before its equals.
+    fn walk<'a>(&'a self, budget: usize, kept: Option<usize>, few: &mut Option<(usize, &'a str, usize)>) -> Vec<Pick> {
+        let mut w = Walk::new(self, budget);
+        let mut from = 0;
+        while from < self.candidates.len() {
+            let rank = &self.candidates[from].rank;
+            let equals = self.candidates[from..]
+                .iter()
+                .take_while(|c| c.rank.as_close_as(rank))
+                .count();
+            let class = from..from + equals;
+            if kept.is_none() {
+                for i in class.clone() {
+                    let c = &self.candidates[i];
+                    let Some(got) = c.few else { continue };
+                    let key = c.forms[0].piece.key.as_str();
+                    if few.is_none_or(|(g, k, _)| (got, key) < (g, k)) && w.fits(i).is_some() {
+                        *few = Some((got, key, i));
                     }
                 }
-                let mut warn: usize = new.iter().map(|n| n.tokens).sum();
-                if noticed.is_empty() && !new.is_empty() {
-                    warn += self.count(CONFLICTS_HEADING);
-                }
-                let place = self.place(p);
-                let at = shown.partition_point(|s| s.0 < place);
-                shown.insert(at, (place, p, self.cost((i, k))));
-                taken[i] = true;
-                let mut sum = fixed + warn;
-                let mut before = None;
-                // Without a budget nothing is asked about the sum.
-                let to_sum = if budget == usize::MAX { &[][..] } else { &shown[..] };
-                for (_, p, tokens) in to_sum {
-                    let h = headings(before, p);
-                    sum += tokens + if h.is_empty() { 0 } else { self.count(&h) };
-                    before = Some(*p);
-                }
-                let left = self.candidates.len() - picks.len() - 1;
-                if budget == usize::MAX || sum + self.least_note(left, &taken) <= budget {
-                    fixed += warn;
-                    used = sum;
-                    noticed.extend(new.iter().map(|n| n.id.as_str()));
-                    if f.decision {
-                        decisions.insert(&p.key);
-                    }
-                    picks.push((i, k));
-                    break;
-                }
-                shown.remove(at);
-                taken[i] = false;
             }
+            for i in kept.into_iter().filter(|k| class.contains(k)) {
+                w.take(i);
+            }
+            for i in class.filter(|i| Some(*i) != kept) {
+                w.take(i);
+            }
+            from += equals;
         }
-        picks
+        w.picks
     }
 
     /// The fewest tokens that say what is left out: the number and the command, or every line
@@ -709,8 +755,14 @@ impl Selection {
         pieces.sort_by_key(|p| self.place(p));
         pieces.extend_from_slice(sides);
 
-        let forms = picks.iter().map(|(i, k)| &self.candidates[*i].forms[*k]);
-        let decisions: BTreeSet<&str> = forms.filter(|f| f.decision).map(|f| f.piece.key.as_str()).collect();
+        let in_places = |x: Places| -> BTreeSet<&str> {
+            let forms = picks.iter().map(|(i, k)| &self.candidates[*i].forms[*k]);
+            forms
+                .filter(|f| f.places == Some(x))
+                .map(|f| f.piece.key.as_str())
+                .collect()
+        };
+        let (decisions, lessons) = (in_places(Places::Decisions), in_places(Places::Lessons));
         let taken: BTreeSet<usize> = picks.iter().map(|p| p.0).collect();
         let mut omissions = Vec::new();
         for (i, c) in self.candidates.iter().enumerate() {
@@ -718,11 +770,17 @@ impl Selection {
             if taken.contains(&i) || sides.iter().any(|s| (&s.key, s.n) == (&p.key, p.n)) {
                 continue;
             }
-            let no_place = decisions.len() >= self.decisions
-                && c.forms
-                    .iter()
-                    .all(|f| f.decision && !decisions.contains(f.piece.key.as_str()));
-            let cause = if no_place { LeftOut::Decisions } else { LeftOut::Budget };
+            let no_place = |x: Places, there: &BTreeSet<&str>| {
+                there.len() >= self.limit(x)
+                    && c.forms
+                        .iter()
+                        .all(|f| f.places == Some(x) && !there.contains(f.piece.key.as_str()))
+            };
+            let cause = match () {
+                _ if no_place(Places::Decisions, &decisions) => LeftOut::Decisions,
+                _ if no_place(Places::Lessons, &lessons) => LeftOut::Lessons,
+                _ => LeftOut::Budget,
+            };
             omissions.push(omission(c, cause));
         }
         Context {
@@ -732,6 +790,7 @@ impl Selection {
             budget: self.budget,
             tokens: 0,
             omissions,
+            records: Vec::new(),
             listed: 0,
             request: self.request.clone(),
         }
@@ -798,6 +857,139 @@ impl Selection {
                 });
             }
         }
+    }
+}
+
+/// The state of one way through the ranking. It sums the tokens of the lines: the text is
+/// counted as a whole at the end.
+struct Walk<'a> {
+    of: &'a Selection,
+    budget: usize,
+    picks: Vec<Pick>,
+    shown: Vec<(Place, &'a Piece, usize)>,
+    noticed: BTreeSet<&'a str>,
+    /// Tokens of the header and the notices.
+    fixed: usize,
+    used: usize,
+    taken: Vec<bool>,
+    decisions: BTreeSet<&'a str>,
+    lessons: BTreeSet<&'a str>,
+}
+
+/// A candidate that fits: its form, the tokens of its new notices and the sum with it.
+struct Fit<'a> {
+    form: usize,
+    warn: usize,
+    sum: usize,
+    new: Vec<&'a str>,
+}
+
+impl<'a> Walk<'a> {
+    fn new(of: &'a Selection, budget: usize) -> Walk<'a> {
+        let mut shown: Vec<(Place, &Piece, usize)> = of.mandatory.iter().map(|p| (of.place(p), p, p.tokens)).collect();
+        shown.sort_by_key(|s| s.0);
+        let mut noticed: BTreeSet<&str> = BTreeSet::new();
+        let mut fixed = of.count(&header(&of.areas));
+        for n in of.mandatory.iter().flat_map(|p| of.notices(p)) {
+            if noticed.is_empty() {
+                fixed += of.count(CONFLICTS_HEADING);
+            }
+            if noticed.insert(&n.id) {
+                fixed += n.tokens;
+            }
+        }
+        Walk {
+            of,
+            budget,
+            picks: Vec::new(),
+            shown,
+            noticed,
+            fixed,
+            used: 0,
+            taken: vec![false; of.candidates.len()],
+            decisions: BTreeSet::new(),
+            lessons: BTreeSet::new(),
+        }
+    }
+
+    fn places(&self, p: Places) -> &BTreeSet<&'a str> {
+        match p {
+            Places::Decisions => &self.decisions,
+            Places::Lessons => &self.lessons,
+        }
+    }
+
+    /// The first form of candidate `i` that fits what is there now.
+    fn fits(&mut self, i: usize) -> Option<Fit<'a>> {
+        let (of, budget) = (self.of, self.budget);
+        for (k, f) in of.candidates[i].forms.iter().enumerate() {
+            let p = &f.piece;
+            let no_place = f.places.is_some_and(|x| {
+                let there = self.places(x);
+                !there.contains(p.key.as_str()) && there.len() >= of.limit(x)
+            });
+            // A chunk that is longer than the rest of the budget needs no closer look.
+            if no_place || self.used + p.tokens > budget.saturating_add(8) {
+                continue;
+            }
+            let mut new: Vec<&ConflictNotice> = Vec::new();
+            for n in of.notices(p) {
+                if !self.noticed.contains(n.id.as_str()) && !new.iter().any(|x| x.id == n.id) {
+                    new.push(n);
+                }
+            }
+            let mut warn: usize = new.iter().map(|n| n.tokens).sum();
+            if self.noticed.is_empty() && !new.is_empty() {
+                warn += of.count(CONFLICTS_HEADING);
+            }
+            let fit = |sum| Fit {
+                form: k,
+                warn,
+                sum,
+                new: new.iter().map(|n| n.id.as_str()).collect(),
+            };
+            // Without a budget nothing is asked about the sum.
+            if budget == usize::MAX {
+                return Some(fit(self.fixed + warn));
+            }
+            let place = of.place(p);
+            let at = self.shown.partition_point(|s| s.0 < place);
+            self.shown.insert(at, (place, p, of.cost((i, k))));
+            self.taken[i] = true;
+            let mut sum = self.fixed + warn;
+            let mut before = None;
+            for (_, p, tokens) in &self.shown {
+                let h = headings(before, p);
+                sum += tokens + if h.is_empty() { 0 } else { of.count(&h) };
+                before = Some(*p);
+            }
+            let left = of.candidates.len() - self.picks.len() - 1;
+            let whole = sum + of.least_note(left, &self.taken);
+            self.shown.remove(at);
+            self.taken[i] = false;
+            if whole <= budget {
+                return Some(fit(sum));
+            }
+        }
+        None
+    }
+
+    fn take(&mut self, i: usize) {
+        let Some(fit) = self.fits(i) else { return };
+        let (of, f) = (self.of, &self.of.candidates[i].forms[fit.form]);
+        let place = of.place(&f.piece);
+        let at = self.shown.partition_point(|s| s.0 < place);
+        self.shown.insert(at, (place, &f.piece, of.cost((i, fit.form))));
+        self.taken[i] = true;
+        self.fixed += fit.warn;
+        self.used = fit.sum;
+        self.noticed.extend(fit.new);
+        match f.places {
+            Some(Places::Decisions) => self.decisions.insert(&f.piece.key),
+            Some(Places::Lessons) => self.lessons.insert(&f.piece.key),
+            None => false,
+        };
+        self.picks.push((i, fit.form));
     }
 }
 
@@ -900,6 +1092,7 @@ fn join_same(
             new.piece.same_as = std::iter::once(address(held)).chain(held.same_as.drain(..)).collect();
             held.same_as = vec![address(&new.piece)];
             forms.insert(0, new);
+            out[i].few = c.few;
         } else {
             held.same_as.push(address(&new.piece));
             if of_spec && held.kind == "decision" && forms.len() == 1 {
@@ -993,7 +1186,26 @@ impl Store {
                 }
             }
         }
-        if areas.is_empty() && decisions.is_empty() && ask.query.is_none() {
+        let mut lessons: Vec<(Record, usize)> = Vec::new();
+        for f in &ask.lessons {
+            let there = lessons.iter().any(|(r, _)| r.key == f.key);
+            if let Some((r, _)) = self
+                .current(&f.key)?
+                .filter(|(r, _)| !there && r.state == State::Active)
+            {
+                lessons.push((r, f.matched));
+            }
+        }
+        let counts = self.current_counts()?;
+        let helped = |key: &str| {
+            let c = counts.as_ref().and_then(|c| c.get(key));
+            c.map_or_else(|| Counts::default().rank(), Counts::rank)
+        };
+        let few = |key: &str| {
+            let got = counts.as_ref()?.get(key).map_or(0, |c| c.delivered);
+            (got < FEW_DELIVERIES).then_some(got)
+        };
+        if areas.is_empty() && decisions.is_empty() && lessons.is_empty() && ask.query.is_none() {
             return Err(Error::Rule(
                 "no area matches these paths and no decision links to them: give --area or --query (lb area lists the areas)".into(),
             ));
@@ -1035,13 +1247,26 @@ impl Store {
                 by_query.push(&h.key);
             }
         }
-        let newest = self.newest_decisions(&areas, max_decisions + decisions.len() + by_query.len())?;
+        let enough = max_decisions + decisions.len() + by_query.len();
+        let mut newest = self.newest_decisions(&areas, counts.as_ref().map_or(enough, |_| usize::MAX))?;
+        // They are equally close: the ones that helped more go first, then the newest.
+        newest.sort_by_key(|k| Reverse(helped(k)));
         let found = by_query.len();
-        for (i, key) in by_query.into_iter().map(String::from).chain(newest).enumerate() {
+        for (i, key) in by_query
+            .into_iter()
+            .map(String::from)
+            .chain(newest.iter().cloned())
+            .enumerate()
+        {
             let there = decisions.iter().any(|(c, _)| c.key == key);
             if !there && (i < found || decisions.len() < max_decisions) {
                 decisions.push((self.record(&key)?, None));
             }
+        }
+        // One that few runs got competes too, also when the others have every place.
+        let rare = newest.iter().filter_map(|k| Some((few(k)?, k))).min();
+        if let Some((_, key)) = rare.filter(|(_, k)| !decisions.iter().any(|(c, _)| c.key == **k)) {
+            decisions.push((self.record(key)?, None));
         }
 
         let area_at = |a: Option<&str>| areas.iter().position(|x| Some(x.as_str()) == a);
@@ -1050,11 +1275,35 @@ impl Store {
             text: Reverse((text * 1e6).round() as i64),
             path: path.unwrap_or(usize::MAX),
             area: area.unwrap_or(usize::MAX),
+            helped: Reverse(helped(key)),
             number: Reverse(number),
             key: key.into(),
             n,
         };
         let mut candidates: Vec<Candidate> = Vec::new();
+
+        // Of a lesson its short part, what to do: the title says when.
+        for (r, matched) in &lessons {
+            let Some(c) = self.chunks(&r.key)?.into_iter().next() else {
+                continue;
+            };
+            candidates.push(Candidate {
+                rank: rank(
+                    Tier::Lesson,
+                    *matched as f64,
+                    None,
+                    None,
+                    r.number.unwrap_or(0),
+                    &r.key,
+                    c.n,
+                ),
+                forms: vec![Form {
+                    piece: piece(Reason::Lesson, &r.kind, &r.key, &r.title, c),
+                    places: Some(Places::Lessons),
+                }],
+                few: few(&r.key),
+            });
+        }
 
         // The specs of the areas; of the areas above an explicit one only the mandatory rules.
         let mut above: Vec<String> = Vec::new();
@@ -1095,10 +1344,9 @@ impl Store {
                     };
                     candidates.push(Candidate {
                         rank: rank(tier, text, None, Some(at), 0, &p.key, p.n),
-                        forms: vec![Form {
-                            piece: p,
-                            decision: false,
-                        }],
+                        forms: vec![Form { piece: p, places: None }],
+                        // The area's spec has its place always.
+                        few: None,
                     });
                 }
                 specs.push(spec.key);
@@ -1128,8 +1376,9 @@ impl Store {
                     rank: rank(tier, text, *path, area, r.number.unwrap_or(0), &r.key, c.n),
                     forms: vec![Form {
                         piece: piece(Reason::Decision, &r.kind, &r.key, &r.title, c),
-                        decision: true,
+                        places: Some(Places::Decisions),
                     }],
+                    few: few(&r.key),
                 });
             }
         }
@@ -1138,6 +1387,9 @@ impl Store {
         let mut of_record: HashMap<&str, usize> = HashMap::new();
         let mut places = 0;
         for (name, h) in &hits {
+            if !ask.kinds.is_empty() && !ask.kinds.contains(&h.kind) {
+                continue;
+            }
             let n = of_record.entry(h.key.as_str()).or_default();
             if places == FOUND || *n == FOUND_OF_RECORD {
                 continue;
@@ -1146,6 +1398,7 @@ impl Store {
             let own = name.is_none();
             if own && (specs.contains(&h.key) && area_at(h.area.as_deref()).is_some())
                 || own && decisions.iter().any(|(r, _)| r.key == h.key)
+                || own && lessons.iter().any(|(r, _)| r.key == h.key)
                 || mandatory.iter().any(|p| p.key == h.key && p.n == h.n)
             {
                 continue;
@@ -1169,8 +1422,9 @@ impl Store {
                 rank: rank(tier, text, None, area, 0, &h.key, h.n),
                 forms: vec![Form {
                     piece: piece(Reason::Found, &h.kind, &h.key, &h.title, c),
-                    decision: own && h.kind == "decision",
+                    places: (own && h.kind == "decision").then_some(Places::Decisions),
                 }],
+                few: few(&h.key).filter(|_| own && h.kind != "spec"),
             });
         }
 
@@ -1196,6 +1450,11 @@ impl Store {
                 .collect(),
             request: request(ask, budget, max_decisions, folder),
             decisions: max_decisions,
+            lessons: if ask.lesson_places == 0 {
+                DEFAULT_LESSONS
+            } else {
+                ask.lesson_places
+            },
             counted: RefCell::default(),
             areas,
             specs,
@@ -1205,7 +1464,7 @@ impl Store {
             open,
             budget,
         };
-        selection.run(&|key| {
+        let mut ctx = selection.run(&|key| {
             let (store, bare) = key
                 .split_once(':')
                 .and_then(|(name, bare)| Some((others.iter().find(|(n, _)| *n == name)?.1, bare)))
@@ -1217,7 +1476,37 @@ impl Store {
             let mut p = piece(Reason::Conflict, &r.kind, key, &r.title, c);
             p.tokens = line_tokens(&p);
             Ok(Some(p))
-        })
+        })?;
+        ctx.records = self.shown(&ctx.pieces, others)?;
+        Ok(ctx)
+    }
+
+    /// The records of this memory whose text some pieces have, also as a text that stands for
+    /// the same one of another record under its address.
+    fn shown(&self, pieces: &[Piece], others: &[(&str, &Store)]) -> Result<Vec<InContext>> {
+        let own = |key: &str| {
+            let name = key.split_once(':').map(|(name, _)| name);
+            !name.is_some_and(|n| others.iter().any(|(o, _)| *o == n))
+        };
+        let there: BTreeSet<String> = pieces
+            .iter()
+            .flat_map(|p| std::iter::once(address(p)).chain(p.same_as.iter().cloned()))
+            .collect();
+        let keys: BTreeSet<&str> = pieces
+            .iter()
+            .flat_map(|p| std::iter::once(p.key.as_str()).chain(p.stands_for()))
+            .filter(|k| own(k))
+            .collect();
+        let mut out = Vec::new();
+        for key in keys {
+            let chunks = self.chunks(key)?;
+            out.push(InContext {
+                key: key.into(),
+                version: self.record(key)?.version,
+                full: chunks.iter().all(|c| there.contains(&format!("{key}#{}", c.n))),
+            });
+        }
+        Ok(out)
     }
 
     fn has_record(&self, key: &str) -> Result<bool> {
@@ -1233,7 +1522,8 @@ impl Store {
              ORDER BY number DESC, key DESC LIMIT ?2",
         )?;
         let areas = serde_json::to_string(areas).unwrap_or_default();
-        let rows = st.query_map(params![areas, limit as i64], |r| r.get(0))?;
+        let limit = i64::try_from(limit).unwrap_or(-1);
+        let rows = st.query_map(params![areas, limit], |r| r.get(0))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 }

@@ -11,6 +11,15 @@
   the README ends in `lb view`. The tests run the commands of both.
 - lorebook-core: `Reader` with `areas`, `list`, `search`, `show`, `page` and `trail` reads a memory and its includes as `lb`
   does; `Volume`, `Selection`, `Memories`, `States`, `Past`, `split_key`.
+- lorebook-core: a host may note what its agents did with records: `Store::start_usage`, `note_run`, `note_uses`, `uses_of`,
+  `uses_in` and `usage_counts` (delivered, opened, mentioned, applied, by run and version). The notes stay in the store: no
+  export has them, and a rebuild from the export keeps them. lb notes nothing, so its answers stay as they were.
+- lorebook-core: while a store observes, `context_in` orders equally close decisions and lessons by
+  (useful runs + 1) / (runs that got it + 2) and keeps one place for a record that fewer than five runs got. Closer and
+  mandatory text never gives way to either.
+- lorebook-core: `Ask::lessons` and `Ask::lesson_places` put lessons that fit the work into the same ranking and budget,
+  `Ask::kinds` limits what the query brings in, and `Context::records` lists each record whose text is there with its version
+  (also in `lb context --json`). `Reason`, `LeftOut`, `Ask`, `Context` have new members. The schema of a store is 8.
 - `lb context` chooses by one ranking inside a strict budget: what the files and the query both lead to, then direct links
   and strong matches, then the rest. It takes chunks from the middle of a spec and passes over one that is too long. Before,
   the beginning of the specs filled up to 60% of the budget.

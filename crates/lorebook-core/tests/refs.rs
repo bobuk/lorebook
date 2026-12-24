@@ -926,7 +926,7 @@ fn migration_mutations_and_public_api() {
         conn.execute_batch(
             "DROP TABLE ref_members; DROP TABLE ref_links; DROP TABLE ref_paths; DROP TABLE ref_commits; \
              DROP TABLE ref_blobs; DROP INDEX records_area; DELETE FROM meta WHERE key LIKE 'refs%'; \
-             PRAGMA user_version = 6;",
+             DROP TABLE usage; DROP TABLE usage_runs; PRAGMA user_version = 6;",
         )
         .unwrap();
     }

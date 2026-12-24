@@ -806,7 +806,7 @@ fn an_old_store_and_its_local_records_stay() {
     let conn = rusqlite::Connection::open(&db).unwrap();
     conn.execute_batch(
         "DROP TABLE ref_links; DROP TABLE ref_members; DROP TABLE ref_paths; DROP TABLE ref_commits; \
-         DROP TABLE ref_blobs; DROP INDEX records_area; PRAGMA user_version = 6;",
+         DROP TABLE ref_blobs; DROP INDEX records_area; DROP TABLE usage; DROP TABLE usage_runs; PRAGMA user_version = 6;",
     )
     .unwrap();
     drop(conn);
