@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::conflict::CONFLICT;
 use crate::{Error, Result};
 
 /// The configuration of one memory.
@@ -164,7 +165,13 @@ pub fn default_kinds() -> BTreeMap<String, KindDef> {
             kind("plans", "plan-{slug}", Some("{slug}.md"), None, None),
         ),
         ("doc".into(), kind("docs", "doc-{slug}", Some("{slug}.md"), None, None)),
+        (CONFLICT.into(), conflict_def()),
     ])
+}
+
+/// The service kind of conflict links; [`crate::Store::add_conflict`] writes its records.
+fn conflict_def() -> KindDef {
+    kind("conflicts", "conflict-{slug}", None, None, None)
 }
 
 impl Default for Config {
@@ -240,6 +247,10 @@ impl Config {
             return Err(Error::Config("tokens.encoding: only o200k_base is supported".into()));
         }
         for (name, def) in default_kinds() {
+            // A project that had its own kind in this folder before lb had conflicts keeps it.
+            if name == CONFLICT && cfg.kinds.values().any(|d| d.folder == def.folder) {
+                continue;
+            }
             cfg.kinds.entry(name).or_insert(def);
         }
         if let Some(l) = &cfg.search.language {
@@ -282,9 +293,34 @@ impl Config {
 
     pub fn kind(&self, name: &str) -> Result<&KindDef> {
         self.kinds.get(name).ok_or_else(|| {
-            let known: Vec<&str> = self.kinds.keys().map(String::as_str).collect();
+            let service = self.conflict_kind().is_ok();
+            let known: Vec<&str> = self
+                .kinds
+                .keys()
+                .map(String::as_str)
+                .filter(|k| !(service && *k == CONFLICT))
+                .collect();
             Error::Rule(format!("unknown kind «{name}»: the kinds are {}", known.join(", ")))
         })
+    }
+
+    /// The service kind of conflict links. Refused when lorebook.toml uses its name or its
+    /// folder for a kind of the project: those records stay what they are, and this memory
+    /// has no conflicts until that kind is renamed.
+    pub fn conflict_kind(&self) -> Result<&KindDef> {
+        let def = conflict_def();
+        self.kinds.get(CONFLICT).filter(|d| **d == def).ok_or_else(|| {
+            Error::Config(format!(
+                "a kind of this project uses the name «{CONFLICT}» or the folder {}: rename it to record conflicts",
+                def.folder
+            ))
+        })
+    }
+
+    /// Whether an export path is one of a conflict link.
+    pub fn is_conflict_path(&self, path: &str) -> bool {
+        self.conflict_kind()
+            .is_ok_and(|d| path.split('/').next() == Some(d.folder.as_str()))
     }
 
     /// The kind whose folder this is.

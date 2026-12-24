@@ -13,6 +13,7 @@ use rusqlite::{OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};
 
 use crate::config::{Config, Var, slug};
+use crate::conflict::{CONFLICT, refuse_link};
 use crate::model::{Record, State};
 use crate::store::{Ix, Store};
 use crate::{Error, Result};
@@ -237,6 +238,12 @@ impl Store {
                 (key, kind.clone(), area.clone(), None)
             }
         };
+        if let Some(cur) = &current {
+            refuse_link(cur)?;
+        }
+        if kind == CONFLICT && cfg.conflict_kind().is_ok() {
+            return Err(Error::Rule("a conflict is written at once, not as a draft".into()));
+        }
         if let Some(base) = &p.base {
             let now = current.as_ref().map(|r| r.version.clone()).unwrap_or_default();
             if &now != base {
@@ -251,8 +258,10 @@ impl Store {
             if *target == key {
                 return Err(Error::Rule(format!("{key} cannot link to itself")));
             }
-            if self.record(target).is_err() && self.drafts_of(target)?.is_empty() {
-                return Err(Error::NotFound(target.clone()));
+            match self.record(target) {
+                Ok(t) => refuse_link(&t)?,
+                Err(_) if self.drafts_of(target)?.is_empty() => return Err(Error::NotFound(target.clone())),
+                Err(_) => {}
             }
         }
         let extra = if p.extra.is_empty() {

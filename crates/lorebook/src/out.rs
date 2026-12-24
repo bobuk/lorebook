@@ -1,6 +1,6 @@
 //! The output of lb: short text for agents, or JSON with --json.
 
-use lorebook_core::{Area, Backlink, Chunk, Finding, Hit, Record, State};
+use lorebook_core::{Area, Backlink, Chunk, Closure, Conflict, ConflictView, Finding, Hit, Record, Severity, State};
 use serde_json::Value;
 
 pub struct Out {
@@ -37,11 +37,86 @@ fn chunk_head(c: &Chunk) -> String {
     }
 }
 
-pub fn chunk_one(key: &str, c: &Chunk) -> String {
-    format!("{key}{}\n{}", chunk_head(c), c.text)
+/// One chunk, with the open conflicts of its record.
+pub fn chunk_one(key: &str, c: &Chunk, conflicts: &[ConflictView]) -> String {
+    let mut s = format!("{key}{}\n{}\n", chunk_head(c), c.text);
+    let open = conflicts.iter().filter(|c| c.closed_by.is_empty());
+    s.extend(open.map(conflict_view));
+    s
 }
 
-pub fn record_show(r: &Record, chunks: &[Chunk], back: &[Backlink], full: bool) -> String {
+/// A text on one line.
+fn line(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Why a conflict is closed.
+fn closures(c: &[Closure]) -> String {
+    let all: Vec<String> = c
+        .iter()
+        .map(|c| match c {
+            Closure::Compatible { explanation } => format!("compatible: {}", line(explanation)),
+            Closure::Replaced { key, by } => format!("{key} is replaced by {by}"),
+            Closure::Retired { key } => format!("{key} is retired"),
+            Closure::Missing { key } => format!("{key} is not in this checkout"),
+        })
+        .collect();
+    all.join("; ")
+}
+
+fn conflict_view(c: &ConflictView) -> String {
+    let mut s = format!(
+        "conflict {} · {} · with {} {} · {}\n  reason: {}\n",
+        c.id,
+        c.state.as_str(),
+        c.other,
+        c.other_title,
+        c.version,
+        line(&c.reason)
+    );
+    if !c.closed_by.is_empty() {
+        s += &format!("  closed: {}\n", closures(&c.closed_by));
+    }
+    s
+}
+
+pub fn conflict_one(c: &Conflict) -> String {
+    let mut s = format!(
+        "{} · {} · {} · {} · {}\n",
+        c.id,
+        c.state.as_str(),
+        c.version,
+        c.at,
+        c.author
+    );
+    for side in &c.sides {
+        s += &format!(
+            "  {} {} ({})\n",
+            side.key,
+            side.title,
+            side.state.map_or("missing", State::as_str)
+        );
+    }
+    s += &format!("  reason: {}\n", line(&c.reason));
+    if !c.closed_by.is_empty() {
+        s += &format!("  closed: {}\n", closures(&c.closed_by));
+    }
+    s
+}
+
+pub fn conflict_list(all: &[Conflict], closed_too: bool) -> String {
+    if all.is_empty() {
+        return if closed_too {
+            "no conflicts"
+        } else {
+            "no open conflicts"
+        }
+        .into();
+    }
+    all.iter().map(conflict_one).collect::<Vec<_>>().join("\n")
+}
+
+pub fn record_show(r: &Record, chunks: &[Chunk], back: &[Backlink], conflicts: &[ConflictView], full: bool) -> String {
     let mut s = format!(
         "{} · {} · {} · {} · {} · seq {} · {} · {}{}\n{}\n",
         r.key,
@@ -62,8 +137,12 @@ pub fn record_show(r: &Record, chunks: &[Chunk], back: &[Backlink], full: bool) 
         or_dash(&r.refs)
     );
     if r.state == State::Replaced {
-        s += &format!("REPLACED by {}\n", r.replaced_by.as_deref().unwrap_or("?"));
+        s += &match &r.replaced_by {
+            Some(by) => format!("REPLACED by {by}\n"),
+            None => "RETIRED: nothing replaces it\n".into(),
+        };
     }
+    s.extend(conflicts.iter().map(conflict_view));
     if !back.is_empty() {
         let b: Vec<String> = back.iter().map(|b| format!("{} ({})", b.from, b.kind)).collect();
         s += &format!("linked from {}\n", b.join(", "));
@@ -149,19 +228,24 @@ pub fn area_show(a: &Area, spec: &[Chunk], recs: &[Record]) -> String {
 }
 
 pub fn findings(f: &[Finding]) -> String {
-    if f.is_empty() {
-        return "memory ok".into();
-    }
     let mut s = String::new();
     for x in f {
-        s += &format!(
-            "{}: {}: {}\n",
-            x.path.as_deref().or(x.key.as_deref()).unwrap_or("-"),
-            x.rule,
-            x.message
-        );
+        let place = x.path.as_deref().or(x.key.as_deref()).unwrap_or("-");
+        s += &match x.severity {
+            Severity::Error => format!("{place}: {}: {}\n", x.rule, x.message),
+            Severity::Warning => format!("warning: {place}: {}: {}\n", x.rule, line(&x.message)),
+        };
     }
-    s += &format!("{} problems\n", f.len());
+    let errors = f.iter().filter(|x| x.severity == Severity::Error).count();
+    s += &match errors {
+        0 => "memory ok".to_string(),
+        n => format!("{n} problems"),
+    };
+    match f.len() - errors {
+        0 => {}
+        1 => s += ", 1 warning",
+        n => s += &format!(", {n} warnings"),
+    }
     s
 }
 

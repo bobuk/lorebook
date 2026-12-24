@@ -272,6 +272,7 @@ pub fn defrag_prompt(o: &Out, dir: Option<&Path>) -> Result<()> {
 - over_limit: split the record: the short part stands alone; details go into sections, or into a new record with `--why KEY`.\n\
 - cites_replaced: the spec bullet cites a replaced decision: point it at the one that replaced it, or change the bullet to what holds now (`lb edit spec-<area>`).\n\
 - maybe_duplicate: `lb show` both; if they say the same, write one record that replaces both (`--replaces A --replaces B`); if not, leave them.\n\
+- ambiguous_conflict: two branches linked one pair: `lb conflict resolve` all but one, saying where its reason went.\n\
 - one_sided_replace: add the missing key to the newer record's replaces (`lb show`, then `lb edit`), or ask the person.\n\
 - stale: read the record and the code; if the record no longer holds, replace it; if it holds, nothing to do (lb stale lists it again until the record changes, so say so in your report).\n\
 - At the end `lb check` must say \"memory ok\"; finish the branch for the person to review.\n";

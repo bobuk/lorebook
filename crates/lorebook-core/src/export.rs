@@ -8,6 +8,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::config::Config;
+use crate::conflict::conflicts_in;
 use crate::head::{read_area, read_record, write_area, write_record};
 use crate::model::{Area, Record};
 use crate::store::{FileState, Filter, Store};
@@ -63,6 +64,16 @@ pub fn read_files(root: &Path) -> Result<BTreeMap<String, String>> {
     Ok(out)
 }
 
+/// How serious a finding is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Severity {
+    /// The memory is broken: `lb check` exits 4.
+    Error,
+    /// The memory is sound, but somebody should look (an open conflict).
+    Warning,
+}
+
 /// One finding of `lb check`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Finding {
@@ -70,6 +81,7 @@ pub struct Finding {
     pub key: Option<String>,
     pub rule: String,
     pub message: String,
+    pub severity: Severity,
 }
 
 /// A memory read from its export files.
@@ -91,6 +103,7 @@ pub fn parse(cfg: &Config, files: &BTreeMap<String, String>) -> Loaded {
         key: None,
         rule: rule.into(),
         message,
+        severity: Severity::Error,
     };
     for (path, text) in files {
         let folder = path.split('/').next().unwrap_or("");
@@ -170,7 +183,7 @@ impl Store {
             all: true,
             ..Filter::default()
         })? {
-            if !exported(cfg, &r.kind) {
+            if !self.is_exported(cfg, &r)? {
                 continue;
             }
             out.push(File {
@@ -193,7 +206,7 @@ impl Store {
                 });
             } else {
                 let r = self.record(k)?;
-                if !exported(cfg, &r.kind) {
+                if !self.is_exported(cfg, &r)? {
                     continue;
                 }
                 out.push(File {
@@ -274,8 +287,13 @@ impl Store {
             .map(|(p, _)| p.as_str())
             .collect();
         if !marked.is_empty() {
+            let links = if marked.iter().any(|p| cfg.is_conflict_path(p)) {
+                "; in conflicts/ keep one side with git checkout --ours or --theirs, then lb conflict resolve"
+            } else {
+                ""
+            };
             return Err(Error::Rule(format!(
-                "conflict markers in {}: lb renumber settles two new records with one number, lb status shows the rest",
+                "conflict markers in {}: lb renumber settles two new records with one number, lb status shows the rest{links}",
                 marked.join(", ")
             )));
         }
@@ -328,7 +346,8 @@ fn stat_files(root: &Path) -> Result<BTreeMap<String, (i64, i64)>> {
 }
 
 /// Checks an export (decision 18): every file is readable and in its place, byte for byte
-/// what lb writes, its version matches its content, and the memory keeps its rules.
+/// what lb writes, its version matches its content, and the memory keeps its rules. Those
+/// are errors; an open conflict is a warning ([`Finding::severity`]).
 /// `repo` is the folder refs are relative to.
 pub fn check(cfg: &Config, root: &Path, repo: &Path) -> Result<Vec<Finding>> {
     let files = read_files(root)?;
@@ -345,6 +364,7 @@ pub fn check(cfg: &Config, root: &Path, repo: &Path) -> Result<Vec<Finding>> {
                 key: Some(a.key.clone()),
                 rule: "not_canonical".into(),
                 message: "not the form lb writes: lb adopt rewrites it".into(),
+                severity: Severity::Error,
             });
         }
     }
@@ -375,6 +395,7 @@ pub fn check(cfg: &Config, root: &Path, repo: &Path) -> Result<Vec<Finding>> {
                 key: Some(r.key.clone()),
                 rule: rule.into(),
                 message,
+                severity: Severity::Error,
             });
         }
         for refpath in &r.refs {
@@ -384,6 +405,7 @@ pub fn check(cfg: &Config, root: &Path, repo: &Path) -> Result<Vec<Finding>> {
                     key: Some(r.key.clone()),
                     rule: "missing_ref".into(),
                     message: format!("refs names {refpath}, which does not exist"),
+                    severity: Severity::Error,
                 });
             }
         }
@@ -394,7 +416,11 @@ pub fn check(cfg: &Config, root: &Path, repo: &Path) -> Result<Vec<Finding>> {
             key: Some(p.key),
             rule: p.rule.into(),
             message: p.message,
+            severity: Severity::Error,
         });
+    }
+    for c in conflicts_in(&l.records).iter().filter(|c| c.is_open()) {
+        out.push(c.warning(path_of(&c.id)));
     }
     out.sort_by(|a, b| (&a.path, &a.rule, &a.message).cmp(&(&b.path, &b.rule, &b.message)));
     out.dedup();

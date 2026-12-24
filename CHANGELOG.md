@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Conflicts: `lb conflict add A B --reason …` links two records that contradict each other, `lb conflicts [--all]` lists
+  the links, `lb conflict resolve ID --base VERSION --reason …` explains why both hold. A conflict is open while both
+  sides are active and nobody explained it; replacing or retiring a side closes it, bringing the side back opens it
+  again. `lb show` gives the conflicts of a record.
+- `lb retire KEY --base VERSION` retires a record with nothing replacing it.
+- `lb check` tells errors from warnings: an open conflict is a warning, and warnings alone exit 0. With `--json` each
+  finding has a `severity`, and the counts are in `errors` and `warnings`.
+- `lb context` shows a record only with its open conflicts, inside the same budget; `--json` has them in `conflicts`.
+- Two branches that write one conflict differently stay a merge conflict, or `ambiguous_conflict` in `lb check`, until
+  somebody decides. `lb renumber` keeps conflicts on the records of their branch.
+- lorebook-core: `Store::add_conflict`, `resolve_conflict`, `conflicts`, `conflict`, `conflicts_of`,
+  `conflict_warnings` and `follow_moves`; `conflicts_in`; `Finding::severity`, `Context::conflicts` and
+  `Reason::Conflict` are new, so code that builds or matches these types changes. `Store::records` returns the links
+  too, as records of the kind `conflict`. The store needs no migration. An older lb refuses an export with conflicts.
 - The release updates the Homebrew formula `bobuk-io/tap/lorebook` (`scripts/homebrew.sh --publish`, step 5 of RELEASING.md) from `packaging/homebrew/lorebook.rb.in`.
 - `scripts/release_next.sh` releases the version in `Cargo.toml` with one command, on Linux or macOS: tag, GitHub release, Homebrew formula, crates.io (RELEASING.md).
 

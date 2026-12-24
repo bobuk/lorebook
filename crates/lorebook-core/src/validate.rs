@@ -6,6 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 
 use crate::config::{Config, Var};
+use crate::conflict::{CONFLICT, conflicts_in, is_link, malformed, sides_of};
+use crate::export::exported;
 use crate::model::{Area, Record, State};
 use crate::tokens::count;
 
@@ -100,7 +102,18 @@ pub fn validate(cfg: &Config, areas: &[Area], records: &[Record]) -> Vec<Problem
         {
             out.push(p(k, "missing_area", true, format!("{k}: the area {a} does not exist")));
         }
+        if r.kind == CONFLICT && (is_link(r) || cfg.conflict_kind().is_ok()) {
+            conflict_problems(cfg, r, &keys, &mut out);
+        }
         for to in r.replaces.iter().chain(&r.why) {
+            if keys.get(to.as_str()).is_some_and(|t| is_link(t)) {
+                out.push(p(
+                    k,
+                    "link_to_conflict",
+                    true,
+                    format!("{k} links to {to}, which is a conflict: a conflict cannot be replaced or be a why"),
+                ));
+            }
             if !keys.contains_key(to.as_str()) {
                 out.push(p(
                     k,
@@ -169,6 +182,22 @@ pub fn validate(cfg: &Config, areas: &[Area], records: &[Record]) -> Vec<Problem
             }
         }
     }
+    // Two links of one pair, from two branches: each keeps its reason until somebody decides.
+    let mut open: BTreeMap<[String; 2], Vec<String>> = BTreeMap::new();
+    for c in conflicts_in(records).into_iter().filter(|c| c.is_open()) {
+        open.entry(c.sides.map(|s| s.key)).or_default().push(c.id);
+    }
+    for ([a, b], ids) in open.into_iter().filter(|(_, ids)| ids.len() > 1) {
+        out.push(p(
+            &ids[0],
+            "ambiguous_conflict",
+            false,
+            format!(
+                "{a} and {b} are linked by {}, each with its own reason: resolve all but one",
+                ids.join(" and ")
+            ),
+        ));
+    }
     for cycle in cycles(&keys) {
         out.push(p(
             &cycle[0],
@@ -178,6 +207,43 @@ pub fn validate(cfg: &Config, areas: &[Area], records: &[Record]) -> Vec<Problem
         ));
     }
     out
+}
+
+/// The problems of one conflict link.
+fn conflict_problems(cfg: &Config, r: &Record, keys: &BTreeMap<&str, &Record>, out: &mut Vec<Problem>) {
+    let k = &r.key;
+    if let Some(what) = malformed(r) {
+        out.push(p(k, "bad_conflict", is_link(r), format!("{k}: {what}")));
+    }
+    // A link with a record that is never exported stays in the store while branches come and
+    // go: its other side may be on another branch.
+    let sides = sides_of(r).into_iter().flatten();
+    let local = sides
+        .clone()
+        .any(|s| keys.get(s.as_str()).is_some_and(|x| !exported(cfg, &x.kind)));
+    for side in sides {
+        match keys.get(side.as_str()) {
+            Some(x) if is_link(x) => out.push(p(
+                k,
+                "bad_conflict",
+                true,
+                format!("{k}: its side {side} is a conflict itself"),
+            )),
+            Some(_) => {}
+            None if local => out.push(p(
+                k,
+                "missing_side",
+                false,
+                format!("{k} is about {side}, which is not in this checkout"),
+            )),
+            None => out.push(p(
+                k,
+                "missing_link",
+                true,
+                format!("{k} links to {side}, which does not exist"),
+            )),
+        }
+    }
 }
 
 /// The cycles of replaces and why links, each once.

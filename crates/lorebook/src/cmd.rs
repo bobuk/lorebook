@@ -4,14 +4,19 @@ use std::io::Read as _;
 use std::path::Path;
 
 use anyhow::{Result, bail};
-use lorebook_core::{Area, Ask, Edit, Filter, INIT_TEXT, New, Query, adopt, check, date_of_unix};
+use lorebook_core::{
+    Area, Ask, CONFLICT, ConflictChange, Edit, Filter, INIT_TEXT, New, NewConflict, Query, Resolution, Severity, adopt,
+    check, date_of_unix,
+};
 use serde_json::json;
 
 use crate::ctx::{CONFIG, Ctx, find, includes, open, repo_relative, start};
 use crate::fail::Fail;
 use crate::git_cmd;
-use crate::out::{Out, area_list, area_show, chunk_one, findings, hit_list, record_list, record_show};
-use crate::{AreaArgs, AreaCmd, Cli, Cmd, Text};
+use crate::out::{
+    Out, area_list, area_show, chunk_one, conflict_list, conflict_one, findings, hit_list, record_list, record_show,
+};
+use crate::{AreaArgs, AreaCmd, Cli, Cmd, ConflictCmd, Text};
 
 fn today() -> String {
     let secs = std::time::SystemTime::now()
@@ -149,6 +154,38 @@ pub fn run(cli: Cli) -> Result<()> {
             );
             Ok(())
         }
+        Cmd::Retire { key, base } => {
+            let mut c = open(dir)?;
+            writable(&c)?;
+            if key.contains(':') {
+                bail!(Fail::new(
+                    6,
+                    format!("{key} belongs to another repository: write it with lb -C <its folder>")
+                ));
+            }
+            let open_ids = |c: &Ctx| -> Result<Vec<String>> {
+                let of = c.store.conflicts_of(&key)?;
+                Ok(of.into_iter().filter(|x| x.is_open()).map(|x| x.id).collect())
+            };
+            let closed = open_ids(&c)?;
+            let r = c.store.retire(&key, &base)?;
+            let written = export(&mut c, std::slice::from_ref(&key))?;
+            let mut s = format!("{key} retired ({})", r.version);
+            if !closed.is_empty() {
+                s += &format!("\nclosed {}", closed.join(", "));
+            }
+            o.done(
+                &json!({ "key": key, "version": r.version, "state": r.state, "closed_conflicts": closed, "written": written }),
+                &s,
+            );
+            Ok(())
+        }
+        Cmd::Conflict { cmd } => conflict(&o, dir, cmd),
+        Cmd::Conflicts { all } => {
+            let found = open(dir)?.store.conflicts(all)?;
+            o.print(&json!({ "conflicts": found }), &conflict_list(&found, all));
+            Ok(())
+        }
         Cmd::Show { target, full } => {
             let c = open(dir)?;
             let (key, n) = match target.split_once('#') {
@@ -172,6 +209,15 @@ pub fn run(cli: Cli) -> Result<()> {
             let mut r = store.record(&bare)?;
             r.key = key.clone();
             let chunks = store.chunks(&bare)?;
+            let named = |x: lorebook_core::Conflict| match key.split_once(':') {
+                Some((name, _)) => x.prefixed(name),
+                None => x,
+            };
+            let views: Vec<_> = store
+                .conflicts_of(&bare)?
+                .into_iter()
+                .filter_map(|x| named(x).seen_from(&key))
+                .collect();
             match n {
                 Some(n) => {
                     let ch = chunks
@@ -179,15 +225,25 @@ pub fn run(cli: Cli) -> Result<()> {
                         .find(|ch| ch.n == n)
                         .ok_or_else(|| Fail::new(3, format!("{key} has chunks #1 to #{}", chunks.len())))?;
                     o.print(
-                        &json!({ "key": key, "version": r.version, "chunk": ch }),
-                        &chunk_one(&key, ch),
+                        &json!({ "key": key, "version": r.version, "chunk": ch, "conflicts": views }),
+                        &chunk_one(&key, ch, &views),
                     );
                 }
                 None => {
                     let back = store.backlinks(&bare)?;
+                    if r.kind == CONFLICT
+                        && let Ok(x) = store.conflict(&bare)
+                    {
+                        let x = named(x);
+                        o.print(
+                            &json!({ "record": r, "chunks": chunks, "backlinks": back, "conflicts": [], "conflict": x }),
+                            &conflict_one(&x),
+                        );
+                        return Ok(());
+                    }
                     o.print(
-                        &json!({ "record": r, "chunks": chunks, "backlinks": back }),
-                        &record_show(&r, &chunks, &back, full),
+                        &json!({ "record": r, "chunks": chunks, "backlinks": back, "conflicts": views }),
+                        &record_show(&r, &chunks, &back, &views, full),
                     );
                 }
             }
@@ -256,7 +312,10 @@ pub fn run(cli: Cli) -> Result<()> {
         }
         Cmd::List { kind, area, all } => {
             let c = open(dir)?;
-            let recs = c.store.records(&Filter { kind, area, all })?;
+            // Conflicts have their own list; here only when asked for by kind.
+            let links = kind.as_deref() == Some(CONFLICT) || c.cfg.conflict_kind().is_err();
+            let mut recs = c.store.records(&Filter { kind, area, all })?;
+            recs.retain(|r| links || r.kind != CONFLICT);
             let tokens = c.store.token_totals()?;
             let tok = |k: &str| tokens.get(k).copied().unwrap_or(0);
             let rows: Vec<_> = recs
@@ -270,23 +329,27 @@ pub fn run(cli: Cli) -> Result<()> {
             let from = start(dir)?;
             let repo = find(&from).ok_or_else(|| Fail::new(3, format!("no {CONFIG} here or above")))?;
             let cfg = lorebook_core::Config::parse(&std::fs::read_to_string(repo.join(CONFIG))?)?;
-            let found = check(&cfg, &repo.join(&cfg.root), &repo)?;
-            let note = if found.is_empty() {
-                open(dir)
-                    .ok()
-                    .and_then(|c| crate::agent::cleaning_note(&c.store, &c.cfg))
-            } else {
-                None
-            };
+            let mut found = check(&cfg, &repo.join(&cfg.root), &repo)?;
+            let c = open(dir).ok();
+            // The export does not carry conflicts with records that are never exported.
+            for w in c.iter().flat_map(|c| c.store.conflict_warnings().unwrap_or_default()) {
+                if !found.iter().any(|f| f.rule == w.rule && f.key == w.key) {
+                    found.push(w);
+                }
+            }
+            let errors = found.iter().filter(|f| f.severity == Severity::Error).count();
+            let note = c
+                .filter(|_| errors == 0)
+                .and_then(|c| crate::agent::cleaning_note(&c.store, &c.cfg));
             let mut text = findings(&found);
             if let Some((_, n)) = &note {
                 text = format!("{}\n{n}", text.trim_end());
             }
             o.print(
-                &json!({ "findings": found, "cleaning_hints": note.map(|n| n.0).unwrap_or(0) }),
+                &json!({ "findings": found, "errors": errors, "warnings": found.len() - errors, "cleaning_hints": note.map(|n| n.0).unwrap_or(0) }),
                 &text,
             );
-            if !found.is_empty() {
+            if errors > 0 {
                 std::process::exit(4);
             }
             Ok(())
@@ -330,6 +393,45 @@ pub fn run(cli: Cli) -> Result<()> {
                 },
             );
             Ok(())
+        }
+    }
+}
+
+fn conflict(o: &Out, dir: Option<&Path>, cmd: ConflictCmd) -> Result<()> {
+    let mut c = open(dir)?;
+    writable(&c)?;
+    let done = |c: &mut Ctx, ch: &ConflictChange, changed: &str, verb: &str| -> Result<()> {
+        let written = export(c, &ch.touched)?;
+        let now = !ch.touched.is_empty();
+        let head = if now { verb } else { "is there already" };
+        o.done(
+            &json!({ "conflict": ch.conflict, changed: now, "written": written }),
+            &format!("{} {head}\n{}", ch.conflict.id, conflict_one(&ch.conflict)),
+        );
+        Ok(())
+    };
+    match cmd {
+        ConflictCmd::Add { a, b, reason, who } => {
+            let n = NewConflict {
+                a,
+                b,
+                reason,
+                author: who.author,
+                human: who.human,
+                at: today(),
+            };
+            let ch = c.store.add_conflict(&c.cfg, n)?;
+            done(&mut c, &ch, "created", "added")
+        }
+        ConflictCmd::Resolve { id, base, reason, who } => {
+            let n = Resolution {
+                explanation: reason,
+                author: who.author,
+                human: who.human,
+                at: today(),
+            };
+            let ch = c.store.resolve_conflict(&c.cfg, &id, &base, n)?;
+            done(&mut c, &ch, "changed", "resolved")
         }
     }
 }

@@ -4,6 +4,7 @@
 use rusqlite::{OptionalExtension, params};
 use sha2::{Digest, Sha256};
 
+use crate::conflict::refuse_link;
 use crate::model::{Record, State};
 use crate::store::Store;
 use crate::{Error, Result};
@@ -36,10 +37,12 @@ impl Store {
     }
 
     /// Retires a record on its current version: replaced, with nothing replacing it (cm
-    /// retires lessons this way). A stale base is refused.
+    /// retires lessons this way). A stale base is refused. The open conflicts of the record
+    /// close; [`Store::bring_back`] opens them again.
     pub fn retire(&mut self, key: &str, base: &str) -> Result<Record> {
         let tx = self.write()?;
         let r = self.record(key)?;
+        refuse_link(&r)?;
         if r.version != base {
             return Err(Error::Stale {
                 key: key.into(),

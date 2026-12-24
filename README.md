@@ -43,14 +43,51 @@ Branches carry their pending memory in their export. `lb status` shows it, `lb r
 records off numbers main took, `lb pending` and `lb search --pending` show other branches', `lb stale` lists
 records whose code changed after them, `lb history` shows a record's commits.
 
-More: `[[include]]` makes another repository's memory searchable (read only); `lb import --prompt` prints the task
+## Records that contradict each other
+
+```sh
+lb conflict add d-0001 d-0007 --reason "One says daily, the other weekly."   # link two records, in any order
+lb conflicts                    # the open conflicts;  --all adds the closed ones
+lb conflict resolve conflict-1a2b3c4d5e6f --base <version> --reason "Daily is for staging only."
+lb retire d-0007 --base <version>   # no longer active, and nothing replaces it
+```
+
+A conflict is one record for the pair. `lb show` of either side gives its id, its version, the other side, the reason
+and the state. Adding the pair again changes nothing: the first link and its reason stay.
+
+- **Open and closed.** A conflict is open while both sides are active and nobody explained it. Replacing a side
+  (`lb add --replaces`), retiring it, or an explanation (`lb conflict resolve`) closes it. The link does not move to
+  the replacement. An edit of a side does not close it. When a retired side is active again (its retirement is undone in
+  git, or a host calls `Store::bring_back`), the conflict opens again, unless it has an explanation.
+- **Check.** `lb check` gives one warning for each open conflict. Warnings alone say "memory ok" and exit 0; an error
+  exits 4, with or without warnings. With `--json` each finding has `"severity": "error"` or `"severity": "warning"`,
+  next to the counts `errors` and `warnings`.
+- **Context.** `lb context` shows a record only together with its open conflicts: the other key, a short reason and the
+  `lb show` commands. They count toward `--budget`; when a record and its conflicts do not fit together, the record is
+  left out and listed under "Did not fit". The short part of the other side is added when there is room. `--json` lists
+  the conflicts under `conflicts`.
+- **Merges.** Different conflicts merge by themselves. When two branches link the same pair with different reasons, or
+  both explain one conflict, git leaves conflict markers in `.lorebook/conflicts/` and lb refuses to load the memory:
+  read both sides, keep one file with `git checkout --ours` or `git checkout --theirs`, `git add` it, and write what
+  the other one said with `lb conflict resolve`. When the records differed on the two branches, both links stay and
+  `lb check` fails with `ambiguous_conflict` until all but one are resolved. `lb renumber` keeps conflicts on the
+  records of their branch.
+- **What stays local.** A conflict with a record of a kind with `export = false` is never exported either.
+
+A project with its own kind named `conflict`, or with the folder `conflicts`, keeps it and has no conflicts until that
+kind is renamed. An lb older than this one cannot load an export that has conflicts.
+
+## More
+
+`[[include]]` makes another repository's memory searchable (read only); `lb import --prompt` prints the task
 of bringing a project's documents into memory; `lb defrag --prompt` prints a cleaning task; `lb import --cm` and
 `lb init --cm` read memory written by cm. Every command takes `--json` and `-C <dir>`.
 
 ## The library
 
 [`lorebook-core`](crates/lorebook-core) is the store, search, context and export, for programs that keep project
-memory themselves; it also offers drafts on carriers and their landing, lessons, and a translation cache.
+memory themselves; it also offers conflicts between records, drafts on carriers and their landing, lessons, and a
+translation cache.
 
 ## Design
 

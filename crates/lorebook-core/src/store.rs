@@ -9,6 +9,7 @@ use serde::Serialize;
 
 use crate::chunk::{Chunk, ChunkKind, cut};
 use crate::config::{Config, slug};
+use crate::conflict::{CONFLICT, is_link, refuse_link};
 use crate::model::{Area, Record, State};
 use crate::stems::stems_in;
 use crate::validate::validate;
@@ -282,7 +283,7 @@ impl Store {
         recs.into_iter().map(|(r, _)| self.fill(r)).collect()
     }
 
-    fn current(&self, key: &str) -> Result<Option<(Record, i64)>> {
+    pub(crate) fn current(&self, key: &str) -> Result<Option<(Record, i64)>> {
         let sql = format!("{CURRENT} WHERE r.key = ?1");
         Ok(self.conn.query_row(&sql, [key], row_record).optional()?)
     }
@@ -377,7 +378,8 @@ impl Store {
                 )?;
             }
         }
-        let chunks = cut(r, ix.limit);
+        // A conflict is shown next to its sides, never found by itself.
+        let chunks = if is_link(r) { Vec::new() } else { cut(r, ix.limit) };
         for c in &chunks {
             tx.execute(
                 "INSERT INTO chunks (version_id, n, kind, heading, text, tokens) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -420,7 +422,7 @@ impl Store {
     }
 
     /// Checks a whole memory as it would be after a write; the write is refused on a fatal problem.
-    fn check_after(&self, cfg: &Config, areas: &[Area], records: &[Record]) -> Result<()> {
+    pub(crate) fn check_after(&self, cfg: &Config, areas: &[Area], records: &[Record]) -> Result<()> {
         let fatal: Vec<String> = validate(cfg, areas, records)
             .into_iter()
             .filter(|p| p.fatal)
@@ -474,6 +476,11 @@ impl Store {
     pub fn add(&mut self, cfg: &Config, n: New) -> Result<Change> {
         let tx = self.write()?;
         let def = cfg.kind(&n.kind)?;
+        if n.kind == CONFLICT && cfg.conflict_kind().is_ok() {
+            return Err(Error::Rule(
+                "link two records with lb conflict add A B --reason …".into(),
+            ));
+        }
         let template = def.key_template();
         let (key, number) = match template.var {
             crate::config::Var::Number { .. } => {
@@ -566,6 +573,7 @@ impl Store {
     pub fn edit(&mut self, cfg: &Config, key: &str, base: &str, e: Edit) -> Result<Change> {
         let tx = self.write()?;
         let cur = self.record(key)?;
+        refuse_link(&cur)?;
         if cur.version != base {
             return Err(Error::Stale {
                 key: key.into(),
@@ -635,15 +643,24 @@ impl Store {
     /// then swapped in one transaction; on a fatal problem the store stays as it was.
     pub fn load(&mut self, cfg: &Config, areas: &[Area], records: &[Record]) -> Result<()> {
         let tx = self.write()?;
-        // Records of kinds that are never exported stay: the export does not carry them.
-        let kept: Vec<Record> = self
-            .records(&Filter {
-                all: true,
-                ..Filter::default()
-            })?
-            .into_iter()
-            .filter(|r| !crate::export::exported(cfg, &r.kind))
-            .collect();
+        // Records of kinds that are never exported stay, and so do the conflicts with them:
+        // the export does not carry them.
+        let mut kept: Vec<Record> = Vec::new();
+        let mut kept_links: Vec<String> = Vec::new();
+        for r in self.records(&Filter {
+            all: true,
+            ..Filter::default()
+        })? {
+            if is_link(&r) {
+                if self.is_exported(cfg, &r)? || records.iter().any(|x| x.key == r.key) {
+                    continue;
+                }
+                kept_links.push(r.key.clone());
+            } else if crate::export::exported(cfg, &r.kind) {
+                continue;
+            }
+            kept.push(r);
+        }
         let mut all = records.to_vec();
         all.extend(kept.iter().cloned());
         self.check_after(cfg, areas, &all)?;
@@ -657,7 +674,11 @@ impl Store {
         // Drafts on carriers are not in the export either: they are put back.
         let drafts = self.take_drafts()?;
         let list = format!(",{},", unexported.join(","));
-        tx.execute("DELETE FROM records WHERE instr(?1, ',' || kind || ',') = 0", [&list])?;
+        tx.execute(
+            "DELETE FROM records WHERE instr(?1, ',' || kind || ',') = 0 \
+             AND key NOT IN (SELECT value FROM json_each(?2))",
+            params![list, serde_json::json!(kept_links).to_string()],
+        )?;
         tx.execute("DELETE FROM versions WHERE carrier IS NOT NULL", [])?;
         tx.execute_batch(
             "DELETE FROM links WHERE from_key NOT IN (SELECT key FROM records); \

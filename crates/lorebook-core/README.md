@@ -7,6 +7,13 @@ The library behind [`lb`](https://github.com/bobuk/lorebook): the memory of a pr
   never goes over its token budget.
 - A deterministic text export (one Markdown file with a TOML head per record), sealed by a content hash, that carries
   the memory through git; branches, renumbering and conflict markers are handled.
+- Conflicts between two records that contradict each other: `Store::add_conflict` makes one versioned link per pair,
+  `Store::conflicts` lists them, `Store::resolve_conflict` explains one on its current version. A link is open while
+  both sides are active and nobody explained it: `Store::retire` closes it, `Store::bring_back` opens it again.
+  `check` gives a finding of `Severity::Warning` for each open one, `Store::conflict_warnings` also for those that are
+  never exported, and `Store::context` puts them next to the records it selects, inside the budget. Two links of one
+  pair after a merge are the problem `ambiguous_conflict`. After `renumber`, call `Store::follow_moves` before the
+  next sync if the store has kinds kept out of the export.
 - For host programs with their own landing (such as a merge train): drafts on carriers, landing, lessons with cues,
   a translation cache, kinds kept out of the export.
 

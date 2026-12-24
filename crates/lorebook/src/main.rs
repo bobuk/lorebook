@@ -67,6 +67,24 @@ pub enum Cmd {
     Add(AddArgs),
     /// Change a record on its current version (--base, from lb show).
     Edit(EditArgs),
+    /// Retire a record on its current version: it is no longer active and nothing replaces
+    /// it. Its open conflicts close.
+    Retire {
+        key: String,
+        /// The version you read (lb show prints it).
+        #[arg(long)]
+        base: String,
+    },
+    /// Link two records that contradict each other, or explain why they are compatible.
+    Conflict {
+        #[command(subcommand)]
+        cmd: ConflictCmd,
+    },
+    /// The open conflicts; closed ones too with --all.
+    Conflicts {
+        #[arg(long)]
+        all: bool,
+    },
     /// One record: its short part and its chunks; `KEY#N` is one chunk, --full every chunk.
     Show {
         target: String,
@@ -113,7 +131,8 @@ pub enum Cmd {
         #[arg(long)]
         all: bool,
     },
-    /// Check the export: readable, in place, written by lb, links and limits. Exit 4 on problems.
+    /// Check the export: readable, in place, written by lb, links and limits. Exit 4 on
+    /// problems; an open conflict is a warning and does not change the exit code.
     Check,
     /// Load the export into the store when git changed it (every command does this first).
     Sync,
@@ -136,6 +155,33 @@ pub enum Cmd {
     Pending,
     /// Take files lb did not write into the memory as they are: new version, canonical form.
     Adopt { files: Vec<String> },
+}
+
+#[derive(Subcommand)]
+pub enum ConflictCmd {
+    /// Link A and B, in any order. A pair that is linked already keeps its link and reason.
+    Add {
+        a: String,
+        b: String,
+        /// Why they contradict each other.
+        #[arg(long, allow_hyphen_values = true)]
+        reason: String,
+        #[command(flatten)]
+        who: Who,
+    },
+    /// Close a conflict: both records hold, and --reason says why they are compatible.
+    Resolve {
+        /// The id of the conflict (lb conflicts, or lb show of either record).
+        id: String,
+        /// The version of the conflict you read.
+        #[arg(long)]
+        base: String,
+        /// Why the two records are compatible.
+        #[arg(long, allow_hyphen_values = true)]
+        reason: String,
+        #[command(flatten)]
+        who: Who,
+    },
 }
 
 #[derive(Subcommand)]

@@ -5,12 +5,19 @@
 //! is one deterministic text file per record and area (decision 18): it carries the memory
 //! through git, and [`Store::sync`] loads it back when git changed it.
 //!
+//! Two records that contradict each other are linked by a conflict
+//! ([`Store::add_conflict`]): one versioned record per pair, open while both sides are
+//! active and nobody explained it ([`Store::resolve_conflict`]). [`Store::context`] puts a
+//! notice about every open conflict of what it selects inside the same token budget, and
+//! [`check`] reports each as a finding of [`Severity::Warning`].
+//!
 //! The library reads no environment and no current folder and never prints: paths, dates
 //! and authors come from the caller.
 
 mod branch;
 mod chunk;
 mod config;
+mod conflict;
 mod context;
 mod date;
 mod defrag;
@@ -38,11 +45,15 @@ pub use chunk::{Chunk, ChunkKind, cut};
 pub use config::{
     CM_INIT_TEXT, Config, INIT_TEXT, Include, KindDef, Template, Var, cm_kinds, default_kinds, kind_text, slug,
 };
-pub use context::{Ask, Context, Piece, Reason, areas_of, render_piece};
+pub use conflict::{
+    CONFLICT, Closure, Conflict, ConflictChange, ConflictSide, ConflictState, ConflictView, NewConflict, Resolution,
+    conflicts_in,
+};
+pub use context::{Ask, ConflictNotice, Context, Piece, Reason, areas_of, render_notice, render_piece};
 pub use date::{at_of_unix, date_of_unix, is_at, is_date, unix_of_at};
 pub use defrag::{Hint, cited_numbers, hints};
 pub use error::{Error, Result};
-pub use export::{File, Finding, Loaded, adopt, area_path, check, hash, parse, read_files, record_path};
+pub use export::{File, Finding, Loaded, Severity, adopt, area_path, check, hash, parse, read_files, record_path};
 pub use git::{Commit, Git, blob_id};
 pub use head::{read_area, read_record, write_area, write_record};
 pub use history::{Stale, Step, history, stale};

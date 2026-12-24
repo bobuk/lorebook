@@ -9,7 +9,7 @@ use lorebook_core::{
 };
 use serde_json::json;
 
-use crate::ctx::{CONFIG, find, open, start};
+use crate::ctx::{CONFIG, find, open, start, store_path};
 use crate::fail::Fail;
 use crate::out::{Out, hit_list};
 
@@ -82,6 +82,9 @@ pub fn status_cmd(o: &Out, dir: Option<&Path>) -> Result<()> {
     }
     if !st.conflicted.is_empty() {
         s += &format!("conflict markers in:\n  {}\n", st.conflicted.join("\n  "));
+        if st.conflicted.iter().any(|p| r.cfg.is_conflict_path(p)) {
+            s += "both sides wrote one conflict: read both, keep one with git checkout --ours or --theirs, then lb conflict resolve\n";
+        }
     }
     if !moves.is_empty() {
         s += "numbers taken on main: lb renumber moves\n";
@@ -103,6 +106,8 @@ pub fn renumber_cmd(o: &Out, dir: Option<&Path>, dry: bool) -> Result<()> {
     }
     let moves = renumber(&r.git, &r.cfg, &r.folder, &r.root, dry)?;
     if !dry && !moves.is_empty() {
+        // Conflicts that are never exported are only in the store: they follow first.
+        Store::open(&store_path(&r.repo)?, &r.cfg)?.follow_moves(&r.cfg, &moves)?;
         drop(open(dir)?); // load the moved records
     }
     let verb = if dry { "would move" } else { "moved" };

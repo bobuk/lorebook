@@ -97,32 +97,53 @@ pub fn rewrite_keys(text: &str, keys: &BTreeMap<String, String>) -> String {
     out
 }
 
-fn rewrite_record(
-    r: &mut Record,
-    cfg: &Config,
-    keys: &BTreeMap<String, String>,
-    numbers: &BTreeMap<String, BTreeMap<u64, u64>>,
-) {
-    let fix = |k: &mut String| {
-        if let Some(n) = keys.get(k) {
-            *k = n.clone();
+/// The records a renumbering moved: old key to new key, and old number to new number by kind.
+pub(crate) struct Moved {
+    keys: BTreeMap<String, String>,
+    numbers: BTreeMap<String, BTreeMap<u64, u64>>,
+}
+
+impl Moved {
+    pub(crate) fn new(cfg: &Config, moves: &[Move]) -> Moved {
+        let mut numbers: BTreeMap<String, BTreeMap<u64, u64>> = BTreeMap::new();
+        for m in moves {
+            for (kind, def) in cfg.kinds.iter().filter(|(_, d)| d.numbered()) {
+                let t = def.key_template();
+                let number = |k: &str| t.value_of(k).and_then(|v| v.parse::<u64>().ok());
+                if let (Some(from), Some(to)) = (number(&m.from), number(&m.to)) {
+                    numbers.entry(kind.clone()).or_default().insert(from, to);
+                }
+            }
         }
-    };
-    r.replaces.iter_mut().for_each(fix);
-    r.why.iter_mut().for_each(fix);
-    if let Some(k) = r.replaced_by.as_mut() {
-        fix(k);
-    }
-    let mut body = rewrite_keys(&r.body, keys);
-    let mut short = rewrite_keys(&r.short, keys);
-    for (kind, map) in numbers {
-        if cfg.kinds.contains_key(kind) {
-            body = rewrite_prose(&body, kind, map);
-            short = rewrite_prose(&short, kind, map);
+        Moved {
+            keys: moves.iter().map(|m| (m.from.clone(), m.to.clone())).collect(),
+            numbers,
         }
     }
-    r.body = body;
-    r.short = short;
+
+    /// Where the record of a key is now.
+    pub(crate) fn key(&self, key: &str) -> String {
+        self.keys.get(key).cloned().unwrap_or_else(|| key.into())
+    }
+
+    /// A text with the keys and the numbers of moved records rewritten.
+    pub(crate) fn prose(&self, text: &str) -> String {
+        let mut out = rewrite_keys(text, &self.keys);
+        for (kind, map) in &self.numbers {
+            out = rewrite_prose(&out, kind, map);
+        }
+        out
+    }
+
+    /// Rewrites every reference of a record to moved records; the sides of a conflict too.
+    pub(crate) fn rewrite(&self, r: &mut Record) {
+        for k in r.replaces.iter_mut().chain(&mut r.why).chain(&mut r.replaced_by) {
+            *k = self.key(k);
+        }
+        r.body = self.prose(&r.body);
+        r.short = self.prose(&r.short);
+        crate::conflict::follow(r, self);
+    }
 }
 
 /// This branch's last commit and text of a file before a pull left conflict markers in it.
@@ -142,7 +163,8 @@ fn ours_before_markers(git: &Git, rel: &str) -> Result<(String, String)> {
 
 /// Moves this branch's new records off the numbers main has taken. `folder` is the export
 /// folder relative to the git folder, `root` the same folder on disk. With `dry` nothing
-/// is written.
+/// is written. Conflicts that are never exported are only in the store: a caller that has
+/// some moves them with [`crate::Store::follow_moves`] before the next sync.
 pub fn renumber(git: &Git, cfg: &Config, folder: &str, root: &Path, dry: bool) -> Result<Vec<Move>> {
     let Some(main) = git.main_ref(cfg.git.main.as_deref()) else {
         return Ok(Vec::new());
@@ -195,8 +217,6 @@ pub fn renumber(git: &Git, cfg: &Config, folder: &str, root: &Path, dry: bool) -
         }
     }
     ours.sort_by_key(|(_, r)| (r.kind.clone(), r.number));
-    let mut keys = BTreeMap::new();
-    let mut numbers: BTreeMap<String, BTreeMap<u64, u64>> = BTreeMap::new();
     let mut moves = Vec::new();
     let mut next_of = BTreeMap::new();
     for (_, r) in &ours {
@@ -205,10 +225,6 @@ pub fn renumber(git: &Git, cfg: &Config, folder: &str, root: &Path, dry: bool) -
         set.insert(next);
         let def = cfg.kind(&r.kind)?;
         let to = def.key_template().render(&next.to_string());
-        if let Some(old) = r.number {
-            numbers.entry(r.kind.clone()).or_default().insert(old as u64, next);
-        }
-        keys.insert(r.key.clone(), to.clone());
         next_of.insert(r.key.clone(), next);
         moves.push(Move {
             from: r.key.clone(),
@@ -220,16 +236,16 @@ pub fn renumber(git: &Git, cfg: &Config, folder: &str, root: &Path, dry: bool) -
         return Ok(moves);
     }
 
+    let moved = Moved::new(cfg, &moves);
     // Main's records keep their paths; ours move; every file this branch changed is rewritten.
     for (p, t) in &theirs {
         files.insert(p.clone(), t.clone());
     }
     let mut writes: BTreeMap<String, String> = theirs.clone();
     for (_, mut r) in ours {
-        let to = keys[&r.key].clone();
         r.number = Some(next_of[&r.key] as i64);
-        r.key = to;
-        rewrite_record(&mut r, cfg, &keys, &numbers);
+        r.key = moved.key(&r.key);
+        moved.rewrite(&mut r);
         r.version = r.content_version();
         let path = record_path(cfg, &r)?;
         let text = write_record(&r);
@@ -245,7 +261,7 @@ pub fn renumber(git: &Git, cfg: &Config, folder: &str, root: &Path, dry: bool) -
         }
         let Ok(mut r) = read_record(p, text) else { continue };
         let before = write_record(&r);
-        rewrite_record(&mut r, cfg, &keys, &numbers);
+        moved.rewrite(&mut r);
         if write_record(&r) != before {
             r.version = r.content_version();
             writes.insert(p.clone(), write_record(&r));

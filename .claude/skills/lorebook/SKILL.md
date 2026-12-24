@@ -26,10 +26,18 @@ The memory of this project lives in a SQLite store and is exported to .lorebook/
 - Other kinds: logic (how something works), map (where things are), plan, doc. `lb add --kind <kind>`.
 - Text from the person word for word: `--human`.
 
+## Records that contradict each other
+
+- You find two active records that cannot both hold: `lb conflict add A B --reason "<what contradicts>"`. Do not choose the winner by yourself: tell the person.
+- "Open conflicts" in `lb context`, or a conflict in `lb show`: read both sides with the `lb show` commands given there before you rely on either.
+- When it is decided: a new decision with `--replaces KEY` for the side that lost; `lb retire KEY --base <version>` when nothing takes its place; `lb conflict resolve ID --base <version of the conflict> --reason "<why both hold>"` when they are compatible. A stale base is refused (exit 5).
+- `lb conflicts [--all]` lists them. A conflict closes when a side is replaced or retired, and opens again when a retired side comes back.
+
 ## Branches and finishing
 
 - `lb status`: this branch's memory against main, conflict markers, numbers to move. After pulling main: `lb renumber`.
-- `lb check` must say "memory ok" before you finish. Exit codes: 0 done, 2 bad arguments, 3 not found, 4 check found problems, 5 stale base, 6 refused by a rule, 7 owned by cm.
+- Conflict markers in `.lorebook/conflicts/`: two branches wrote one conflict differently. Read both, keep one with `git checkout --ours` or `--theirs`, then add what the other said with `lb conflict resolve`. `ambiguous_conflict` in `lb check`: resolve all but one of the links of that pair.
+- `lb check` must say "memory ok" before you finish. An open conflict is a warning: it is not an error, name it in your report. With `--json` see `severity`. Exit codes: 0 done, 2 bad arguments, 3 not found, 4 check found problems, 5 stale base, 6 refused by a rule, 7 owned by cm.
 
 ## Other repositories
 

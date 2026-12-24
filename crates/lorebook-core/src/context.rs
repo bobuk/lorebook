@@ -1,13 +1,19 @@
 //! The part of memory an agent needs before work (decisions 10, 15): the specs of the areas
 //! of the files it will touch, then the closest decisions, then chunks found for its query,
 //! chunk by chunk while the token budget lasts. The rendered text never goes over it.
+//!
+//! A record is never shown without its open conflicts: the first piece of a record is
+//! charged together with a notice for each of them, and stays out when they do not fit
+//! together. The short parts of the other sides come last, in what is left of the budget;
+//! they bring no notices of their own, so links are followed one step only.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use globset::Glob;
 use serde::Serialize;
 
 use crate::chunk::Chunk;
+use crate::conflict::Conflict;
 use crate::model::{Area, Record, State};
 use crate::search::Query;
 use crate::store::Filter;
@@ -34,6 +40,8 @@ pub enum Reason {
     Spec,
     Decision,
     Found,
+    /// The short part of the other side of an open conflict.
+    Conflict,
 }
 
 /// One piece of the context: a chunk of a record.
@@ -49,10 +57,26 @@ pub struct Piece {
     pub tokens: usize,
 }
 
+/// An open conflict of a record in the context; one per link, for both of its sides.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ConflictNotice {
+    pub id: String,
+    /// The keys of the two sides; those of an included memory are `name:KEY`.
+    pub sides: [String; 2],
+    /// The reason, cut to one line of at most 40 tokens.
+    pub reason: String,
+    /// The commands that show the sides, in the same order.
+    pub read: [String; 2],
+    /// Tokens of the notice as rendered.
+    pub tokens: usize,
+}
+
 /// The context: its areas, pieces and what did not fit.
 #[derive(Debug, Clone, Serialize)]
 pub struct Context {
     pub areas: Vec<String>,
+    /// Every open conflict of the selected records; they count toward the budget.
+    pub conflicts: Vec<ConflictNotice>,
     pub pieces: Vec<Piece>,
     pub budget: usize,
     pub tokens: usize,
@@ -135,11 +159,67 @@ pub fn render_piece(p: &Piece) -> String {
     }
 }
 
+/// The most tokens of a conflict's reason in a notice.
+const REASON_TOKENS: usize = 40;
+const CONFLICTS_HEADING: &str = "## Open conflicts";
+
+/// A reason on one line, cut to [`REASON_TOKENS`].
+fn short_reason(reason: &str) -> String {
+    let line = reason.split_whitespace().collect::<Vec<_>>().join(" ");
+    // A token is seldom longer than a word: a long reason is not counted whole.
+    let chars: Vec<char> = line.chars().take(REASON_TOKENS * 20).collect();
+    let whole = chars.len() == line.chars().count();
+    if whole && count(&line) <= REASON_TOKENS {
+        return line;
+    }
+    let cut = |n: usize| {
+        let s: String = chars[..n].iter().collect();
+        let end = if s.contains(' ') {
+            s.rfind(' ').unwrap_or(s.len())
+        } else {
+            s.len()
+        };
+        format!("{}…", &s[..end])
+    };
+    let (mut low, mut high) = (0, chars.len());
+    while low < high {
+        let mid = (low + high).div_ceil(2);
+        if count(&cut(mid)) <= REASON_TOKENS {
+            low = mid;
+        } else {
+            high = mid - 1;
+        }
+    }
+    cut(low)
+}
+
+fn notice(c: Conflict) -> ConflictNotice {
+    let sides = c.sides.map(|s| s.key);
+    let mut n = ConflictNotice {
+        id: c.id,
+        read: sides.clone().map(|k| format!("lb show {k}")),
+        sides,
+        reason: short_reason(&c.reason),
+        tokens: 0,
+    };
+    n.tokens = count(&render_notice(&n)) + 1;
+    n
+}
+
+/// The text of one conflict notice as rendered.
+pub fn render_notice(n: &ConflictNotice) -> String {
+    format!(
+        "- {} contradicts {}: {} (read `{}`, `{}`)",
+        n.sides[0], n.sides[1], n.reason, n.read[0], n.read[1]
+    )
+}
+
 fn heading_of(reason: Reason, key: &str, title: &str) -> String {
     match reason {
         Reason::Spec => format!("## {key} · {title}"),
         Reason::Decision => "## Decisions".into(),
         Reason::Found => "## Found".into(),
+        Reason::Conflict => "## Other sides of conflicts".into(),
     }
 }
 
@@ -147,6 +227,13 @@ impl Context {
     /// The text an agent reads.
     pub fn render(&self) -> String {
         let mut s = format!("# Memory · areas {}\n", self.areas_line());
+        if !self.conflicts.is_empty() {
+            s.push_str(&format!("\n{CONFLICTS_HEADING}\n"));
+            for n in &self.conflicts {
+                s.push_str(&render_notice(n));
+                s.push('\n');
+            }
+        }
         let mut last: Option<String> = None;
         for p in &self.pieces {
             let h = heading_of(p.reason, &p.key, &p.title);
@@ -177,6 +264,11 @@ impl Context {
 struct Filler {
     budget: usize,
     used: usize,
+    /// The part of `used` that conflict notices take.
+    noticed: usize,
+    /// The open conflicts of every record that may be offered, by key.
+    open: BTreeMap<String, Vec<ConflictNotice>>,
+    conflicts: Vec<ConflictNotice>,
     pieces: Vec<Piece>,
     left_out: Vec<String>,
     seen: BTreeSet<(String, usize)>,
@@ -184,7 +276,9 @@ struct Filler {
 }
 
 impl Filler {
-    /// Adds a piece when it fits; its cost counts a new section heading.
+    /// Adds a piece when it fits together with the notices of its record's open conflicts
+    /// that are not there yet. Its cost counts a new section heading. `cap` limits the
+    /// pieces without their notices, the budget limits everything.
     fn offer(&mut self, mut p: Piece, cap: usize) -> bool {
         if !self.seen.insert((p.key.clone(), p.n)) {
             return true;
@@ -197,11 +291,19 @@ impl Filler {
         };
         p.tokens = count(&render_piece(&p)) + 1;
         let cost = p.tokens + head_cost;
-        if self.used + cost > self.budget.min(cap) {
+        let mut notices: Vec<ConflictNotice> = self.open.get(&p.key).cloned().unwrap_or_default();
+        notices.retain(|n| !self.conflicts.iter().any(|c| c.id == n.id));
+        let mut warn: usize = notices.iter().map(|n| n.tokens).sum();
+        if self.conflicts.is_empty() && !notices.is_empty() {
+            warn += count(CONFLICTS_HEADING) + 2;
+        }
+        if self.used + cost + warn > self.budget || self.used - self.noticed + cost > cap {
             self.left_out.push(format!("{}#{}", p.key, p.n));
             return false;
         }
-        self.used += cost;
+        self.used += cost + warn;
+        self.noticed += warn;
+        self.conflicts.extend(notices);
         self.last_heading = Some(h);
         self.pieces.push(p);
         true
@@ -221,6 +323,21 @@ fn piece(reason: Reason, r: &Record, c: &Chunk) -> Piece {
 }
 
 impl Store {
+    /// The notices of this store's open conflicts by the key of each side; `name` is the
+    /// prefix of an included memory.
+    fn open_notices(&self, name: Option<&str>, by_key: &mut BTreeMap<String, Vec<ConflictNotice>>) -> Result<()> {
+        for c in self.conflicts(false)? {
+            let n = notice(match name {
+                Some(name) => c.prefixed(name),
+                None => c,
+            });
+            for key in &n.sides {
+                by_key.entry(key.clone()).or_default().push(n.clone());
+            }
+        }
+        Ok(())
+    }
+
     /// The context for an ask.
     pub fn context(&self, ask: &Ask) -> Result<Context> {
         self.context_with(ask, &[])
@@ -256,8 +373,18 @@ impl Store {
                 areas.join(", ")
             }
         );
+        let mut open = BTreeMap::new();
+        self.open_notices(None, &mut open)?;
+        if ask.query.is_some() {
+            for (name, s) in others {
+                s.open_notices(Some(name), &mut open)?;
+            }
+        }
         let mut f = Filler {
             budget,
+            noticed: 0,
+            open,
+            conflicts: Vec::new(),
             used: count(&header) + 2,
             pieces: Vec::new(),
             left_out: Vec::new(),
@@ -360,9 +487,11 @@ impl Store {
             Reason::Spec => 0,
             Reason::Decision => 1,
             Reason::Found => 2,
+            Reason::Conflict => 3,
         });
         let mut ctx = Context {
             areas,
+            conflicts: f.conflicts,
             pieces: f.pieces,
             budget,
             tokens: 0,
@@ -387,6 +516,36 @@ impl Store {
                 note = false;
             } else if ctx.pieces.pop().is_none() {
                 break;
+            } else {
+                // A notice goes with the last piece of the record it is about.
+                let pieces = &ctx.pieces;
+                ctx.conflicts
+                    .retain(|n| pieces.iter().any(|p| n.sides.contains(&p.key)));
+            }
+        }
+
+        // 4. The short parts of the other sides, while they fit: nothing above gives way.
+        let selected: BTreeSet<String> = ctx.pieces.iter().map(|p| p.key.clone()).collect();
+        for n in ctx.conflicts.clone() {
+            for (key, other) in [(&n.sides[1], &n.sides[0]), (&n.sides[0], &n.sides[1])] {
+                if !selected.contains(other) || ctx.pieces.iter().any(|p| &p.key == key && p.n == 1) {
+                    continue;
+                }
+                let (store, bare) = key
+                    .split_once(':')
+                    .and_then(|(name, bare)| Some((others.iter().find(|(n, _)| *n == name)?.1, bare)))
+                    .unwrap_or((self, key.as_str()));
+                let Some(c) = store.chunks(bare)?.into_iter().next() else {
+                    continue;
+                };
+                let mut r = store.record(bare)?;
+                r.key = key.clone();
+                let mut p = piece(Reason::Conflict, &r, &c);
+                p.tokens = count(&render_piece(&p)) + 1;
+                ctx.pieces.push(p);
+                if count(&ctx.render()) > budget {
+                    ctx.pieces.pop();
+                }
             }
         }
         ctx.tokens = count(&ctx.render());
@@ -422,6 +581,16 @@ mod tests {
         );
         assert_eq!(areas_of(&areas, &["crates/cli".into()]), vec!["cli"]);
         assert_eq!(areas_of(&areas, &["README.md".into()]), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_long_reason_is_cut_to_a_line() {
+        assert_eq!(short_reason("One\n  line."), "One line.");
+        for long in ["many words here ".repeat(200), "x9".repeat(5000), "дом".repeat(400)] {
+            let s = short_reason(&long);
+            assert!(s.ends_with('…') && s.chars().count() > 5, "{s}");
+            assert!(count(&s) <= REASON_TOKENS, "{s}");
+        }
     }
 
     #[test]

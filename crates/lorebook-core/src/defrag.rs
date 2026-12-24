@@ -6,6 +6,7 @@ use serde::Serialize;
 
 use crate::Result;
 use crate::config::Config;
+use crate::conflict::is_link;
 use crate::model::{Record, State};
 use crate::stems::stems;
 use crate::store::{Filter, Store};
@@ -14,7 +15,7 @@ use crate::validate::validate;
 /// One thing to clean.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Hint {
-    /// over_limit, one_sided_replace, cites_replaced, maybe_duplicate.
+    /// over_limit, one_sided_replace, ambiguous_conflict, missing_side, cites_replaced, maybe_duplicate.
     pub rule: String,
     pub keys: Vec<String>,
     pub message: String,
@@ -110,7 +111,12 @@ pub fn hints(cfg: &Config, store: &Store) -> Result<Vec<Hint>> {
     let active: Vec<(&Record, BTreeSet<String>)> = all
         .iter()
         // Titles of lessons are their cues, not what they say.
-        .filter(|r| r.state == State::Active && r.kind != "spec" && !r.extra.keys().any(|k| k.starts_with("cue_")))
+        .filter(|r| {
+            r.state == State::Active
+                && r.kind != "spec"
+                && !is_link(r)
+                && !r.extra.keys().any(|k| k.starts_with("cue_"))
+        })
         .map(|r| (r, title_stems(r)))
         .filter(|(_, s)| s.len() >= 2)
         .collect();
