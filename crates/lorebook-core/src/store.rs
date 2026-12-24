@@ -11,7 +11,7 @@ use crate::chunk::{Chunk, ChunkKind, cut};
 use crate::config::{Config, slug};
 use crate::conflict::{CONFLICT, is_link, refuse_link};
 use crate::model::{Area, Record, State, check_links};
-use crate::stems::stems_in;
+use crate::stems::Stems;
 use crate::validate::validate;
 use crate::{Error, Result};
 
@@ -99,7 +99,8 @@ pub struct Backlink {
 }
 
 /// The version of the search rows; a store with another one is indexed again when opened.
-const FTS_VERSION: &str = "2";
+/// 3: Cyrillic words take Russian stems without a setting, ё counts as е.
+const FTS_VERSION: &str = "3";
 
 /// The searchable title of a record: its title and the text of the fields of its kind
 /// (a lesson's cue, for one).
@@ -218,12 +219,12 @@ impl Store {
             let chunks = self.chunks(&r.key)?;
             rows.push((r.key.clone(), search_title(&r), chunks));
         }
-        let lang = self.ix.lang.clone();
+        let stems = Stems::new(self.ix.lang.as_deref());
         let mark = self.fts_mark();
         let tx = self.write()?;
         tx.execute("DELETE FROM chunks_fts", [])?;
         for (key, title, chunks) in &rows {
-            Self::index(&tx, key, title, chunks, lang.as_deref())?;
+            Self::index(&tx, key, title, chunks, &stems)?;
         }
         tx.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('fts', ?1)", [mark])?;
         tx.commit()?;
@@ -393,13 +394,16 @@ impl Store {
         if known {
             tx.execute("DELETE FROM chunks_fts WHERE key = ?1", [&r.key])?;
         }
-        Self::index(tx, &r.key, &search_title(r), &chunks, ix.lang.as_deref())?;
+        Self::index(tx, &r.key, &search_title(r), &chunks, &Stems::new(ix.lang.as_deref()))?;
         Ok(())
     }
 
     /// Adds the search rows of a record: one per chunk of its current version. Its old rows
     /// are gone already.
-    fn index(tx: &Transaction, key: &str, title: &str, chunks: &[Chunk], lang: Option<&str>) -> Result<()> {
+    fn index(tx: &Transaction, key: &str, title: &str, chunks: &[Chunk], stems: &Stems) -> Result<()> {
+        // The stems column holds the title's stems, then the chunk's, one for each word: search
+        // tells the two apart by the number of words of the title.
+        let title_stems = stems.text(title);
         for c in chunks {
             let text = match &c.heading {
                 Some(h) => format!("{h}\n{}", c.text),
@@ -407,7 +411,13 @@ impl Store {
             };
             tx.execute(
                 "INSERT INTO chunks_fts (key, n, title, surface, stems) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![key, c.n as i64, title, text, stems_in(&format!("{title} {text}"), lang)],
+                params![
+                    key,
+                    c.n as i64,
+                    title,
+                    text,
+                    format!("{title_stems} {}", stems.text(&text))
+                ],
             )?;
         }
         Ok(())

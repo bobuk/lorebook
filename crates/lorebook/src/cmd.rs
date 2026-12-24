@@ -280,6 +280,12 @@ pub fn run(cli: Cli) -> Result<()> {
             o.print(&json!({ "hits": hits }), &hit_list(&hits));
             Ok(())
         }
+        Cmd::SearchEval {
+            timings,
+            check,
+            budget_ms,
+            revision,
+        } => crate::search_eval::run(&o, timings, check, budget_ms, revision),
         Cmd::Context {
             paths,
             area,

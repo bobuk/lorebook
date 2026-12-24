@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- A Russian question finds English records by itself: `lb search`, `lb context --query` and `Store::search` read Russian
+  words through a bundled word list, with no model and no network. `Query::also` works as before.
+- Search ranks anew: title and short part weigh more, words that stand close count, misspelled words find the nearest
+  ones, irregular forms (kept, written) and English words of near meaning are found, words that only ask ("how", "we")
+  are left out. Cyrillic words take Russian stems without `[search] language`.
+- Several memories (`[[include]]`, `search_many`) are ranked as one. With `--all` every active record comes before the
+  replaced ones. `score` is still lower for better, now from 0 to -2; below -1 the chunk has every word.
+- A store made by an older lb is indexed again when it is first opened (about 0.1 s for 1000 records). The
+  export is as before.
+- `lb search-eval` and `lorebook_core::search_eval` measure search on a frozen invented memory (docs/search-evaluation.md);
+  CI refuses less than the committed floors and a first Russian answer over 300 ms.
 - Links between memory and code. `lb refs for PATH` lists the records and areas linked to a file or a folder, `lb refs
   files KEY` (or `area:KEY`) the files of a record or an area. Refs and area paths take files, folders and globset
   masks; one that cannot be read is refused. `lb area set --no-paths` clears the paths of an area.

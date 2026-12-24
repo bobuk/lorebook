@@ -3,8 +3,10 @@
 The library behind [`lb`](https://github.com/bobuk/lorebook): the memory of a project for coding agents.
 
 - A SQLite store of records (decisions, area specs, logic, maps, plans, lessons) cut into chunks with token counts.
-- Full-text search over the chunks (FTS5, BM25, prefixes, Snowball stems), and a context block for an agent that
-  never goes over its token budget.
+- Full-text search over the chunks (FTS5, prefixes, Snowball stems, near spellings), ranked the same way over one memory
+  or several. A Russian query finds English records by bundled word lists, with no model and no network; a caller with a
+  translation of its own can still give it in `Query::also`. `search_eval` measures the quality.
+- A context block for an agent that never goes over its token budget.
 - A deterministic text export (one Markdown file with a TOML head per record), sealed by a content hash, that carries
   the memory through git; branches, renumbering and conflict markers are handled.
 - Links from records and areas to files, folders and masks, asked both ways and followed through git renames;

@@ -32,7 +32,8 @@ lb add --area train --title "Deploy only from main" --text "No deploys from bran
 
 ```sh
 lb context src/train/land.rs --query "deploy"   # before work: area specs, closest decisions, within a token budget
-lb search deploy branches                       # chunks by word or word form
+lb search deploy branches                       # chunks by word, word form or near spelling
+lb search "можно ли деплоить в пятницу"         # a Russian question finds English records
 lb show d-0001          # the short part and its chunks;  lb show d-0001#2  is one chunk
 lb add --area train --title "…" --text "…" --replaces d-0001
 lb edit spec-train --base <version> --file -    # the area spec: bullets that end with their decisions
@@ -117,6 +118,14 @@ kind is renamed. An lb older than this one cannot load an export that has confli
 `[[include]]` makes another repository's memory searchable (read only); `lb import --prompt` prints the task
 of bringing a project's documents into memory; `lb defrag --prompt` prints a cleaning task; `lb import --cm` and
 `lb init --cm` read memory written by cm. Every command takes `--json` and `-C <dir>`.
+
+## Search
+
+Search is local: SQLite's full-text index, two small word lists that come with `lb`, and a ranking. A Russian question
+finds English records with no model, no network and no translation given to it. On an invented memory of 1000 records the
+first Russian answer of a fresh process took at most 28 ms, and the right record was among the first five for 57 of 64
+questions in each language. `lb search-eval` measures this on your machine;
+[docs/search-evaluation.md](docs/search-evaluation.md) has the method, its limits and what is still missed.
 
 ## The library
 

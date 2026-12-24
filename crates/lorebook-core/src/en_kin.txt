@@ -1,0 +1,1893 @@
+get, obtain, receive, acquire, fetch
+get, retrieve, fetch, load, read
+keep, retain, preserve, hold, store
+save, store, persist, record
+show, display, present, render
+show, reveal, expose, uncover
+hide, conceal, mask, cover
+stop, halt, cease, quit, end
+stop, prevent, block, avoid
+pause, suspend, freeze, hold
+resume, continue, proceed, carry
+begin, start, launch, commence, open
+start, boot, launch, run
+finish, complete, end, conclude, close
+expire, lapse, end, finish
+allow, permit, let, enable, authorize
+allow, tolerate, accept
+forbid, prohibit, ban, disallow, deny
+deny, refuse, reject, decline
+change, alter, modify, edit, update
+change, switch, swap, replace, substitute
+adapt, adjust, tune, tweak, customize
+check, verify, validate, confirm, test
+check, inspect, examine, review, audit
+move, shift, transfer, relocate
+move, migrate, migration, transfer
+count, number, tally, total
+count, calculate, compute, calculation
+wait, delay, pause, hold
+postpone, defer, delay, reschedule
+try, attempt, effort
+try, test, experiment, trial
+fail, break, crash, malfunction
+fail, failure, fault, breakdown
+repeat, retry, redo, again
+repeat, duplicate, copy, replicate
+repeat, recur, loop, iterate, cycle
+create, make, build, produce, generate
+create, add, new, insert
+invent, devise, design, conceive
+delete, remove, erase, drop
+delete, wipe, purge, clear, clean
+discard, dispose, throw, dump
+add, append, attach, include
+add, sum, plus, total
+insert, inject, embed, put
+put, place, set, position
+include, contain, comprise, cover
+exclude, omit, skip, except
+skip, bypass, ignore, omit
+ignore, disregard, neglect, overlook
+find, search, seek, lookup
+find, locate, discover, detect
+search, query, filter
+notice, spot, observe, see
+look, view, watch, see
+watch, observe, monitor, follow
+choose, choice, select, pick, option
+choose, decide, prefer
+decide, decision, resolve, conclude
+prefer, preference, favor, favour
+use, usage, utilize, employ, apply
+reuse, recycle, share
+need, require, requirement, necessity
+want, wish, desire, request
+ask, request, query, question
+ask, demand, require, claim
+answer, reply, respond, response
+say, tell, state, mention
+tell, inform, notify, announce
+explain, describe, clarify, description
+explain, explanation, reason, rationale
+describe, define, specify, definition
+mean, meaning, signify, sense
+suggest, propose, recommend, advise
+suggestion, proposal, idea, recommendation
+advice, tip, hint, guidance
+agree, accept, approve, consent
+agree, agreement, consensus, accord
+disagree, object, dispute, conflict
+approve, approval, sign, confirm
+argue, argument, debate, discuss
+discuss, discussion, talk, conversation
+help, assist, support, aid
+help, assistance, support, service
+guide, lead, steer, direct
+lead, manage, head, run
+manage, control, govern, administer
+manage, handle, operate, run
+handle, process, treat, deal
+control, regulate, restrain, limit
+force, compel, enforce, impose
+urge, encourage, push, nudge
+join, combine, merge, unite
+join, connect, link, attach
+connect, connection, link, bind
+disconnect, detach, unlink, separate
+split, divide, separate, partition
+split, break, chop, cut
+cut, trim, crop, shorten
+gather, collect, accumulate, assemble
+collect, collection, set, group
+group, cluster, bundle, batch
+group, team, squad, crew
+sort, order, arrange, rank
+arrange, organize, organise, organization
+arrange, layout, arrangement, placement
+classify, categorize, sort, label
+spread, distribute, scatter, disperse
+share, distribute, divide, split
+share, publish, expose, public
+give, provide, supply, deliver
+give, grant, assign, award
+assign, allocate, allot, designate
+offer, provide, propose, present
+take, grab, seize, capture
+take, remove, withdraw, pull
+return, restore, back, revert
+return, refund, repay, reimburse
+send, transmit, dispatch, submit
+send, deliver, ship, forward
+receive, accept, get, incoming
+bring, carry, fetch, transport
+hold, grip, grasp, keep
+drop, fall, sink, decline
+fall, decrease, drop, reduction
+increase, grow, rise, raise
+increase, boost, enlarge, expand
+grow, growth, expand, scale
+decrease, reduce, lower, lessen
+reduce, reduction, cut, shrink
+shrink, compress, compact, squeeze
+expand, extend, widen, enlarge
+extend, prolong, lengthen, renew
+stretch, extend, pull, elongate
+improve, enhance, refine, upgrade
+improvement, enhancement, progress, advance
+worsen, degrade, deteriorate, regress
+fix, repair, mend, correct
+fix, patch, hotfix, repair
+solve, resolve, fix, solution
+settle, resolve, reconcile
+restore, recover, recovery, repair
+rescue, save, recover, salvage
+damage, harm, hurt, injure
+damage, corrupt, spoil, ruin
+destroy, demolish, ruin, wreck
+break, broken, faulty, defective
+protect, guard, defend, shield
+protection, safeguard, defense, defence
+warn, alert, caution, warning
+threaten, threat, danger, menace
+follow, track, trace, trail
+follow, obey, comply, respect
+obey, comply, conform, compliance
+violate, breach, break, infringe
+win, victory, triumph, beat
+lose, loss, lost, miss
+miss, missing, absent, lack
+lack, shortage, absence, deficit
+exist, existence, be, present
+appear, emerge, arise, show
+disappear, vanish, fade, gone
+happen, occur, occurrence, arise
+cause, trigger, provoke, induce
+cause, reason, origin, source
+affect, influence, impact, effect
+effect, result, consequence, outcome
+depend, rely, dependency, dependent
+trust, rely, believe, confidence
+believe, belief, think, assume
+think, consider, reflect, thought
+assume, suppose, presume, assumption
+guess, estimate, predict, speculate
+predict, forecast, prediction, anticipate
+expect, anticipate, expectation, await
+know, knowledge, understand, aware
+understand, comprehend, grasp, understanding
+learn, study, train, master
+teach, instruct, train, educate
+remember, recall, memory, memorize
+remind, reminder, prompt, notify
+forget, forgotten, overlook, omit
+recognize, recognise, identify, detect
+distinguish, differentiate, discern, separate
+compare, comparison, contrast, match
+match, fit, correspond, suit
+fit, suitable, appropriate, proper
+differ, difference, distinction, discrepancy
+vary, variation, fluctuate, differ
+measure, measurement, gauge, meter
+measure, metric, indicator, statistic
+estimate, estimation, evaluate, approximate
+evaluate, evaluation, assess, assessment
+judge, rate, assess, evaluate
+rate, rating, score, grade
+plan, schedule, roadmap, program
+plan, intend, intention, aim
+prepare, preparation, ready, arrange
+prevent, prevention, avoid, avert
+avoid, evade, escape, shun
+escape, flee, exit, leave
+leave, depart, departure, exit
+leave, abandon, quit, resign
+enter, entry, entrance, access
+enter, input, type, fill
+arrive, arrival, come, reach
+reach, attain, achieve, arrive
+achieve, accomplish, succeed, achievement
+succeed, success, successful, win
+visit, attend, call, come
+remain, remainder, rest, leftover
+live, reside, dwell, inhabit
+go, travel, move, proceed
+pass, cross, traverse, through
+pass, succeed, qualify
+turn, rotate, spin, rotation
+turn, toggle, flip, switch
+bend, curve, fold, flex
+flip, invert, reverse, mirror
+reverse, undo, revert, rollback
+cancel, abort, terminate, annul
+cancel, cancellation, revoke, withdraw
+kill, terminate, stop, end
+push, press, shove, thrust
+pull, drag, draw, tug
+lift, raise, elevate, hoist
+throw, cast, toss, launch
+hit, strike, knock, beat
+shake, vibrate, tremble, vibration
+touch, tap, press, contact
+open, unlock, unseal, opened
+close, shut, closed, closure
+lock, fasten, secure, latch
+fill, load, populate, occupy
+empty, drain, vacate, clear
+empty, blank, vacant, void
+mix, blend, combine, mixture
+balance, equilibrium, even, level
+balance, equalize, distribute, spread
+align, alignment, justify, straighten
+clean, cleanup, tidy, wash
+wash, rinse, scrub, cleaning
+dirty, unclean, filthy, soiled
+pollute, pollution, contaminate, contamination
+speak, talk, speech, voice
+shout, yell, scream, cry
+listen, hear, hearing, audio
+write, compose, author, draft
+write, record, log, note
+read, reading, peruse, scan
+draw, sketch, paint, drawing
+name, title, label, call
+rename, relabel, retitle
+mark, flag, tag, label
+invite, invitation, invited
+thank, gratitude, thanks, appreciate
+apologize, apology, sorry, excuse
+complain, complaint, grievance, objection
+blame, accuse, fault, responsibility
+praise, compliment, applaud, commend
+promise, pledge, commit, guarantee
+guarantee, warranty, assurance, promise
+ensure, assure, guarantee, secure
+insist, demand, persist
+persuade, convince, sway
+compete, competition, rival, contest
+cooperate, collaborate, collaboration, together
+participate, participation, join, attend
+represent, stand, symbolize, depict
+act, action, deed, step
+act, behave, behavior, behaviour
+perform, execute, run, carry
+execute, execution, run, invoke
+activate, enable, activation, on
+deactivate, disable, off, inactive
+simulate, simulation, emulate, imitate
+imitate, mimic, copy, fake
+hurry, rush, haste, urgent
+rest, relax, break, idle
+sleep, nap, slumber, rest
+wake, awake, awaken, resume
+fast, quick, rapid, swift, speedy
+fast, performance, speed, efficient
+speed, velocity, pace, tempo
+accelerate, speed, hasten, optimize
+slow, sluggish, lag, latency
+slow, decelerate, throttle, brake
+immediate, instant, prompt, now
+immediately, instantly, straightaway, now
+sudden, abrupt, unexpected
+gradual, incremental, progressive, stepwise
+safe, secure, protected, harmless
+safety, security, protection
+dangerous, unsafe, risky, hazardous
+danger, risk, hazard, peril
+hidden, invisible, concealed, secret
+visible, visibility, apparent, seen
+obvious, evident, clear, apparent
+unclear, vague, ambiguous, obscure
+ambiguity, ambiguous, uncertain, unclear
+common, usual, frequent, typical
+common, shared, joint, mutual
+normal, ordinary, regular, standard
+rare, uncommon, infrequent, seldom
+strange, odd, weird, unusual
+special, particular, specific, distinct
+unique, sole, single, only
+unique, distinct, uniqueness
+exception, exceptional, special, deviation
+abnormal, anomaly, irregular, unusual
+automatic, automated, automation, unattended
+manual, hand, handmade, handheld
+big, large, huge, great
+huge, enormous, giant, massive
+small, little, tiny, mini
+minor, small, slight, trivial
+major, big, significant, main
+important, significant, essential, key
+important, importance, priority, weight
+main, primary, principal, chief
+secondary, minor, auxiliary, subordinate
+critical, crucial, vital, essential
+necessary, required, mandatory, obligatory
+optional, voluntary, elective
+unnecessary, needless, redundant, superfluous
+useful, helpful, handy, valuable
+useless, worthless, futile, pointless
+good, fine, nice, positive
+excellent, superb, great, outstanding
+best, optimal, ideal, optimum
+bad, poor, awful, negative
+wrong, incorrect, erroneous, false
+right, correct, proper, valid
+true, real, actual, genuine
+truth, fact, reality
+false, fake, untrue, bogus
+fake, counterfeit, forged, imitation
+genuine, authentic, original, real
+exact, precise, accurate, accuracy
+precision, accuracy, exactness
+approximate, rough, estimated, about
+approximately, roughly, about, nearly
+almost, nearly, practically
+easy, simple, effortless, trivial
+simplify, simple, streamline, ease
+hard, difficult, tough, challenging
+difficulty, trouble, problem, obstacle
+hard, solid, rigid, firm
+soft, gentle, tender, smooth
+flexible, flexibility, elastic, adaptable
+strict, rigid, stern, tight
+loose, slack, relaxed, lenient
+complex, complicated, intricate, complexity
+strong, powerful, robust, sturdy
+strength, power, force, might
+weak, fragile, feeble, frail
+weakness, vulnerability, flaw, shortcoming
+fragile, brittle, delicate, flaky
+stable, steady, constant, firm
+stable, stability, reliable, reliability
+unstable, flaky, unreliable, volatile
+reliable, dependable, trustworthy, robust
+durable, durability, lasting, resistant
+new, fresh, recent, modern
+newest, latest, recent, current
+old, ancient, former, legacy
+old, aged, elderly, senior
+outdated, obsolete, stale, old
+obsolete, deprecated, legacy, retired
+modern, contemporary, current, modernize
+young, youth, junior, juvenile
+current, present, existing, ongoing
+previous, prior, former, earlier
+next, following, subsequent, upcoming
+first, initial, earliest, original
+last, final, ultimate, latest
+final, definitive, ultimate, conclusive
+permanent, lasting, persistent, forever
+temporary, provisional, interim, transient
+temporary, temp, ephemeral
+eternal, endless, infinite, forever
+infinite, unlimited, unbounded, endless
+limited, restricted, bounded, finite
+full, complete, entire, whole
+full, packed, filled, crowded
+whole, entire, total, all
+partial, incomplete, part, unfinished
+incomplete, unfinished, pending
+enough, sufficient, adequate, ample
+insufficient, inadequate, lacking, scarce
+excessive, extra, surplus, excess
+extra, additional, more, further
+spare, extra, reserve, backup
+many, numerous, multiple, several
+few, several, couple, some
+various, diverse, different, varied
+variety, diversity, range, assortment
+same, identical, equal, alike
+equal, equality, equivalent, even
+similar, alike, like, comparable
+similarity, resemblance, likeness, analogy
+different, distinct, other, unlike
+opposite, contrary, reverse, inverse
+consistent, consistency, uniform, coherent
+inconsistent, contradictory, contradiction, mismatch
+general, generic, universal, overall
+global, worldwide, universal, international
+local, regional, nearby
+individual, single, separate, personal
+separate, apart, isolated, independent
+isolate, isolation, sandbox, separate
+independent, autonomous, autonomy, standalone
+together, jointly, combined
+alone, single, solo, lonely
+public, open, shared, common
+private, personal, confidential, secret
+internal, inner, inside, interior
+external, outer, outside, exterior
+central, middle, center, centre
+high, tall, elevated, lofty
+height, altitude, elevation, tall
+low, short, bottom, lower
+long, length, lengthy, extended
+short, brief, concise, terse
+wide, broad, width, breadth
+narrow, thin, slim, tight
+thick, dense, thickness, fat
+thin, lean, slender, slim
+deep, depth, profound
+flat, level, plane, even
+round, circular, circle, ring
+sharp, acute, pointed, keen
+straight, direct, linear
+direct, immediate, straight
+indirect, roundabout, transitive
+near, close, nearby, adjacent
+adjacent, neighbor, neighbour, next
+far, distant, remote, away
+distance, range, length, gap
+heavy, weighty, massive, weight
+light, lightweight, thin
+bright, light, brilliant, brightness
+dark, dim, darkness, black
+loud, noisy, noise, volume
+quiet, silent, mute, silence
+hot, warm, heat, heated
+cold, cool, chilly, chill
+wet, damp, moist, humid
+dry, arid, dried
+rich, wealthy, affluent, wealth
+poor, needy, poverty
+beautiful, pretty, attractive, beauty
+ugly, unattractive, hideous
+happy, glad, joyful, happiness
+sad, unhappy, sorrow, sadness
+angry, mad, furious, anger
+afraid, scared, fear, frightened
+worry, anxiety, concern, anxious
+calm, peaceful, quiet, serene
+surprise, astonish, amaze, unexpected
+boring, dull, tedious, monotonous
+interesting, engaging, interest, curious
+funny, humorous, humor, humour
+clever, smart, intelligent, bright
+stupid, dumb, foolish, silly
+careful, cautious, prudent, caution
+careless, negligent, sloppy, negligence
+attention, focus, concentration, care
+distract, distraction, interrupt, disturb
+annoy, irritate, bother, annoying
+polite, courteous, respectful, kind
+rude, impolite, offensive, abusive
+honest, sincere, truthful, frank
+fair, just, impartial, equitable
+unfair, unjust, biased, bias
+famous, popular, known, celebrated
+popular, popularity, trending, favorite
+favorite, favourite, bookmark, preferred
+active, live, running, enabled
+inactive, idle, dormant, passive
+busy, occupied, engaged, unavailable
+available, availability, accessible, free
+ready, prepared, available
+possible, feasible, viable, potential
+possibility, chance, opportunity, option
+impossible, infeasible, unattainable
+probable, likely, probability, likelihood
+certain, sure, definite, confident
+uncertain, doubtful, unsure, doubt
+random, arbitrary, chance, shuffle
+random, randomness, entropy, seed
+deliberate, intentional, conscious, purposeful
+accidental, unintentional, inadvertent, mistaken
+accident, crash, incident, mishap
+mutable, changeable, variable, editable
+immutable, unchangeable, fixed, constant
+fixed, static, constant, unchanging
+dynamic, changing, live, variable
+reason, motive, motivation, rationale
+goal, aim, objective, target, purpose
+place, location, spot, site, position
+place, venue, room, hall
+position, rank, standing, place
+area, region, zone, territory
+area, field, domain, sphere
+part, piece, portion, section
+part, component, element, module
+piece, chunk, fragment, segment
+detail, particular, specifics, detailed
+way, method, manner, approach
+way, path, route, road
+method, technique, procedure, process
+approach, strategy, tactic, policy
+kind, type, sort, category
+class, category, kind, type
+amount, quantity, volume, number
+limit, restriction, constraint, bound
+limit, maximum, cap, ceiling, quota
+limit, threshold, cutoff, boundary
+minimum, least, lowest, floor
+maximum, most, highest, peak
+border, boundary, edge, frontier
+edge, margin, rim, side
+order, sequence, succession, ordering
+order, command, instruction, directive
+list, listing, enumeration, roster
+list, catalog, catalogue, directory
+table, grid, matrix, spreadsheet
+row, line, record, entry
+column, field, attribute
+series, sequence, chain, string
+stage, phase, step, milestone
+state, status, condition
+condition, prerequisite, precondition, requirement
+situation, circumstance, case, context
+case, instance, example, occurrence
+example, sample, illustration, instance
+sample, specimen, probe, excerpt
+pattern, template, model, scheme
+model, prototype, mockup, draft
+model, representation, abstraction
+standard, norm, convention, criterion
+criterion, criteria, benchmark, standard
+rule, regulation, policy, law
+rule, principle, guideline, tenet
+principle, foundation, basis, fundamental
+basis, base, foundation, ground
+structure, architecture, organization, construction
+shape, form, figure, outline
+shape, circle, square, triangle, rectangle
+surface, face, exterior, top
+top, summit, peak, head
+bottom, base, foot, underside
+side, flank, edge, lateral
+middle, center, centre, midpoint
+front, forward, ahead, fore
+back, rear, behind, backward
+corner, angle, nook
+direction, heading, course, bearing
+gap, hole, opening, void
+hole, pit, cavity, opening
+space, room, capacity, gap
+problem, issue, trouble, difficulty
+problem, bug, defect, error
+obstacle, barrier, hurdle, blocker
+idea, concept, notion, thought
+opinion, view, viewpoint, belief
+topic, subject, theme, matter
+matter, affair, issue, concern
+thing, object, item, article
+item, unit, element, entry
+fact, evidence, proof, data
+proof, evidence, prove, demonstrate
+information, info, data, knowledge
+knowledge, expertise, wisdom, know
+skill, ability, competence, expertise
+experience, expertise, practice, background
+mistake, error, blunder, slip
+task, job, assignment, chore
+task, ticket, issue, todo
+work, labor, labour, job
+duty, responsibility, obligation, task
+responsible, accountable, owner, responsibility
+effort, exertion, work, endeavor
+project, initiative, undertaking, venture
+event, occasion, happening, incident
+story, tale, narrative, history
+history, past, chronology, historical
+habit, custom, routine, practice
+tradition, custom, heritage, traditional
+advantage, benefit, plus, merit
+disadvantage, drawback, downside, minus
+tradeoff, compromise, balance
+alternative, option, variant, substitute
+variant, version, variation, alternative
+relation, relationship, connection, association
+parent, ancestor, root, super
+child, descendant, subordinate, nested
+hierarchy, tree, nesting, taxonomy
+similar, related, relevant, associated
+relevant, relevance, pertinent, applicable
+collection, album, library, compilation
+gift, present, donation
+donate, donation, contribute, charity
+prize, award, reward, trophy
+reward, bonus, incentive, premium
+punish, punishment, penalty, sanction
+penalty, fine, fee, sanction
+force, violence, coercion, pressure
+fight, battle, combat, conflict
+war, conflict, warfare, battle
+peace, truce, calm, harmony
+enemy, foe, opponent, adversary
+trick, trap, pitfall, gotcha
+quality, grade, excellence, caliber
+property, attribute, characteristic, feature
+feature, capability, function, functionality
+trait, characteristic, quality, feature
+nuance, subtlety, detail
+trend, tendency, direction, drift
+progress, advancement, headway, advance
+summary, overview, digest, abstract
+summary, recap, brief, synopsis
+emphasis, stress, accent, highlight
+highlight, emphasize, emphasise, accentuate
+hint, clue, cue, tooltip
+symbol, sign, icon, glyph
+sign, signal, indication, indicator
+signal, notification, alert, event
+tool, instrument, utility, implement
+equipment, gear, apparatus, hardware
+machine, device, engine, appliance
+device, gadget, apparatus, hardware
+material, substance, matter, stuff
+material, wood, metal, plastic, glass
+metal, iron, steel, copper, aluminum
+gold, silver, platinum, metal
+fabric, cloth, textile, material
+leather, cotton, wool, silk, fabric
+box, container, case, crate
+bag, sack, pouch, backpack
+bottle, jar, flask, vial
+rope, cord, string, cable
+wheel, tire, tyre
+color, colour, hue, shade, tint
+color, colour, red, green, blue, yellow
+color, black, white, gray, grey
+palette, theme, scheme, color
+time, moment, instant, point
+time, hour, clock, timestamp
+time, duration, period, length
+duration, length, span, interval
+period, interval, span, term
+period, cycle, term, era
+deadline, due, cutoff, expiry
+deadline, term, limit, timeout
+timeout, expiry, expiration, limit
+expire, expiration, expiry, ttl
+overdue, late, delayed, outstanding
+late, tardy, belated, delay
+early, premature, ahead, beforehand
+soon, shortly, presently
+now, currently, today, presently
+today, now, daily, day
+after, later, afterwards, subsequently
+always, constantly, continuously, forever
+often, frequently, regularly, commonly
+sometimes, occasionally, periodically
+seldom, rarely, hardly, infrequently
+again, anew, repeatedly
+frequency, rate, interval, regularity
+periodic, recurring, regular, scheduled
+recurring, repeating, repeated, recurrent
+once, single, onetime
+hourly, hour, sixty, minute
+daily, day, everyday, nightly
+weekly, week, fortnight
+monthly, month, calendar
+quarterly, quarter, trimester
+yearly, annual, annually, year
+year, annual, anniversary, birthday
+decade, century, millennium, age
+day, date, calendar
+date, calendar, schedule, day
+second, minute, hour, time
+millisecond, microsecond, second, latency
+morning, dawn, sunrise, breakfast
+noon, midday, lunchtime
+evening, dusk, sunset, twilight
+night, midnight, overnight, nighttime
+weekday, monday, tuesday, wednesday, thursday, friday
+weekend, saturday, sunday
+weekday, workday, working, business
+month, january, february, march, april, may, june
+month, july, august, september, october, november, december
+season, spring, summer, autumn, fall, winter
+season, seasonal, winter, summer
+holiday, vacation, leave
+holiday, christmas, easter, festival
+holiday, weekend, nonworking
+timezone, zone, utc, gmt, offset
+timezone, local, zone, locale
+clock, watch, timer, hour
+clock, skew, drift, sync
+timer, countdown, stopwatch, alarm
+alarm, alert, siren, bell
+schedule, timetable, agenda, calendar
+schedule, cron, scheduler, periodic
+appointment, meeting, booking, reservation
+shift, rota, roster, schedule
+past, bygone, former, history
+future, upcoming, coming, later
+timely, punctual, prompt
+lifetime, lifespan, life, lifecycle
+age, old, birthday, birthdate
+halt, standstill, downtime, outage
+quantity, count, number, amount
+number, figure, digit, numeral
+number, numeric, integer, float
+size, dimension, extent, magnitude
+size, small, medium, large
+scale, magnitude, proportion, size
+scale, scaling, scalability, grow
+total, sum, overall, aggregate
+aggregate, rollup, summarize, summary
+average, mean, median, typical
+median, percentile, quantile, average
+percent, percentage, share, proportion
+ratio, proportion, fraction, rate
+fraction, part, portion, decimal
+double, twice, twofold, duplicate
+triple, threefold, thrice, three
+quarter, fourth, fifteen
+zero, null, nil, none
+one, single, sole
+majority, most, bulk
+minority, few, least
+half, partial, halve
+multiply, multiplication, times, product
+divide, division, quotient, share
+subtract, minus, deduct, subtraction
+round, rounding, truncate, precision
+weight, kilogram, gram, pound, ounce
+weight, mass, heaviness, load
+length, meter, metre, centimeter, foot, inch
+distance, kilometer, kilometre, mile
+volume, liter, litre, gallon, capacity
+unit, measurement, metric, imperial
+temperature, degree, celsius, fahrenheit, heat
+area, square, surface, acre
+capacity, volume, size, throughput
+density, concentration, dense
+level, tier, layer, degree
+level, height, floor
+range, span, scope, interval
+scope, extent, coverage, reach
+coverage, extent, reach, percentage
+overflow, exceed, excess, surpass
+exceed, surpass, outgrow, over
+rank, ranking, position, order
+person, human, individual, people
+people, crowd, public, population
+crowd, audience, mass, mob
+man, male, guy, gentleman
+woman, female, lady
+child, kid, minor, youngster
+baby, infant, newborn, toddler
+teenager, teen, adolescent, youth
+adult, grownup, mature
+parent, mother, father, mom, dad
+child, son, daughter, offspring
+sibling, brother, sister, twin
+grandparent, grandmother, grandfather, grandma, grandpa
+relative, family, kin, relation
+relative, uncle, aunt, cousin, nephew, niece
+spouse, husband, wife, partner
+marriage, wedding, marry, matrimony
+divorce, separation, split
+friend, buddy, pal, companion
+friend, contact, follower, connection
+guest, visitor, anonymous, stranger
+host, organizer, organiser, owner
+neighbor, neighbour, resident
+user, person, member, account
+user, customer, client, consumer
+customer, client, buyer, shopper
+customer, patron, guest, visitor
+buyer, purchaser, shopper, consumer
+seller, vendor, merchant, retailer
+supplier, vendor, provider, distributor
+manufacturer, producer, maker, factory
+employee, worker, staff, personnel
+staff, team, personnel, crew
+employer, company, boss
+boss, manager, chief, supervisor
+manager, administrator, director, head
+leader, head, chief, captain
+colleague, coworker, teammate, peer
+freelancer, contractor, outsourcer
+intern, trainee, apprentice, novice
+beginner, newcomer, novice, newbie
+expert, specialist, professional, guru
+engineer, developer, programmer, coder
+developer, dev, engineer
+designer, artist, illustrator
+writer, author, copywriter, editor
+translator, interpreter, linguist
+tester, qa, quality
+analyst, analysis, analytics, researcher
+maintainer, owner, steward
+administrator, admin, superuser, root
+moderator, moderate, moderation, censor
+operator, dispatcher, agent
+agent, assistant, bot, robot
+stakeholder, sponsor, party, investor
+owner, proprietor, holder, ownership
+member, participant, membership, subscriber
+subscriber, follower, reader
+citizen, resident, national, inhabitant
+driver, chauffeur, courier, operator
+courier, messenger, carrier, deliverer
+cook, chef, kitchen
+waiter, waitress, server, attendant
+cashier, clerk, teller
+guard, security, watchman, warden
+police, cop, officer, sheriff
+firefighter, fireman, fire
+soldier, military, army, troop
+profession, occupation, career, job
+role, function, position, part
+hire, recruit, recruitment, employ
+hire, rent, lease, rental
+dismiss, sack, layoff, dismissal
+onboard, onboarding, introduce, orientation
+interview, candidate, applicant
+player, gamer, participant
+build, compile, compilation, make
+build, artifact, binary, package
+compile, transpile, compiler
+release, publish, ship, launch
+release, version, edition, revision
+deploy, deployment, rollout, release
+deploy, install, provision, setup
+rollout, gradual, staged, canary
+rollback, revert, undo, downgrade
+install, installation, setup, installer
+uninstall, remove, deinstall
+upgrade, update, updating, bump
+downgrade, demote, lower
+test, testing, check, spec
+test, exam, quiz, trial
+mock, stub, fake, dummy
+fixture, sample, seed, data
+regression, regress, breakage
+benchmark, performance, profiling, measure
+profile, profiler, profiling, performance
+bug, defect, fault, glitch
+bug, error, mistake, flaw
+debug, debugging, troubleshoot, diagnose
+diagnose, diagnosis, diagnostics, troubleshoot
+error, failure, fault, exception
+exception, throw, raise, error
+crash, panic, abort, collapse
+hang, freeze, stuck, deadlock
+incident, outage, disruption, emergency
+outage, downtime, unavailable, offline
+postmortem, retrospective, retro, review
+log, logging, journal, record
+log, audit, trail, history
+trace, tracing, span, track
+monitor, monitoring, observability, watch
+monitor, supervise, oversee, surveillance
+metric, measurement, telemetry, statistics
+statistics, stats, analytics, numbers
+dashboard, panel, overview, cockpit
+alert, notification, warning, alarm
+notification, notify, message, push
+cache, caching, buffer, memoize
+invalidate, invalidation, evict, eviction, expire
+buffer, queue, reserve, spool
+storage, store, repository, warehouse
+storage, disk, drive, volume
+disk, drive, ssd, hdd
+memory, ram, heap
+leak, leakage, escape, spill
+database, db, datastore, storage
+database, sql, postgres, mysql, sqlite
+table, relation, schema, entity
+schema, structure, model, definition
+query, select, statement, sql
+index, indexing, catalog, search
+transaction, atomic, commit, transactional
+migration, migrate, upgrade, conversion
+convert, conversion, transform, translate
+transform, transformation, map, mapping
+replica, replication, mirror, copy
+primary, master, leader, main
+secondary, replica, slave, follower
+shard, sharding, partition, partitioning
+partition, segment, division, slice
+backup, snapshot, copy, archive
+backup, restore, recovery, disaster
+network, net, internet, web
+network, wifi, wireless, lan
+internet, online, web, connected
+online, connected, internet, live
+offline, disconnected, unplugged
+connection, connectivity, socket, session
+protocol, http, tcp, udp
+protocol, convention, standard
+api, interface, endpoint, contract
+endpoint, url, route, address
+url, link, address, uri
+link, hyperlink, reference, url
+request, call, query, invocation
+response, answer, reply, result
+webhook, callback, hook
+hook, callback, handler, listener
+event, message, signal, trigger
+publish, emit, broadcast, announce
+subscribe, subscription, listen, follow
+unsubscribe, unfollow, optout
+broker, queue, bus, kafka
+queue, backlog, line, waitlist
+worker, job, background, daemon
+background, async, asynchronous, deferred
+asynchronous, async, nonblocking, promise
+synchronous, sync, blocking
+sync, synchronize, synchronise, synchronization
+poll, polling, refresh, check
+refresh, reload, update, renew
+stream, streaming, flow, feed
+pipeline, workflow, process, flow
+pipeline, ci, continuous, integration
+batch, bulk, mass, lot
+server, host, machine, node
+server, backend, service
+backend, serverside, service
+frontend, client, browser, ui
+client, consumer, caller
+cloud, aws, azure, hosting
+hosting, host, provider, cloud
+hosted, managed, saas, cloud
+container, docker, image, pod
+cluster, kubernetes, fleet, nodes
+virtual, virtualization, vm, emulator
+environment, staging, production, sandbox
+environment, env, surroundings, setting
+production, prod, live
+staging, preproduction, stage, preview
+configuration, config, settings, setup
+setting, option, preference, parameter
+parameter, argument, param, option
+flag, toggle, switch, option
+default, fallback, standard, preset
+fallback, backup, alternative, degrade
+override, overrule, supersede, replace
+supersede, replace, obsolete, successor
+version, revision, variant, release
+compatible, compatibility, interoperable, interoperability
+incompatible, breaking, conflict, mismatch
+integration, integrate, connector, connect
+connector, adapter, plugin, bridge
+adapter, wrapper, bridge, shim
+plugin, extension, addon, module
+extension, suffix, ending, format
+library, package, crate, module
+framework, platform, library, toolkit
+dependency, library, package, requirement
+code, source, program, script
+code, cipher, encode, coding
+program, application, software, app
+app, application, program
+script, macro, automation, scenario
+function, method, routine, procedure
+variable, parameter, constant, value
+constant, literal, fixed, value
+type, typing, datatype, class
+array, vector, list, sequence
+map, dictionary, hashmap, hash
+string, text, characters
+boolean, bool, flag, binary
+null, nil, undefined, empty
+loop, iteration, cycle, repeat
+recursion, recursive, nested
+refactor, refactoring, restructure, rewrite
+rewrite, redesign, rework, overhaul
+clean, lint, linter, formatter
+algorithm, procedure, method, heuristic
+heuristic, rule, thumb, approximation
+concurrency, concurrent, parallel, parallelism
+parallel, multithreaded, thread, simultaneous
+thread, process, fiber, coroutine
+lock, mutex, semaphore, locking
+race, conflict, concurrency, contention
+deadlock, livelock, stuck, blocked
+idempotent, idempotency, repeatable, deduplicate
+deduplicate, duplicate, dedupe, deduplication
+duplicate, copy, clone, double
+clone, fork, copy, replicate
+branch, fork, divergence
+merge, combine, integrate, reconcile
+commit, checkpoint, change, changeset
+diff, difference, delta, change
+delta, increment, change, incremental
+conflict, collision, clash, contradiction
+repository, repo, project
+monorepo, repository, workspace
+review, inspection, feedback, approval
+ticket, issue, request, case
+backlog, todo, queue, pending
+sprint, iteration, cycle
+milestone, checkpoint, landmark, stage
+prototype, poc, demo, experiment
+demo, demonstration, showcase, presentation
+experiment, trial, pilot, ab
+hypothesis, assumption, theory, conjecture
+specification, spec, requirement, definition
+design, blueprint, plan, architecture
+architecture, structure, design, topology
+topology, layout, structure, graph
+graph, chart, plot, diagram
+graph, network, nodes, tree
+service, microservice, daemon, server
+microservice, service, component
+monolith, monolithic, single
+component, module, part, widget
+layer, tier, level, stratum
+interface, contract, boundary, api
+abstraction, abstract, generalization, generic
+encapsulate, encapsulation, wrap, hide
+coupling, dependency, tangle, coupled
+latency, delay, lag, slowness
+throughput, bandwidth, capacity, rate
+bandwidth, traffic, throughput
+traffic, load, visits, requests
+load, burden, pressure, stress
+overload, overwhelm, congestion, saturate
+throttle, limit, ratelimit, slow
+retry, repeat, reattempt, resend
+resilient, resilience, robust, tolerant
+redundant, redundancy, duplicate, spare
+failover, switchover, fallback, standby
+standby, reserve, spare, backup
+optimize, optimise, optimization, improve
+performance, speed, efficiency, throughput
+efficient, efficiency, economical, productive
+waste, wasteful, squander, inefficient
+resource, cpu, memory, asset
+processor, cpu, chip, gpu
+runtime, engine, execution
+interpreter, runtime, vm
+parser, parse, parsing, analyze
+serialize, serialization, marshal, encode
+json, xml, yaml, csv, format
+encode, encoding, charset, unicode
+decode, decrypt, decipher, unpack
+regex, regexp, pattern, expression
+identifier, id, key, uuid
+key, identifier, index, primary
+pointer, reference, link, handle
+gateway, proxy, balancer, router
+proxy, intermediary, relay, middleman
+router, routing, route, switch
+domain, dns, hostname, name
+firewall, filter, block, barrier
+port, socket, endpoint
+port, harbor, harbour, dock
+terminal, console, shell, commandline
+command, cli, instruction
+telemetry, tracking, analytics, metrics
+bootstrap, initialize, init, initialise
+shutdown, stop, terminate, poweroff
+restart, reboot, reset, relaunch
+reset, clear, restore, reinitialize
+hardcode, hardcoded, embedded, fixed
+workaround, hack, kludge, bypass
+debt, legacy, cleanup, technical
+garbage, trash, rubbish, junk, waste
+lifecycle, lifetime, stages
+owner, maintainer, responsible, author
+opensource, free, oss
+license, licence, permit, permission
+ai, ml, model, neural
+embedding, vector, semantic
+training, learning, fitting, model
+prediction, inference, forecast
+llm, gpt, chatbot, model
+prompt, instruction, query, request
+bot, robot, crawler, spider
+crawl, crawler, scrape, spider
+security, protection, secure, safety
+vulnerability, weakness, exploit, hole
+exploit, abuse, attack, misuse
+attack, assault, hack, intrusion
+attacker, hacker, intruder, adversary
+hack, compromise, breach, intrusion
+breach, leak, exposure, disclosure
+malware, virus, trojan, spyware, worm
+ransomware, malware, extortion
+phishing, scam, fraud, spoof
+fraud, scam, cheat, deception
+cheat, deceive, cheating, trick
+abuse, misuse, spam, harassment
+spam, junk, unsolicited, unwanted
+password, passphrase, passcode, pin
+password, credential, secret, login
+credential, token, secret, key
+token, jwt, ticket, credential
+login, signin, authenticate, logon
+login, username, account, nickname
+logout, signout, logoff, exit
+authenticate, authentication, auth, identity
+authorize, authorise, authorization, permission
+permission, access, right, privilege
+permission, consent, approval, authorization
+access, entry, admission, reach
+role, permission, privilege, rbac
+encrypt, encryption, cipher, cryptography
+encryption, tls, ssl, https
+hash, digest, checksum, fingerprint
+checksum, crc, integrity, hash
+integrity, intact, consistency, correctness
+signature, sign, certificate, signed
+certificate, cert, credential, diploma
+fingerprint, biometric, face, touch
+otp, mfa, totp, code
+captcha, challenge, robot, human
+privacy, confidentiality, private, gdpr
+confidential, secret, sensitive, classified
+sensitive, personal, pii, private
+anonymous, anonymity, unnamed, nameless
+anonymize, anonymise, pseudonymize, redact, mask
+redact, censor, blackout, mask
+censorship, ban, censor, suppress
+consent, agreement, permission, optin
+tracking, surveillance, cookie, tracker
+spy, eavesdrop, intercept, snoop
+sandbox, jail, isolation, container
+quarantine, isolate, isolation, separate
+trusted, whitelist, allowlist, approved
+blacklist, blocklist, denylist, ban
+ban, block, suspend, exclude
+suspicious, suspect, doubtful, dubious
+impersonate, impersonation, pretend, spoof
+identity, identification, passport, id
+verify, verification, prove, identification
+interface, ui, gui, screen
+screen, display, monitor
+screen, page, view, window
+window, dialog, popup, modal
+dialog, dialogue, popup, prompt
+page, sheet, leaf
+page, website, site, webpage
+website, site, portal, web
+homepage, landing, main, start
+browser, chrome, firefox, safari
+button, control, knob, key
+button, click, press, tap
+click, tap, press, select
+menu, navigation, dropdown, options
+navigation, navigate, menu, browse
+browse, surf, explore, scroll
+scroll, swipe, slide, pan
+drag, drop, move, reorder
+zoom, magnify, enlarge, scale
+form, questionnaire, application, blank
+field, input, textbox, box
+checkbox, tick, checkmark, toggle
+tick, check, mark
+dropdown, select, combobox, picker
+slider, range, carousel
+tab, page, pane, panel
+panel, sidebar, pane, board
+toolbar, ribbon, bar, menu
+header, heading, title, headline
+footer, bottom, underneath
+banner, advertisement, notice, strip
+toast, snackbar, notification, popup
+tooltip, hint, balloon, popover
+icon, pictogram, symbol, image
+emoji, smiley, emoticon, sticker
+avatar, portrait, userpic, photo
+logo, brand, emblem, mark
+picture, image, photo, illustration
+photo, photograph, snapshot, shot
+screenshot, capture, snapshot, image
+thumbnail, preview, miniature, image
+preview, draft, glimpse, sample
+video, movie, film, clip
+animation, motion, transition, animated
+audio, sound, music, voice
+sound, noise, tone, audio
+music, song, melody, tune
+song, track, tune, playlist
+playback, play, replay, player
+subtitle, caption, transcript
+record, recording, tape, capture
+camera, webcam, lens, photo
+microphone, mic, voice, recording
+speaker, loudspeaker, headphones, audio
+font, typeface, typography, lettering
+bold, italic, underline, style
+style, stylesheet, css, theme
+theme, skin, appearance, look
+appearance, look, style, design
+layout, grid, arrangement, composition
+responsive, adaptive, mobile
+spacing, padding, margin, gap
+contrast, legibility, readability, brightness
+readable, legible, readability, clear
+cursor, pointer, mouse, caret
+keyboard, keypad, key, typing
+shortcut, hotkey, keybinding, accelerator
+focus, highlight, selection, active
+selection, selected, choice, highlighted
+wizard, assistant, step, guide
+tutorial, walkthrough, guide, lesson
+usability, ux, convenient, convenience
+convenient, handy, comfortable, easy
+inconvenient, awkward, clumsy, uncomfortable
+intuitive, obvious, simple, natural
+placeholder, dummy, stub, blank
+loading, spinner, progress, waiting
+skeleton, placeholder, loading
+progress, bar, percentage, completion
+color, colour, paint, dye
+transparent, transparency, clear, opacity
+opaque, opacity, solid
+shade, shadow, dark
+gesture, swipe, pinch, touch
+personalize, personalise, customize, personalization
+undo, revert, back, reverse
+accessibility, accessible, disabled, disability
+disability, impairment, handicap, disabled
+blind, sight, vision, screenreader
+sight, vision, eyesight, seeing
+see, sight, eye, visual
+deaf, deafness, hearing, impaired
+hear, ear, hearing, sound
+colorblind, daltonism, color, blindness
+dyslexia, reading, dyslexic
+wheelchair, mobility, disabled, ramp
+sense, smell, taste, touch, hearing, sight
+smell, odor, odour, scent, aroma
+taste, flavor, flavour, palate
+touch, tactile, haptic, feel
+feel, feeling, sensation, emotion
+emotion, feeling, mood, sentiment
+narrator, screenreader, voiceover, aria
+dictate, dictation, voice, speech
+aloud, spoken, voice, narrate
+computer, pc, laptop, desktop
+laptop, notebook, computer
+phone, smartphone, mobile, telephone, cellphone
+phone, iphone, android, mobile
+tablet, ipad, slate, touchscreen
+mobile, portable, handheld
+television, tv, screen, telly
+printer, print, printing, printout
+scanner, scan, scanning, reader
+barcode, qr, scan, label
+wearable, smartwatch, bracelet, tracker
+sensor, detector, probe, thermometer
+controller, gamepad, joystick, console
+robot, manipulator, automation, machine
+drone, quadcopter, uav, aircraft
+battery, charge, accumulator, power
+charge, recharge, charger, power
+power, electricity, energy, current
+electricity, electric, electrical, voltage
+plug, outlet, socket, connector
+cable, wire, cord, wiring
+antenna, aerial, receiver, signal
+satellite, gps, positioning, location
+bluetooth, wireless, nfc, pairing
+wireless, wifi, radio, cordless
+firmware, embedded, microcode, bios
+iot, smart, device, connected
+system, os, linux, windows, macos
+file, document, attachment
+folder, directory, catalog
+file, folder, path, filename
+path, directory, location, route
+archive, zip, compress, pack
+archive, history, storage, old
+compress, compression, zip, gzip
+unpack, extract, unzip, decompress
+extract, extraction, pull, derive
+upload, send, load, attach
+download, fetch, save, pull
+import, load, ingest, upload
+export, dump, unload, extract
+dump, export, snapshot, backup
+attachment, enclosure, file, attached
+spreadsheet, excel, table, csv
+data, dataset, information, records
+dataset, corpus, data, collection
+record, entry, row, item
+metadata, attributes, properties, tags
+tag, label, category, keyword
+raw, unprocessed, original, crude
+corrupt, corrupted, damaged, broken
+bit, byte, kilobyte, megabyte, gigabyte
+binary, executable, bits
+source, origin, provenance, root
+report, reporting, statement, account
+visualization, visualize, chart, plot
+chart, diagram, histogram, plot
+diagram, scheme, drawing, schematic
+analyze, analyse, analysis, study
+research, study, investigation, investigate
+investigate, probe, explore, examine
+mail, email, letter, post
+email, inbox, mailbox, mail
+mailbox, inbox, postbox
+letter, message, note, correspondence
+message, sms, text, chat
+message, note, notice, memo
+chat, messenger, conversation, talk
+chat, thread, channel, room
+messenger, telegram, whatsapp, slack, chat
+newsletter, mailing, digest, bulletin
+sender, author, originator, from
+recipient, receiver, addressee, destination
+forward, redirect, resend, relay
+redirect, redirection, forward, reroute
+unread, new, unseen
+signature, footer, sign
+announcement, notice, bulletin, news
+news, press, update, headline
+comment, remark, note, annotation
+comment, feedback, review, reply
+feedback, review, opinion, response
+survey, poll, questionnaire, vote
+vote, ballot, poll, election
+call, ring, phone, dial
+call, conference, videocall, meeting
+communicate, communication, contact, talk
+contact, reach, communicate, address
+document, doc, paper, file
+documentation, docs, manual, handbook
+manual, guide, handbook, instructions
+readme, documentation, introduction
+paper, sheet, printed, print
+text, wording, copy, content
+wording, phrase, phrasing, formulation
+word, term, vocabulary, lexicon
+term, terminology, glossary, dictionary
+dictionary, glossary, lexicon, thesaurus
+synonym, equivalent, alias
+alias, nickname, synonym, pseudonym
+language, tongue, speech, lingo
+language, english, french, german, spanish, russian, chinese
+translate, translation, localize, interpret
+localization, localisation, translation, internationalization, locale
+locale, language, region, country
+letter, character, symbol, alphabet
+capital, uppercase, letter
+lowercase, small, letter
+sentence, phrase, clause, statement
+paragraph, passage, section
+chapter, section, part, article
+article, post, paper, publication
+post, publish, entry, publication
+blog, journal, diary, post
+book, volume, publication, textbook
+magazine, journal, periodical, newspaper
+quote, quotation, cite, citation
+reference, citation, mention, link
+footnote, note, remark, endnote
+appendix, supplement, annex, addendum
+contents, toc, index, outline
+draft, sketch, outline, preliminary
+edit, revise, correct, revision
+proofread, spelling, grammar, spellcheck
+typo, misspelling, misprint, spelling
+grammar, syntax, punctuation
+punctuation, comma, period, colon, hyphen, dash
+format, formatting, layout, markup
+markdown, markup, html, formatting
+template, boilerplate, pattern, blank
+note, memo, reminder, jot
+minutes, protocol, notes, transcript
+print, printed, hardcopy, printing
+question, inquiry, enquiry, query
+faq, questions, answers, help
+introduction, preface, foreword, intro
+example, instance, eg
+business, company, enterprise, firm
+company, corporation, organization, firm
+startup, venture, business
+organization, institution, body, agency
+department, division, unit, branch
+branch, office, outlet, subsidiary
+office, workplace, bureau, workspace
+industry, sector, trade, manufacturing
+factory, plant, mill, works
+manufacture, produce, fabricate, manufacturing
+production, output, manufacturing, yield
+market, marketplace, bazaar, exchange
+marketing, promotion, advertising, campaign
+advertisement, ad, advert, commercial
+promote, promotion, advertise, publicity
+brand, trademark, label, make
+audience, target, segment, viewers
+partner, partnership, affiliate, ally
+affiliate, referral, partner, recommend
+competitor, rival, competition, opponent
+negotiate, negotiation, bargain, haggle
+deal, agreement, contract, bargain
+contract, agreement, treaty, pact
+tender, bid, auction, offer
+auction, bid, bidding
+money, cash, funds, currency
+currency, dollar, euro, pound, yen, ruble, yuan
+currency, exchange, rate, conversion
+cash, banknote, coin, bill
+coin, cent, penny, change
+bitcoin, cryptocurrency, crypto, blockchain
+price, cost, rate, charge
+price, tariff, pricing, fee
+cost, expense, expenditure, spending
+cost, expensive, price, budget
+expensive, costly, dear, pricey
+cheap, inexpensive, affordable, low
+free, gratis, complimentary, gratuitous
+discount, rebate, reduction, sale
+discount, coupon, voucher, promo
+loyalty, bonus, points, cashback
+pay, payment, spend, paid
+pay, wage, salary, compensation
+salary, wage, payroll, earnings
+payment, transaction, transfer, remittance
+payment, card, visa, mastercard, paypal
+installment, instalment, partial, payment
+prepay, prepayment, advance, deposit
+deposit, prepayment, advance, escrow
+bill, invoice, receipt, statement
+invoice, billing, bill, charge
+receipt, slip, ticket, proof
+refund, reimbursement, chargeback, return
+compensate, compensation, reimburse, indemnity
+subscription, plan, membership, recurring
+plan, tariff, tier, package
+trial, free, evaluation, demo
+renew, renewal, extend, prolong
+tax, vat, duty, levy
+duty, customs, tariff, tax
+fee, commission, charge, surcharge
+income, revenue, earnings, proceeds
+revenue, sales, turnover, income
+profit, gain, earnings, margin
+profitable, profitability, lucrative, gainful
+loss, deficit, shortfall, damage
+budget, funding, finance, allocation
+finance, financial, monetary, fiscal
+accounting, bookkeeping, ledger, accountant
+ledger, journal, book, register
+bank, banking, lender
+account, wallet, balance
+wallet, purse, account
+loan, credit, borrow, lending
+debt, liability, arrears, owe
+mortgage, loan, housing
+interest, percentage, rate
+invest, investment, investor, fund
+stock, share, equity, securities
+insurance, insure, policy, coverage
+bankrupt, bankruptcy, insolvent, insolvency
+rent, lease, rental, tenancy
+tenant, renter, lodger, lessee
+landlord, lessor, owner
+buy, purchase, acquire, procurement
+sell, sale, vend, trade
+sale, deal, selling, sold
+trade, commerce, exchange, trading
+shop, store, boutique, outlet
+shop, ecommerce, storefront, retail
+supermarket, grocery, store, market
+wholesale, bulk, retail
+order, purchase, booking, buy
+checkout, payment, purchase, till
+cart, basket, trolley, bag
+wishlist, favorites, bookmarks, saved
+goods, product, merchandise, item
+product, good, article, ware
+sku, article, product, code
+assortment, range, catalog, selection
+stock, inventory, supply, reserve
+inventory, stocktaking, count, audit
+warehouse, depot, storehouse, storage
+pallet, crate, container, box
+pack, package, packaging, wrap
+package, parcel, packet, bundle
+parcel, shipment, package, delivery
+shipment, consignment, cargo, delivery
+delivery, shipping, dispatch, courier
+delivery, supply, provision
+cargo, freight, load, goods
+pickup, collection, collect
+return, exchange, refund
+replacement, substitute, exchange, spare
+batch, lot, consignment, series
+serial, number, series
+shortage, deficit, scarcity, lack
+surplus, excess, overstock, remainder
+stockout, unavailable, sold
+replenish, restock, refill, reorder
+refill, replenish, top, fill
+supply, provision, provide, procurement
+logistics, shipping, transportation, supply
+label, sticker, tag, mark
+assemble, assembly, build, mount
+assembly, conveyor, line, production
+conveyor, belt, line
+maintenance, upkeep, servicing, service
+inspection, check, audit, control
+defective, faulty, damaged, reject
+scrap, waste, reject, discard
+tolerance, deviation, allowance, precision
+crane, forklift, hoist, lift
+pump, compressor, valve, pipe
+pipe, tube, hose, duct
+screw, bolt, nut, nail, fastener
+tool, hammer, screwdriver, wrench, drill
+welding, weld, solder, joint
+travel, trip, journey, voyage
+trip, tour, excursion, ride
+tourist, traveler, traveller, passenger
+passenger, rider, commuter, traveler
+tourism, travel, vacation, sightseeing
+transport, transportation, vehicle, transit
+vehicle, car, truck, van, bus, motorcycle
+car, automobile, auto, vehicle
+truck, lorry, van, freight
+taxi, cab, ride, uber
+bus, coach, tram, trolleybus
+train, railway, railroad, rail
+subway, metro, underground, tube
+station, stop, terminal, platform
+bicycle, bike, cycle, scooter
+motorcycle, motorbike, scooter, moped
+plane, airplane, aeroplane, aircraft
+flight, fly, airline, plane
+airport, terminal, airfield, runway
+ship, boat, vessel, ferry
+sail, cruise, voyage, navigate
+drive, ride, driving, steer
+road, street, highway, motorway
+street, avenue, lane, road
+crossroad, intersection, junction, crossing
+bridge, overpass, viaduct, tunnel
+traffic, jam, congestion, gridlock
+parking, park, garage, lot
+garage, workshop, parking
+fuel, gasoline, petrol, diesel, gas
+detour, bypass, diversion, reroute
+route, itinerary, course, direction
+map, atlas, chart, cartography
+address, street, postcode, location
+postcode, zip, zipcode, postal
+coordinates, latitude, longitude, geolocation
+geolocation, gps, location, whereabouts
+hotel, hostel, inn, accommodation
+accommodation, lodging, housing, stay
+book, reserve, booking, reservation
+ticket, pass, fare, boarding
+fare, ticket, price, toll
+seat, chair, place, bench
+luggage, baggage, suitcase, bag
+passport, visa, border, document
+destination, target, endpoint, goal
+delay, late, wait, postponement
+abroad, overseas, foreign, international
+country, nation, state, land
+city, town, municipality, urban
+village, countryside, rural, hamlet
+district, neighborhood, neighbourhood, quarter
+capital, city, metropolis
+europe, european, eu
+america, usa, states, american
+britain, uk, england, british
+continent, europe, asia, africa, america, australia
+health, wellness, wellbeing, fitness
+healthy, well, fit, wholesome
+ill, sick, unwell, illness
+disease, illness, sickness, ailment
+disease, flu, cold, infection
+chronic, longterm, persistent
+infection, infectious, contagious, virus
+epidemic, pandemic, outbreak
+doctor, physician, medic, clinician
+doctor, surgeon, dentist, therapist, pediatrician
+dentist, dental, tooth, teeth
+nurse, caregiver, carer, paramedic
+patient, sick, client
+hospital, clinic, infirmary, ward
+ambulance, emergency, paramedic
+medicine, medication, drug, remedy
+medicine, pill, tablet, capsule
+medical, clinical, healthcare, medicinal
+pharmacy, drugstore, chemist, apothecary
+prescription, recipe, prescribe, rx
+dose, dosage, portion
+treatment, therapy, cure, heal
+cure, heal, recover, remedy
+surgery, operation, surgical, surgeon
+vaccine, vaccination, shot, immunization, jab
+injection, shot, syringe, needle
+symptom, sign, fever, cough
+fever, temperature, chill
+pain, ache, hurt, sore
+headache, migraine, pain
+wound, injury, cut, trauma
+injury, hurt, fracture, trauma
+allergy, allergic, intolerance, allergen
+allergen, nuts, gluten, lactose, allergy
+pregnancy, pregnant, maternity, expecting
+birth, born, newborn, delivery
+death, die, dead, deceased
+body, organism, physique, figure
+body, head, arm, leg, hand, foot
+organ, heart, liver, kidney, lung
+heart, cardiac, pulse, cardiovascular
+blood, bleeding, bleed, bloody
+pulse, heartbeat, heart
+bone, skeleton, joint, fracture
+skin, dermatology, derma, rash
+hair, haircut, hairdresser, barber
+eye, ophthalmologist, glasses, vision
+glasses, spectacles, lens, eyewear
+stress, tension, burnout, strain
+tired, exhausted, fatigue, weary
+mental, psychological, psychology, psyche
+hygiene, sanitation, cleanliness, sanitary
+exercise, workout, training, fitness
+gym, fitness, sport, workout
+sport, football, tennis, basketball, hockey
+football, soccer, ball
+run, jog, sprint, running
+walk, stroll, hike, step
+swim, swimming, pool, dive
+diet, nutrition, eating, regimen
+vegetarian, vegan, meatless, plant
+food, meal, dish, nutrition
+food, nourishment, groceries, provisions
+meal, breakfast, lunch, dinner, supper
+snack, bite, appetizer, treat
+eat, consume, dine, feed
+drink, beverage, sip
+drink, water, juice, tea, coffee, milk
+alcohol, beer, wine, spirits, vodka
+coffee, espresso, cappuccino, latte
+restaurant, cafe, canteen, diner, eatery
+kitchen, cooking, cuisine, cookery
+cook, bake, fry, boil, roast
+recipe, ingredient, formula, cooking
+ingredient, component, constituent, composition
+menu, dishes, card, food
+portion, serving, helping, share
+bread, loaf, bakery, bun
+meat, beef, pork, chicken, lamb
+fish, salmon, seafood, tuna
+fruit, apple, banana, orange, berry
+vegetable, potato, carrot, tomato, onion
+dairy, milk, cheese, yogurt, butter
+dessert, sweet, cake, candy, pastry
+sweet, sugar, sugary, candy
+spice, seasoning, pepper, salt, herb
+spicy, hot, pungent, peppery
+hungry, hunger, starve, appetite
+thirsty, thirst, drink
+fresh, stale, spoiled, rotten
+rot, spoil, decay, perish
+perishable, spoil, shelf, expiry
+refrigerator, fridge, freezer, cooler
+freeze, frozen, ice, frost
+dish, plate, bowl, tableware
+cutlery, fork, knife, spoon
+cup, mug, glass
+pot, pan, saucepan, kettle
+school, college, academy, lyceum
+university, college, institute, faculty
+education, teaching, schooling, learning
+teacher, tutor, instructor, lecturer
+teacher, educator, professor, mentor
+mentor, coach, tutor, adviser
+student, pupil, learner, schoolchild
+student, undergraduate, graduate
+class, lesson, lecture, course
+classroom, class, auditorium, room
+course, curriculum, syllabus, program
+lesson, tutorial, session, class
+homework, assignment, task, exercise
+exam, examination, test, assessment
+grade, mark, score, assessment
+graduate, graduation, diploma, degree
+certificate, diploma, certification, qualification
+textbook, book, manual, workbook
+library, bookshop, reading, books
+science, scientific, scholarly, academic
+subject, mathematics, physics, chemistry, biology, geography
+mathematics, math, maths, arithmetic, algebra
+attendance, presence, attend, absent
+absent, absence, missing, away
+kindergarten, nursery, preschool, daycare
+experiment, laboratory, lab, trial
+home, house, dwelling, residence
+apartment, flat, condo, housing
+building, house, construction, edifice
+construction, build, erect, builder
+room, chamber, bedroom, kitchen, bathroom
+bathroom, toilet, restroom, lavatory, shower
+floor, storey, story, level
+elevator, lift, escalator
+stairs, staircase, steps, ladder
+door, gate, entrance, doorway
+window, pane, glazing
+wall, partition, fence, barrier
+fence, hedge, railing, enclosure
+roof, ceiling, attic, rooftop
+basement, cellar, underground
+yard, courtyard, garden, backyard
+furniture, table, chair, sofa, wardrobe
+sofa, couch, settee, armchair
+bed, mattress, cot, bunk
+cupboard, cabinet, closet, wardrobe
+lamp, light, lighting, bulb
+heating, heater, radiator, boiler, furnace
+cooling, conditioner, ventilation, fan
+thermostat, temperature, climate, heating
+appliance, washer, dishwasher, oven, stove
+stove, oven, cooker, hob
+vacuum, hoover, cleaner, cleaning
+laundry, washing, clothes, linen
+utility, water, gas, electricity
+plumbing, plumber, pipe, leak
+tap, faucet, valve
+repair, renovation, refurbishment, renovate
+decorate, decoration, ornament, decor
+clothes, clothing, garment, apparel, wear
+clothes, shirt, trousers, dress, jacket, skirt
+trousers, pants, jeans
+coat, jacket, overcoat, parka
+sweater, pullover, jumper, cardigan
+shoe, footwear, boot, sneaker
+hat, cap, headgear, helmet
+jewelry, jewellery, ring, necklace, earring
+cosmetics, makeup, lipstick, perfume
+toy, doll, plaything, game
+pet, cat, dog, animal
+dog, puppy, hound
+cat, kitten, feline
+nature, environment, wildlife, natural
+ecology, environment, ecological, green
+animal, beast, creature, mammal
+animal, horse, cow, pig, sheep, goat
+bird, chicken, duck, goose, eagle
+insect, bee, fly, ant, mosquito, bug
+veterinarian, vet, veterinary, animal
+plant, flower, tree, grass, bush
+tree, oak, pine, birch, wood
+forest, wood, woodland, jungle
+flower, bouquet, rose, blossom
+seed, grain, kernel, sow
+grain, wheat, corn, rice, cereal
+farm, agriculture, farming, ranch
+farmer, grower, agricultural, peasant
+harvest, crop, reap, yield
+irrigation, watering, irrigate, sprinkler
+soil, ground, earth, dirt
+field, meadow, pasture, lawn
+mountain, hill, peak, summit
+valley, canyon, gorge, ravine
+river, stream, creek, brook
+lake, pond, reservoir
+sea, ocean, marine, maritime
+beach, shore, coast, seaside
+island, isle, peninsula
+desert, sand, dune
+stone, rock, boulder, pebble
+earth, world, globe, planet
+space, cosmos, universe, outer
+planet, mars, venus, jupiter, saturn
+sun, solar, sunny, sunshine
+moon, lunar, satellite
+star, constellation, stellar
+sky, heaven, air
+weather, climate, forecast, meteorology
+weather, rain, snow, wind, fog
+precipitation, rain, snow, hail
+rain, shower, rainfall, drizzle
+snow, blizzard, snowfall, snowstorm
+ice, frost, frozen, icy
+storm, hurricane, thunderstorm, tempest
+wind, breeze, gale, windy
+fog, mist, haze, foggy
+cloud, cloudy, overcast
+humidity, moisture, dampness, humid
+flood, inundation, deluge, flooding
+drought, dryness, dry
+disaster, catastrophe, calamity
+disaster, earthquake, flood, fire, hurricane
+earthquake, quake, tremor, seismic
+fire, flame, blaze, burn
+smoke, fume, smog
+explosion, explode, blast, burst
+renewable, solar, wind, sustainable
+recycle, recycling, reuse, waste
+party, celebration, feast, festivity
+celebrate, celebration, commemorate, party
+event, concert, festival, conference, exhibition
+conference, congress, forum, symposium
+meeting, gathering, assembly, session
+meeting, call, standup, sync
+concert, gig, performance, show
+performance, show, play, spectacle
+theater, theatre, stage, drama
+cinema, movies, film, theater
+exhibition, exhibit, expo, gallery
+museum, gallery, exhibition
+excursion, tour, sightseeing
+ceremony, ritual, rite, celebration
+birthday, anniversary, jubilee
+funeral, burial, memorial
+speech, talk, lecture, address
+organizer, coordinator, planner
+coordinate, coordination, organize, align
+game, play, gaming, match
+match, game, contest, bout
+tournament, championship, competition, cup
+level, stage, round, mission
+quest, mission, task, objective
+character, hero, protagonist, persona
+monster, enemy, creature, boss
+weapon, sword, gun, bow
+armor, armour, shield, protection
+score, points, result, tally
+leaderboard, ranking, scoreboard, top
+achievement, badge, medal, trophy
+loot, drop, reward, treasure
+life, health, hp, lives
+spawn, respawn, appear, revive
+puzzle, riddle, brainteaser, mystery
+dice, roll, random
+multiplayer, coop, cooperative, together
+lobby, matchmaking, room, waiting
+cheat, hack, exploit, cheater
+hobby, pastime, leisure, recreation
+fun, entertainment, amusement, enjoyment
+law, legislation, statute, act
+legal, lawful, legitimate, juridical
+illegal, unlawful, illicit, criminal
+crime, offense, offence, felony
+criminal, offender, culprit, perpetrator
+theft, steal, robbery, stolen
+thief, robber, burglar
+court, tribunal, justice, judge
+trial, lawsuit, litigation, hearing
+lawyer, attorney, advocate, solicitor
+judge, arbiter, referee, umpire
+sue, lawsuit, litigate, claim
+claim, complaint, demand, dispute
+dispute, disagreement, controversy, arbitration
+verdict, judgment, ruling, sentence
+arrest, detain, detention, custody
+prison, jail, imprisonment
+witness, testimony, testify, observer
+copyright, patent, trademark, intellectual
+regulation, regulatory, directive, compliance
+regulator, authority, watchdog, agency
+government, state, authority, administration
+authority, power, jurisdiction, mandate
+politics, political, policy
+election, vote, campaign, ballot
+liability, responsibility, liable, accountable
+terms, conditions, agreement, tos
+clause, provision, article, paragraph
+valid, effective, legitimate, acceptable
+invalid, void, illegal, malformed
+certify, certification, accredit, attest
+accreditation, certification, recognition
+audit, inspection, review, examination
+freedom, liberty, free
+right, entitlement, privilege, entitled
+heir, inherit, inheritance, legacy
+register, registration, enroll, signup
+register, registry, record, book
+unregister, deregister, unsubscribe
+apply, application, submit, candidate
+retention, retain, keep, storage

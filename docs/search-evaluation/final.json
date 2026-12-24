@@ -1,0 +1,1096 @@
+{
+ "about": "The search after the change, with the same evaluator, corpus and machine, run right after the baseline build.",
+ "sources_sha256": {
+  "crates/lorebook-core/src/search.rs": "42ebf82312ee9220c2b8c1d03d3a6dfeb4f686f69b4a35f3243ef1358a6cef7d",
+  "crates/lorebook-core/src/stems.rs": "8651f8b732cc46e57f16573b5146b60e43b4a9b3e638c4a402d9d5cd06592a55",
+  "crates/lorebook-core/src/store.rs": "b38850e10af1a3d3df62f6870196377fb94d64d4d666bfa17e885b4ffeeb4a25",
+  "crates/lorebook-core/src/schema.rs": "e3d4cf821c7aa70206a9a0cd2824d11a23de85b78f7d8e0e12222b9912a83af9",
+  "crates/lorebook-core/src/lexicon.rs": "b9edcf679cd183bfa034fafd8939cf83439b1e8af4d0d8141bb0c9e3736c067c",
+  "crates/lorebook-core/src/ru_en.txt": "a2f1e1e187c3d5c72800d85f45c226d99b0276f4488d77339152de3b87d54c43",
+  "crates/lorebook-core/src/en_kin.txt": "dd4d3dbfec4760e5f256a6b98c10977c0b915b1ebb65f9e65fa70d7ddcf056ca"
+ },
+ "shortfall": {
+  "goal_met": false,
+  "reasons": "Hit@5 reaches 90% on the development questions and not on the held-out ones (26 of 31 in each language). What is missed are paraphrases: the record says it in words that neither list joins to the question (colour blind and colour as the only signal, a time zone and the clock of the port), or shares one common word with it that many other records have too (night, build). One development question (q58) has a distractor that answers it as well as the expected record; the corpus was frozen, so it stays a miss.",
+  "stopping_point": "The held-out questions were read twice: before and after the list of near English meanings, which the development misses had asked for. The second reading was accepted as final before it was made. A further change could only be aimed at the held-out misses, or needs a language model, which lb does not have.",
+  "earlier_held_out_reading": {
+   "records_hits_at_5": {
+    "ru": 27,
+    "en": 24
+   },
+   "questions": 31
+  }
+ },
+ "result": {
+  "schema": 1,
+  "evaluator_version": 1,
+  "revision": "7a66a6191845cb9732ebc12cad67e25816ebc3ff",
+  "lb_version": "0.1.2",
+  "corpus": {
+   "version": 1,
+   "digest": "0f617b9cec56731fc12be2fa",
+   "records": 1000,
+   "question_pairs": 64
+  },
+  "search": {
+   "limit": 8,
+   "per_record": 2,
+   "language": null
+  },
+  "build": "release",
+  "machine": {
+   "os": "linux",
+   "arch": "x86_64",
+   "threads": 32
+  },
+  "goal_hit_at_5": 0.9,
+  "goal_met": false,
+  "records": {
+   "ru": {
+    "development": {
+     "questions": 33,
+     "hits_at_1": 29,
+     "hits_at_5": 31,
+     "hit_at_1": 0.8787878787878788,
+     "hit_at_5": 0.9393939393939394,
+     "not_first": [
+      "q14",
+      "q42"
+     ],
+     "missed": [
+      {
+       "id": "q22",
+       "question": "что показать если ничего не найдено",
+       "expect": [
+        "d-0891"
+       ],
+       "got": [
+        "d-0712",
+        "d-0828",
+        "d-0615",
+        "d-0033",
+        "d-0034"
+       ]
+      },
+      {
+       "id": "q58",
+       "question": "как часто обновляется расписание партнёров",
+       "expect": [
+        "d-0393"
+       ],
+       "got": [
+        "d-0621",
+        "d-0498",
+        "d-0016",
+        "d-0190",
+        "d-0683"
+       ]
+      }
+     ]
+    },
+    "held_out": {
+     "questions": 31,
+     "hits_at_1": 23,
+     "hits_at_5": 26,
+     "hit_at_1": 0.7419354838709677,
+     "hit_at_5": 0.8387096774193549,
+     "not_first": [
+      "q19",
+      "q24",
+      "q38"
+     ],
+     "missed": [
+      {
+       "id": "q06",
+       "question": "как приложение работает без интернета",
+       "expect": [
+        "d-0617"
+       ],
+       "got": [
+        "d-0752",
+        "d-0223",
+        "d-0289",
+        "d-0315",
+        "d-0396"
+       ]
+      },
+      {
+       "id": "q18",
+       "question": "можно ли присылать уведомления ночью",
+       "expect": [
+        "d-0888"
+       ],
+       "got": [
+        "d-0966",
+        "d-0002",
+        "d-0272",
+        "d-0470",
+        "d-0490"
+       ]
+      },
+      {
+       "id": "q28",
+       "question": "как интерфейс помогает людям с дальтонизмом",
+       "expect": [
+        "d-0311"
+       ],
+       "got": [
+        "spec-ui",
+        "d-0345",
+        "d-0161",
+        "d-0899",
+        "d-0458"
+       ]
+      },
+      {
+       "id": "q52",
+       "question": "в каком часовом поясе считаются отчёты",
+       "expect": [
+        "d-0046"
+       ],
+       "got": [
+        "spec-reports",
+        "d-0837",
+        "d-0302",
+        "d-0377",
+        "d-0431"
+       ]
+      },
+      {
+       "id": "q60",
+       "question": "сколько держится бронь без оплаты",
+       "expect": [
+        "d-0210"
+       ],
+       "got": [
+        "d-0004",
+        "d-0920",
+        "d-0754",
+        "d-0583",
+        "d-0607"
+       ]
+      }
+     ]
+    },
+    "combined": {
+     "questions": 64,
+     "hits_at_1": 52,
+     "hits_at_5": 57,
+     "hit_at_1": 0.8125,
+     "hit_at_5": 0.890625,
+     "not_first": [
+      "q14",
+      "q19",
+      "q24",
+      "q38",
+      "q42"
+     ],
+     "missed": [
+      {
+       "id": "q06",
+       "question": "как приложение работает без интернета",
+       "expect": [
+        "d-0617"
+       ],
+       "got": [
+        "d-0752",
+        "d-0223",
+        "d-0289",
+        "d-0315",
+        "d-0396"
+       ]
+      },
+      {
+       "id": "q18",
+       "question": "можно ли присылать уведомления ночью",
+       "expect": [
+        "d-0888"
+       ],
+       "got": [
+        "d-0966",
+        "d-0002",
+        "d-0272",
+        "d-0470",
+        "d-0490"
+       ]
+      },
+      {
+       "id": "q22",
+       "question": "что показать если ничего не найдено",
+       "expect": [
+        "d-0891"
+       ],
+       "got": [
+        "d-0712",
+        "d-0828",
+        "d-0615",
+        "d-0033",
+        "d-0034"
+       ]
+      },
+      {
+       "id": "q28",
+       "question": "как интерфейс помогает людям с дальтонизмом",
+       "expect": [
+        "d-0311"
+       ],
+       "got": [
+        "spec-ui",
+        "d-0345",
+        "d-0161",
+        "d-0899",
+        "d-0458"
+       ]
+      },
+      {
+       "id": "q52",
+       "question": "в каком часовом поясе считаются отчёты",
+       "expect": [
+        "d-0046"
+       ],
+       "got": [
+        "spec-reports",
+        "d-0837",
+        "d-0302",
+        "d-0377",
+        "d-0431"
+       ]
+      },
+      {
+       "id": "q58",
+       "question": "как часто обновляется расписание партнёров",
+       "expect": [
+        "d-0393"
+       ],
+       "got": [
+        "d-0621",
+        "d-0498",
+        "d-0016",
+        "d-0190",
+        "d-0683"
+       ]
+      },
+      {
+       "id": "q60",
+       "question": "сколько держится бронь без оплаты",
+       "expect": [
+        "d-0210"
+       ],
+       "got": [
+        "d-0004",
+        "d-0920",
+        "d-0754",
+        "d-0583",
+        "d-0607"
+       ]
+      }
+     ]
+    }
+   },
+   "en": {
+    "development": {
+     "questions": 33,
+     "hits_at_1": 30,
+     "hits_at_5": 31,
+     "hit_at_1": 0.9090909090909091,
+     "hit_at_5": 0.9393939393939394,
+     "not_first": [
+      "q63"
+     ],
+     "missed": [
+      {
+       "id": "q22",
+       "question": "what is shown when the search finds nothing",
+       "expect": [
+        "d-0891"
+       ],
+       "got": [
+        "spec-search",
+        "d-0811",
+        "d-0194",
+        "d-0501",
+        "d-0704"
+       ]
+      },
+      {
+       "id": "q42",
+       "question": "what must an alrm contain",
+       "expect": [
+        "d-0134"
+       ],
+       "got": [
+        "d-0217",
+        "d-0405",
+        "d-0578",
+        "d-0801",
+        "d-0896"
+       ]
+      }
+     ]
+    },
+    "held_out": {
+     "questions": 31,
+     "hits_at_1": 21,
+     "hits_at_5": 26,
+     "hit_at_1": 0.6774193548387096,
+     "hit_at_5": 0.8387096774193549,
+     "not_first": [
+      "q05",
+      "q24",
+      "q34",
+      "q36",
+      "q62"
+     ],
+     "missed": [
+      {
+       "id": "q06",
+       "question": "what does the app do with edits when there is no internet",
+       "expect": [
+        "d-0617"
+       ],
+       "got": [
+        "d-0289",
+        "d-0315",
+        "d-0396",
+        "d-0671",
+        "d-0752"
+       ]
+      },
+      {
+       "id": "q18",
+       "question": "may we notify people at night",
+       "expect": [
+        "d-0888"
+       ],
+       "got": [
+        "d-0966",
+        "spec-notify",
+        "d-0002",
+        "d-0272",
+        "d-0470"
+       ]
+      },
+      {
+       "id": "q28",
+       "question": "support for colour blind people",
+       "expect": [
+        "d-0311"
+       ],
+       "got": [
+        "d-0791",
+        "d-0448",
+        "d-0720",
+        "d-0415",
+        "d-0553"
+       ]
+      },
+      {
+       "id": "q38",
+       "question": "how long may a build take",
+       "expect": [
+        "d-0448"
+       ],
+       "got": [
+        "d-0922",
+        "d-0023",
+        "d-0042",
+        "d-0332",
+        "d-0346"
+       ]
+      },
+      {
+       "id": "q52",
+       "question": "which time zone do reports use",
+       "expect": [
+        "d-0046"
+       ],
+       "got": [
+        "d-0424",
+        "d-0212",
+        "d-0377",
+        "d-0051",
+        "d-0556"
+       ]
+      }
+     ]
+    },
+    "combined": {
+     "questions": 64,
+     "hits_at_1": 51,
+     "hits_at_5": 57,
+     "hit_at_1": 0.796875,
+     "hit_at_5": 0.890625,
+     "not_first": [
+      "q05",
+      "q24",
+      "q34",
+      "q36",
+      "q62",
+      "q63"
+     ],
+     "missed": [
+      {
+       "id": "q06",
+       "question": "what does the app do with edits when there is no internet",
+       "expect": [
+        "d-0617"
+       ],
+       "got": [
+        "d-0289",
+        "d-0315",
+        "d-0396",
+        "d-0671",
+        "d-0752"
+       ]
+      },
+      {
+       "id": "q18",
+       "question": "may we notify people at night",
+       "expect": [
+        "d-0888"
+       ],
+       "got": [
+        "d-0966",
+        "spec-notify",
+        "d-0002",
+        "d-0272",
+        "d-0470"
+       ]
+      },
+      {
+       "id": "q22",
+       "question": "what is shown when the search finds nothing",
+       "expect": [
+        "d-0891"
+       ],
+       "got": [
+        "spec-search",
+        "d-0811",
+        "d-0194",
+        "d-0501",
+        "d-0704"
+       ]
+      },
+      {
+       "id": "q28",
+       "question": "support for colour blind people",
+       "expect": [
+        "d-0311"
+       ],
+       "got": [
+        "d-0791",
+        "d-0448",
+        "d-0720",
+        "d-0415",
+        "d-0553"
+       ]
+      },
+      {
+       "id": "q38",
+       "question": "how long may a build take",
+       "expect": [
+        "d-0448"
+       ],
+       "got": [
+        "d-0922",
+        "d-0023",
+        "d-0042",
+        "d-0332",
+        "d-0346"
+       ]
+      },
+      {
+       "id": "q42",
+       "question": "what must an alrm contain",
+       "expect": [
+        "d-0134"
+       ],
+       "got": [
+        "d-0217",
+        "d-0405",
+        "d-0578",
+        "d-0801",
+        "d-0896"
+       ]
+      },
+      {
+       "id": "q52",
+       "question": "which time zone do reports use",
+       "expect": [
+        "d-0046"
+       ],
+       "got": [
+        "d-0424",
+        "d-0212",
+        "d-0377",
+        "d-0051",
+        "d-0556"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "shown": {
+   "ru": {
+    "development": {
+     "questions": 33,
+     "hits_at_1": 29,
+     "hits_at_5": 30,
+     "hit_at_1": 0.8787878787878788,
+     "hit_at_5": 0.9090909090909091,
+     "not_first": [
+      "q14"
+     ],
+     "missed": [
+      {
+       "id": "q22",
+       "question": "что показать если ничего не найдено",
+       "expect": [
+        "d-0891"
+       ],
+       "got": [
+        "d-0712",
+        "d-0828",
+        "d-0615",
+        "d-0033",
+        "d-0034"
+       ]
+      },
+      {
+       "id": "q42",
+       "question": "что должно быть в аварийном сигналле",
+       "expect": [
+        "d-0134"
+       ],
+       "got": [
+        "spec-logs",
+        "spec-logs",
+        "d-0052",
+        "d-0175",
+        "d-0356"
+       ]
+      },
+      {
+       "id": "q58",
+       "question": "как часто обновляется расписание партнёров",
+       "expect": [
+        "d-0393"
+       ],
+       "got": [
+        "d-0621",
+        "d-0621",
+        "d-0498",
+        "d-0016",
+        "d-0190"
+       ]
+      }
+     ]
+    },
+    "held_out": {
+     "questions": 31,
+     "hits_at_1": 23,
+     "hits_at_5": 26,
+     "hit_at_1": 0.7419354838709677,
+     "hit_at_5": 0.8387096774193549,
+     "not_first": [
+      "q19",
+      "q24",
+      "q38"
+     ],
+     "missed": [
+      {
+       "id": "q06",
+       "question": "как приложение работает без интернета",
+       "expect": [
+        "d-0617"
+       ],
+       "got": [
+        "d-0752",
+        "d-0752",
+        "d-0223",
+        "d-0289",
+        "d-0315"
+       ]
+      },
+      {
+       "id": "q18",
+       "question": "можно ли присылать уведомления ночью",
+       "expect": [
+        "d-0888"
+       ],
+       "got": [
+        "d-0966",
+        "d-0002",
+        "d-0272",
+        "d-0470",
+        "d-0490"
+       ]
+      },
+      {
+       "id": "q28",
+       "question": "как интерфейс помогает людям с дальтонизмом",
+       "expect": [
+        "d-0311"
+       ],
+       "got": [
+        "spec-ui",
+        "d-0345",
+        "d-0345",
+        "spec-ui",
+        "d-0161"
+       ]
+      },
+      {
+       "id": "q52",
+       "question": "в каком часовом поясе считаются отчёты",
+       "expect": [
+        "d-0046"
+       ],
+       "got": [
+        "spec-reports",
+        "spec-reports",
+        "d-0837",
+        "d-0302",
+        "d-0377"
+       ]
+      },
+      {
+       "id": "q60",
+       "question": "сколько держится бронь без оплаты",
+       "expect": [
+        "d-0210"
+       ],
+       "got": [
+        "d-0004",
+        "d-0920",
+        "d-0754",
+        "d-0583",
+        "d-0607"
+       ]
+      }
+     ]
+    },
+    "combined": {
+     "questions": 64,
+     "hits_at_1": 52,
+     "hits_at_5": 56,
+     "hit_at_1": 0.8125,
+     "hit_at_5": 0.875,
+     "not_first": [
+      "q14",
+      "q19",
+      "q24",
+      "q38"
+     ],
+     "missed": [
+      {
+       "id": "q06",
+       "question": "как приложение работает без интернета",
+       "expect": [
+        "d-0617"
+       ],
+       "got": [
+        "d-0752",
+        "d-0752",
+        "d-0223",
+        "d-0289",
+        "d-0315"
+       ]
+      },
+      {
+       "id": "q18",
+       "question": "можно ли присылать уведомления ночью",
+       "expect": [
+        "d-0888"
+       ],
+       "got": [
+        "d-0966",
+        "d-0002",
+        "d-0272",
+        "d-0470",
+        "d-0490"
+       ]
+      },
+      {
+       "id": "q22",
+       "question": "что показать если ничего не найдено",
+       "expect": [
+        "d-0891"
+       ],
+       "got": [
+        "d-0712",
+        "d-0828",
+        "d-0615",
+        "d-0033",
+        "d-0034"
+       ]
+      },
+      {
+       "id": "q28",
+       "question": "как интерфейс помогает людям с дальтонизмом",
+       "expect": [
+        "d-0311"
+       ],
+       "got": [
+        "spec-ui",
+        "d-0345",
+        "d-0345",
+        "spec-ui",
+        "d-0161"
+       ]
+      },
+      {
+       "id": "q42",
+       "question": "что должно быть в аварийном сигналле",
+       "expect": [
+        "d-0134"
+       ],
+       "got": [
+        "spec-logs",
+        "spec-logs",
+        "d-0052",
+        "d-0175",
+        "d-0356"
+       ]
+      },
+      {
+       "id": "q52",
+       "question": "в каком часовом поясе считаются отчёты",
+       "expect": [
+        "d-0046"
+       ],
+       "got": [
+        "spec-reports",
+        "spec-reports",
+        "d-0837",
+        "d-0302",
+        "d-0377"
+       ]
+      },
+      {
+       "id": "q58",
+       "question": "как часто обновляется расписание партнёров",
+       "expect": [
+        "d-0393"
+       ],
+       "got": [
+        "d-0621",
+        "d-0621",
+        "d-0498",
+        "d-0016",
+        "d-0190"
+       ]
+      },
+      {
+       "id": "q60",
+       "question": "сколько держится бронь без оплаты",
+       "expect": [
+        "d-0210"
+       ],
+       "got": [
+        "d-0004",
+        "d-0920",
+        "d-0754",
+        "d-0583",
+        "d-0607"
+       ]
+      }
+     ]
+    }
+   },
+   "en": {
+    "development": {
+     "questions": 33,
+     "hits_at_1": 30,
+     "hits_at_5": 31,
+     "hit_at_1": 0.9090909090909091,
+     "hit_at_5": 0.9393939393939394,
+     "not_first": [
+      "q63"
+     ],
+     "missed": [
+      {
+       "id": "q22",
+       "question": "what is shown when the search finds nothing",
+       "expect": [
+        "d-0891"
+       ],
+       "got": [
+        "spec-search",
+        "spec-search",
+        "d-0811",
+        "d-0811",
+        "d-0194"
+       ]
+      },
+      {
+       "id": "q42",
+       "question": "what must an alrm contain",
+       "expect": [
+        "d-0134"
+       ],
+       "got": [
+        "d-0217",
+        "d-0405",
+        "d-0578",
+        "d-0801",
+        "d-0896"
+       ]
+      }
+     ]
+    },
+    "held_out": {
+     "questions": 31,
+     "hits_at_1": 21,
+     "hits_at_5": 26,
+     "hit_at_1": 0.6774193548387096,
+     "hit_at_5": 0.8387096774193549,
+     "not_first": [
+      "q05",
+      "q24",
+      "q34",
+      "q36",
+      "q62"
+     ],
+     "missed": [
+      {
+       "id": "q06",
+       "question": "what does the app do with edits when there is no internet",
+       "expect": [
+        "d-0617"
+       ],
+       "got": [
+        "d-0289",
+        "d-0315",
+        "d-0396",
+        "d-0671",
+        "d-0752"
+       ]
+      },
+      {
+       "id": "q18",
+       "question": "may we notify people at night",
+       "expect": [
+        "d-0888"
+       ],
+       "got": [
+        "d-0966",
+        "d-0966",
+        "spec-notify",
+        "spec-notify",
+        "d-0002"
+       ]
+      },
+      {
+       "id": "q28",
+       "question": "support for colour blind people",
+       "expect": [
+        "d-0311"
+       ],
+       "got": [
+        "d-0791",
+        "d-0791",
+        "d-0448",
+        "d-0720",
+        "d-0415"
+       ]
+      },
+      {
+       "id": "q38",
+       "question": "how long may a build take",
+       "expect": [
+        "d-0448"
+       ],
+       "got": [
+        "d-0922",
+        "d-0922",
+        "d-0023",
+        "d-0042",
+        "d-0332"
+       ]
+      },
+      {
+       "id": "q52",
+       "question": "which time zone do reports use",
+       "expect": [
+        "d-0046"
+       ],
+       "got": [
+        "d-0424",
+        "d-0424",
+        "d-0212",
+        "d-0377",
+        "d-0051"
+       ]
+      }
+     ]
+    },
+    "combined": {
+     "questions": 64,
+     "hits_at_1": 51,
+     "hits_at_5": 57,
+     "hit_at_1": 0.796875,
+     "hit_at_5": 0.890625,
+     "not_first": [
+      "q05",
+      "q24",
+      "q34",
+      "q36",
+      "q62",
+      "q63"
+     ],
+     "missed": [
+      {
+       "id": "q06",
+       "question": "what does the app do with edits when there is no internet",
+       "expect": [
+        "d-0617"
+       ],
+       "got": [
+        "d-0289",
+        "d-0315",
+        "d-0396",
+        "d-0671",
+        "d-0752"
+       ]
+      },
+      {
+       "id": "q18",
+       "question": "may we notify people at night",
+       "expect": [
+        "d-0888"
+       ],
+       "got": [
+        "d-0966",
+        "d-0966",
+        "spec-notify",
+        "spec-notify",
+        "d-0002"
+       ]
+      },
+      {
+       "id": "q22",
+       "question": "what is shown when the search finds nothing",
+       "expect": [
+        "d-0891"
+       ],
+       "got": [
+        "spec-search",
+        "spec-search",
+        "d-0811",
+        "d-0811",
+        "d-0194"
+       ]
+      },
+      {
+       "id": "q28",
+       "question": "support for colour blind people",
+       "expect": [
+        "d-0311"
+       ],
+       "got": [
+        "d-0791",
+        "d-0791",
+        "d-0448",
+        "d-0720",
+        "d-0415"
+       ]
+      },
+      {
+       "id": "q38",
+       "question": "how long may a build take",
+       "expect": [
+        "d-0448"
+       ],
+       "got": [
+        "d-0922",
+        "d-0922",
+        "d-0023",
+        "d-0042",
+        "d-0332"
+       ]
+      },
+      {
+       "id": "q42",
+       "question": "what must an alrm contain",
+       "expect": [
+        "d-0134"
+       ],
+       "got": [
+        "d-0217",
+        "d-0405",
+        "d-0578",
+        "d-0801",
+        "d-0896"
+       ]
+      },
+      {
+       "id": "q52",
+       "question": "which time zone do reports use",
+       "expect": [
+        "d-0046"
+       ],
+       "got": [
+        "d-0424",
+        "d-0424",
+        "d-0212",
+        "d-0377",
+        "d-0051"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "budget_ms": 300.0,
+  "times": {
+   "first_russian_answer": {
+    "samples": 12,
+    "p50_ms": 23.114,
+    "p95_ms": 27.987,
+    "max_ms": 27.987
+   },
+   "first_russian_answers_hit_at_5": 11,
+   "repeated_russian_answers": {
+    "samples": 64,
+    "p50_ms": 22.642,
+    "p95_ms": 26.603,
+    "max_ms": 31.274
+   },
+   "repeated_english_answers": {
+    "samples": 64,
+    "p50_ms": 16.449,
+    "p95_ms": 20.924,
+    "max_ms": 22.257
+   },
+   "library_open_ms": 0.243,
+   "library_first_russian_call_ms": 7.087,
+   "library_russian_calls": {
+    "samples": 64,
+    "p50_ms": 5.525,
+    "p95_ms": 9.527,
+    "max_ms": 12.645
+   },
+   "library_english_calls": {
+    "samples": 64,
+    "p50_ms": 5.425,
+    "p95_ms": 9.305,
+    "max_ms": 10.725
+   },
+   "index_preparation": {
+    "samples": 3,
+    "p50_ms": 158.616,
+    "p95_ms": 166.174,
+    "max_ms": 166.174
+   },
+   "first_answer_of_an_old_store": {
+    "samples": 3,
+    "p50_ms": 94.654,
+    "p95_ms": 98.899,
+    "max_ms": 98.899
+   }
+  },
+  "problems": []
+ }
+}

@@ -7,6 +7,7 @@ mod fail;
 mod git_cmd;
 mod out;
 mod refs_cmd;
+mod search_eval;
 
 use std::path::PathBuf;
 
@@ -92,7 +93,8 @@ pub enum Cmd {
         #[arg(long)]
         full: bool,
     },
-    /// Search chunks: every word by prefix or stem, the best chunks first.
+    /// Search chunks: by word, word form or near spelling, chunks with every word first. A
+    /// Russian question finds English records too, with no model and no network.
     Search {
         #[arg(required = true)]
         words: Vec<String>,
@@ -100,7 +102,7 @@ pub enum Cmd {
         kind: Option<String>,
         #[arg(long)]
         area: Vec<String>,
-        /// Replaced records too.
+        /// Replaced records too, after the active ones.
         #[arg(long)]
         all: bool,
         #[arg(long, default_value_t = 8)]
@@ -108,6 +110,22 @@ pub enum Cmd {
         /// Search other branches' pending versions instead (keys come back as branch:KEY).
         #[arg(long)]
         pending: bool,
+    },
+    /// Measure search on a bundled invented memory: how often the right record is first and
+    /// among the first five, for Russian and English questions. Never opens the memory here.
+    SearchEval {
+        /// Measure times too, with fresh lb processes (use a release build).
+        #[arg(long)]
+        timings: bool,
+        /// Fail (exit 4) below the committed floors, or over the time budget with --timings.
+        #[arg(long)]
+        check: bool,
+        /// The budget of a first Russian answer; it can only be made stricter.
+        #[arg(long, value_name = "MS", default_value_t = lorebook_core::search_eval::FIRST_ANSWER_BUDGET_MS)]
+        budget_ms: f64,
+        /// The source revision to write into the result.
+        #[arg(long)]
+        revision: Option<String>,
     },
     /// What to know before work: the specs of the areas of these files, the closest
     /// decisions and chunks found for --query, inside --budget tokens.

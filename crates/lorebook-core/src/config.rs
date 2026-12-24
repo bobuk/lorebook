@@ -38,8 +38,9 @@ pub struct Config {
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Default)]
 #[serde(deny_unknown_fields)]
 pub struct SearchCfg {
-    /// The language of words that are not ASCII (a name or a code, such as "ru"); their
-    /// stems are lower-case words when missing.
+    /// The language of words that are neither ASCII nor Cyrillic (a name or a code, such as
+    /// "de"); their stems are lower-case words when missing. Cyrillic words always take
+    /// Russian stems.
     #[serde(default)]
     pub language: Option<String>,
 }

@@ -5,6 +5,10 @@
 //! is one deterministic text file per record and area (decision 18): it carries the memory
 //! through git, and [`Store::sync`] loads it back when git changed it.
 //!
+//! [`Store::search`], [`Store::search_records`] and [`search_many`] rank in one way. A Russian
+//! query finds English records by word lists that come with the library, with no model and no
+//! network; [`Query::also`] takes a translation the caller has. [`search_eval`] measures them.
+//!
 //! Two records that contradict each other are linked by a conflict
 //! ([`Store::add_conflict`]): one versioned record per pair, open while both sides are
 //! active and nobody explained it ([`Store::resolve_conflict`]). [`Store::context`] puts a
@@ -30,12 +34,14 @@ mod host;
 mod import;
 mod landed;
 mod lessons;
+mod lexicon;
 mod model;
 mod pending;
 mod refs;
 mod renumber;
 mod schema;
 mod search;
+pub mod search_eval;
 mod stems;
 mod store;
 mod tokens;

@@ -10,11 +10,12 @@ The memory of this project lives in a SQLite store and is exported to .lorebook/
 ## Read
 
 - `lb context <paths…> [--query "<topic>"] [--budget 1500]`: what to know before touching these files: the specs of their areas, the closest decisions, chunks found for the query. It never goes over the budget; "Did not fit" lists addresses you can `lb show`.
-- `lb search <words…> [--kind decision] [--area a] [--all]`: chunks by word or word form; `--all` adds replaced records, `--pending` searches other branches.
+- `lb search <words…> [--kind decision] [--area a] [--all]`: chunks by word, word form or near spelling. Ask in English or in Russian: a Russian question finds English records by itself. When nothing fits, try the words the record would use. `--all` adds replaced records after the active ones, `--pending` searches other branches.
 - `lb show KEY` (short part and chunk list), `lb show KEY#n` (one chunk), `lb show KEY --full`.
 - `lb area`, `lb area show <area>`, `lb list [--kind] [--area]`.
 - `lb refs for <path>`: every decision, other record and area linked to a file or folder, directly or through an area (`--all` adds replaced ones). `lb refs files KEY` or `lb refs files area:<area>`: its files, and its lost links with the reason.
 - `lb history KEY`, `lb stale` (records whose linked code changed, was renamed or went away after them).
+- `lb search-eval`: how well search works, measured on an invented memory (never this one); only when somebody asks about search itself.
 
 ## Write
 

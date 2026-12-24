@@ -29,6 +29,10 @@ jobs:
       - run: cargo test --workspace --no-fail-fast
         env:
           GIT_CONFIG_GLOBAL: /dev/null # what lb does must not depend on a user's git config
+      # The first Russian answer within 300 ms and the search floors, on the release build.
+      - run: cargo test --release -p lorebook --test search_eval
+        env:
+          GIT_CONFIG_GLOBAL: /dev/null
       - run: cargo run -q -p lorebook -- check
 
   msrv:
