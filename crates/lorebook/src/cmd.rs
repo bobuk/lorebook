@@ -323,7 +323,9 @@ pub fn run(cli: Cli) -> Result<()> {
             let inc = includes(&c)?;
             let others: Vec<(&str, &Store)> = inc.iter().map(|(n, s)| (n.as_str(), s)).collect();
             let co = Checkout::open(&c.repo, &c.cfg);
-            let ctx = c.store.context_in(
+            // The commands in the answer are for the folder this one runs in.
+            let folder = repo_relative(&c.repo, &cwd, Path::new(".")).unwrap_or_default();
+            let ctx = c.store.context_from(
                 &Ask {
                     paths: rel,
                     areas: area,
@@ -333,8 +335,9 @@ pub fn run(cli: Cli) -> Result<()> {
                 },
                 &others,
                 Some(&co),
+                &folder,
             )?;
-            o.print(&json!(ctx), &ctx.render());
+            o.whole(&json!(ctx), &ctx.render());
             Ok(())
         }
         Cmd::List { kind, area, all } => {

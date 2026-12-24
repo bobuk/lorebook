@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- `lb context` chooses by one ranking inside a strict budget: what the files and the query both lead to, then direct links
+  and strong matches, then the rest. It takes chunks from the middle of a spec and passes over one that is too long. Before,
+  the beginning of the specs filled up to 60% of the budget.
+- The default budget is 4000 tokens (it was 1500), also for `--budget 0` and `Ask::budget` 0. It counts the whole text.
+- The sections `Mandatory rules` and `Обязательные правила` of an area spec are in every context of the area and of the
+  areas inside it. When they, the notices of their conflicts and the headings do not fit, `lb context` ends with exit 6 and
+  names the smallest budget that works (`minimum_budget` with `--json`); it prints no part of a context.
+- A spec bullet and a decision that differ only in markup, spaces or links to records are shown once.
+- "Did not fit" has a line with `lb show KEY#n` for each chunk that is left out, the closest first, or their number and
+  the `lb context … --json` command that lists them all. `--decisions` now limits every decision of this memory, also those
+  found by `--query`.
+- `lb context --json`: `omissions` (address, title, heading, tokens, cause, command) replaces `left_out`; `listed` and
+  `request` are new, and a piece has `kind`, `mandatory` and `same_as`.
+- lorebook-core: `Error::Budget`, `Omission`, `LeftOut`, `DEFAULT_BUDGET`, `DEFAULT_DECISIONS` and `Store::context_from`;
+  `Context` and `Piece` have the fields above, so code that builds them or matches every `Error` changes.
+- `context_quality` measures the records a context brings for invented tasks, before and after (docs/context-evaluation.md).
 - `lb import` shows what AGENTS.md, CLAUDE.md and the decision records of a project (`adr/`, `docs/adr/`, `decisions/`,
   `docs/decisions/`) could become in memory: decisions, lessons and areas, each with its source, and the texts it cannot
   decide on with the reason. It writes nothing. Before, `lb import` alone was an error.

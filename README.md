@@ -31,7 +31,7 @@ lb add --area train --title "Deploy only from main" --text "No deploys from bran
 ## What agents do
 
 ```sh
-lb context src/train/land.rs --query "deploy"   # before work: area specs, closest decisions, within a token budget
+lb context src/train/land.rs --query "deploy"   # before work: mandatory rules, closest specs and decisions, in 4000 tokens
 lb search deploy branches                       # chunks by word, word form or near spelling
 lb search "можно ли деплоить в пятницу"         # a Russian question finds English records
 lb show d-0001          # the short part and its chunks;  lb show d-0001#2  is one chunk
@@ -39,6 +39,30 @@ lb add --area train --title "…" --text "…" --replaces d-0001
 lb edit spec-train --base <version> --file -    # the area spec: bullets that end with their decisions
 lb check                                        # before finishing: the export is what lb wrote, links and limits hold
 ```
+
+### What `lb context` gives
+
+`lb context` takes files, `--area`, `--query` or all of them, and prints at most `--budget` tokens: 4000 by default, and
+for `--budget 0`. The budget is that of the whole text (o200k_base), with the headings and the list of what is left out.
+With `--json` the same text is counted; the JSON around it is not.
+
+- **Mandatory rules.** A section of an area spec with the heading `Mandatory rules` or `Обязательные правила`, up to the
+  next heading, is in every context of that area and of the areas inside it. Keep these sections short. All other
+  sections compete for the rest.
+- **The order.** First what both the files and the query lead to, then decisions that link to the files, then strong
+  matches of the query elsewhere, then the rest: other matches, the newest decisions of the areas, the rest of their
+  specs. Deeper areas and newer decisions win a tie. A chunk that is too long for the rest of the budget is passed over,
+  and the next one is tried. `--decisions` (5) limits the decisions of this memory.
+- **Nothing twice.** When a spec bullet and a decision differ only in markup, spaces or links to records, the text is there
+  once, as the decision. In a mandatory section the rule stays, with the address of the decision: `[= d-0001#1]`.
+- **Did not fit** lists what matched and is left out, the closest first, each with its command `lb show KEY#n`. When the
+  list is long, its last line has the number of the others and the command that gives them all: the same ask with
+  `--json`, where they are under `omissions`. Run the commands in the folder where you ran `lb context`, with the same `-C`.
+- **A budget that is too small** for the mandatory rules, the notices of their conflicts and the headings is refused, with
+  exit 6 and no part of a context. The message names the smallest budget that works (`minimum_budget` with `--json`):
+  repeat with it.
+
+[docs/context-evaluation.md](docs/context-evaluation.md) measures how much of what a task needs is there.
 
 Branches carry their pending memory in their export. `lb status` shows it, `lb renumber` moves a branch's new
 records off numbers main took, `lb pending` and `lb search --pending` show other branches', `lb stale` lists
@@ -102,7 +126,7 @@ and the state. Adding the pair again changes nothing: the first link and its rea
   next to the counts `errors` and `warnings`.
 - **Context.** `lb context` shows a record only together with its open conflicts: the other key, a short reason and the
   `lb show` commands. They count toward `--budget`; when a record and its conflicts do not fit together, the record is
-  left out and listed under "Did not fit". The short part of the other side is added when there is room. `--json` lists
+  left out and is among those that did not fit ("Did not fit"). The short part of the other side is added when there is room. `--json` lists
   the conflicts under `conflicts`.
 - **Merges.** Different conflicts merge by themselves. When two branches link the same pair with different reasons, or
   both explain one conflict, git leaves conflict markers in `.lorebook/conflicts/` and lb refuses to load the memory:
@@ -175,6 +199,17 @@ let files = store.refs_files(&co, "area:train")?;
 let list = store.suggest_refs(&co, &[])?;
 let chosen: Vec<Suggestion> = list.suggestions.into_iter().filter(|s| wanted(s)).collect();
 let done = store.apply_refs(&co, &chosen, &by, false)?; // then write the export files of done.touched
+```
+
+`context_in` gives the text for an agent with its exact tokens, or the budget that would be enough:
+
+```rust
+let ask = Ask { paths, query, budget: 0, ..Ask::default() };   // 0: DEFAULT_BUDGET, 4000 tokens
+match store.context_in(&ask, &included, Some(&co)) {
+    Ok(ctx) => give(ctx.render(), ctx.omissions),              // every omission, with its command
+    Err(Error::Budget { minimum, .. }) => ask_again(minimum),
+    Err(e) => return Err(e),
+}
 ```
 
 The import of documents takes its input from the caller too: `preview_import` and `check_import` open and write nothing.

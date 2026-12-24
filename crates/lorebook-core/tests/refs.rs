@@ -756,13 +756,11 @@ fn consumers_share_link_semantics() {
     r.add(new("", "Of the file", "The file says so.", &["big/x.rs"]));
     let got = r.store.context_in(&ask("big/x.rs", 400), &[], Some(&r.co())).unwrap();
     assert!(got.tokens <= 400 && count(&got.render()) <= 400);
-    let spec: usize = got
-        .pieces
-        .iter()
-        .filter(|p| p.reason == Reason::Spec)
-        .map(|p| p.tokens)
-        .sum();
-    assert!(spec > 0 && spec <= 240, "the specs keep to 60%: {spec}");
+    let spec = got.pieces.iter().filter(|p| p.reason == Reason::Spec).count();
+    assert!(
+        spec > 0 && !got.omissions.is_empty(),
+        "a part of the spec, and what is left out"
+    );
     let decisions: Vec<_> = got
         .pieces
         .iter()

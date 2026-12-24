@@ -18,6 +18,15 @@ impl Out {
         }
     }
 
+    /// A text that is printed as it is: its tokens are counted to the last line end.
+    pub fn whole(&self, json: &Value, text: &str) {
+        if self.json {
+            println!("{json}");
+        } else {
+            print!("{text}");
+        }
+    }
+
     /// The result of a write.
     pub fn done(&self, json: &Value, text: &str) {
         self.print(json, text)

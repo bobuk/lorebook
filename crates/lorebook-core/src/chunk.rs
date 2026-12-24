@@ -133,6 +133,18 @@ pub(crate) fn lead(body: &str) -> (Option<usize>, String) {
     (None, String::new())
 }
 
+/// The heading the lead paragraph is under. The short part has no heading of its own, so a
+/// section that begins the text of a record would lose its first paragraph without this.
+pub(crate) fn lead_heading(body: &str) -> Option<String> {
+    let at = lead(body).0?;
+    let before = blocks(body).into_iter().take(at);
+    let mut headings = before.filter_map(|b| match b {
+        Block::Heading(h) => Some(h),
+        _ => None,
+    });
+    headings.next_back()
+}
+
 /// Cuts a record into chunks; `limit` is the size a section is cut to.
 pub fn cut(r: &Record, limit: usize) -> Vec<Chunk> {
     let mut out: Vec<Chunk> = Vec::new();

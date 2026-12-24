@@ -1,0 +1,862 @@
+{
+ "version": 1,
+ "note": "Every area, record, name and number here is invented. Frozen before the selection of lb context was changed: another task, record or useful fragment needs a new version and a new baseline. The memory also has the 1000 records of search_eval.json.",
+ "search_questions_step": 4,
+ "areas": [
+  {
+   "key": "harbour",
+   "title": "Harbour work",
+   "parent": null,
+   "paths": [
+    "harbour/**"
+   ]
+  },
+  {
+   "key": "cargo",
+   "title": "Cargo",
+   "parent": "harbour",
+   "paths": [
+    "harbour/cargo/**"
+   ]
+  },
+  {
+   "key": "berth",
+   "title": "Berths",
+   "parent": "harbour",
+   "paths": [
+    "harbour/berth/**"
+   ]
+  },
+  {
+   "key": "weather",
+   "title": "Weather",
+   "parent": null,
+   "paths": [
+    "weather/**"
+   ]
+  },
+  {
+   "key": "crew",
+   "title": "Crew",
+   "parent": null,
+   "paths": [
+    "crew/**"
+   ]
+  },
+  {
+   "key": "lights",
+   "title": "Огни причала",
+   "parent": null,
+   "paths": [
+    "lights/**"
+   ]
+  }
+ ],
+ "records": [
+  {
+   "key": "spec-harbour",
+   "kind": "spec",
+   "area": "harbour",
+   "title": "harbour spec",
+   "body": "# Harbour work\n\n- One harbour master signs every change of a plan. (decision 1001)\n- Radio calls are written down within the hour. (decision 1002)\n- A plan of the day is frozen at six in the morning. (decision 1003)",
+   "refs": []
+  },
+  {
+   "key": "spec-cargo",
+   "kind": "spec",
+   "area": "cargo",
+   "title": "cargo spec",
+   "body": "# Cargo\n\n- The loading ramp is checked at the start of each shift. (decision 2000)\n- The container yard is read again after a power cut. (decision 2037)\n- The crane log prints one page for the captain. (decision 2074)\n- The hazard label stays readable without gloves. (decision 2111)\n- The empty rack never blocks the passenger gate. (decision 2148)\n- The weight sheet is closed while the wind alarm is on. (decision 2017)\n- The cold store sends no letters to customers. (decision 2054)\n- The pallet scanner uses the same colours as the deck plan. (decision 2091)\n- The seal register shows the name of the clerk who changed it. (decision 2128)\n- The dock scale is opened by two people together. (decision 2165)\n- The container yard is cleaned on the first Monday of the month. (decision 2034)\n- The crane log keeps its last thirty entries on the screen. (decision 2071)\n- The hazard label has its own line in the monthly budget. (decision 2108)\n- The empty rack has a spare copy in the harbour office. (decision 2145)\n- The weight sheet is checked at the start of each shift. (decision 2014)\n- The cold store is read again after a power cut. (decision 2051)\n- The pallet scanner prints one page for the captain. (decision 2088)\n- The stowage plan stays readable without gloves. (decision 2125)\n- The dock scale never blocks the passenger gate. (decision 2162)\n- The container yard is closed while the wind alarm is on. (decision 2031)\n- The customs desk sends no letters to customers. (decision 2068)\n- The hazard label uses the same colours as the deck plan. (decision 2105)\n- The empty rack shows the name of the clerk who changed it. (decision 2142)\n- The loading ramp is opened by two people together. (decision 2011)\n- The cold store is cleaned on the first Monday of the month. (decision 2048)\n- The pallet scanner keeps its last thirty entries on the screen. (decision 2085)\n- The stowage plan has its own line in the monthly budget. (decision 2122)\n- The dock scale has a spare copy in the harbour office. (decision 2159)\n- The container yard is checked at the start of each shift. (decision 2028)\n- The customs desk is read again after a power cut. (decision 2065)\n- The hazard label prints one page for the captain. (decision 2102)\n- The seal register stays readable without gloves. (decision 2139)\n- The loading ramp never blocks the passenger gate. (decision 2008)\n- The cold store is closed while the wind alarm is on. (decision 2045)\n- The crane log sends no letters to customers. (decision 2082)\n- The stowage plan uses the same colours as the deck plan. (decision 2119)\n- The dock scale shows the name of the clerk who changed it. (decision 2156)\n- The weight sheet is opened by two people together. (decision 2025)\n- The customs desk is cleaned on the first Monday of the month. (decision 2062)\n- The hazard label keeps its last thirty entries on the screen. (decision 2099)\n- The seal register has its own line in the monthly budget. (decision 2136)\n- The loading ramp has a spare copy in the harbour office. (decision 2005)\n- The cold store is checked at the start of each shift. (decision 2042)\n- The crane log is read again after a power cut. (decision 2079)\n- The stowage plan prints one page for the captain. (decision 2116)\n- The empty rack stays readable without gloves. (decision 2153)\n- The weight sheet never blocks the passenger gate. (decision 2022)\n- The customs desk is closed while the wind alarm is on. (decision 2059)\n- The pallet scanner sends no letters to customers. (decision 2096)\n- The seal register uses the same colours as the deck plan. (decision 2133)\n- The loading ramp shows the name of the clerk who changed it. (decision 2002)\n- The container yard is opened by two people together. (decision 2039)\n- The crane log is cleaned on the first Monday of the month. (decision 2076)\n- The stowage plan keeps its last thirty entries on the screen. (decision 2113)\n- The empty rack has its own line in the monthly budget. (decision 2150)\n- The weight sheet has a spare copy in the harbour office. (decision 2019)\n- The customs desk is checked at the start of each shift. (decision 2056)\n- The pallet scanner is read again after a power cut. (decision 2093)\n- The seal register prints one page for the captain. (decision 2130)\n- The dock scale stays readable without gloves. (decision 2167)\n- The container yard never blocks the passenger gate. (decision 2036)\n- The crane log is closed while the wind alarm is on. (decision 2073)\n- The hazard label sends no letters to customers. (decision 2110)\n- The empty rack uses the same colours as the deck plan. (decision 2147)\n- The weight sheet shows the name of the clerk who changed it. (decision 2016)\n- The cold store is opened by two people together. (decision 2053)\n- The pallet scanner is cleaned on the first Monday of the month. (decision 2090)\n- The seal register keeps its last thirty entries on the screen. (decision 2127)\n- The dock scale has its own line in the monthly budget. (decision 2164)\n- The container yard has a spare copy in the harbour office. (decision 2033)\n- The crane log is checked at the start of each shift. (decision 2070)\n- The hazard label is read again after a power cut. (decision 2107)\n- The empty rack prints one page for the captain. (decision 2144)\n- The loading ramp stays readable without gloves. (decision 2013)\n- The cold store never blocks the passenger gate. (decision 2050)\n- The pallet scanner is closed while the wind alarm is on. (decision 2087)\n- The stowage plan sends no letters to customers. (decision 2124)\n- The dock scale uses the same colours as the deck plan. (decision 2161)\n- The container yard shows the name of the clerk who changed it. (decision 2030)\n- The customs desk is opened by two people together. (decision 2067)\n- The hazard label is cleaned on the first Monday of the month. (decision 2104)\n- The empty rack keeps its last thirty entries on the screen. (decision 2141)\n- The loading ramp has its own line in the monthly budget. (decision 2010)\n- The cold store has a spare copy in the harbour office. (decision 2047)\n- The pallet scanner is checked at the start of each shift. (decision 2084)\n- The stowage plan is read again after a power cut. (decision 2121)\n- The dock scale prints one page for the captain. (decision 2158)\n- The weight sheet stays readable without gloves. (decision 2027)\n- The customs desk never blocks the passenger gate. (decision 2064)\n- The hazard label is closed while the wind alarm is on. (decision 2101)\n- The seal register sends no letters to customers. (decision 2138)\n- The loading ramp uses the same colours as the deck plan. (decision 2007)\n- The cold store shows the name of the clerk who changed it. (decision 2044)\n- The crane log is opened by two people together. (decision 2081)\n- The stowage plan is cleaned on the first Monday of the month. (decision 2118)\n- The dock scale keeps its last thirty entries on the screen. (decision 2155)\n- The weight sheet has its own line in the monthly budget. (decision 2024)\n- The customs desk has a spare copy in the harbour office. (decision 2061)\n- The hazard label is checked at the start of each shift. (decision 2098)\n- The seal register is read again after a power cut. (decision 2135)\n- The loading ramp prints one page for the captain. (decision 2004)\n- The container yard stays readable without gloves. (decision 2041)\n- The crane log never blocks the passenger gate. (decision 2078)\n- The stowage plan is closed while the wind alarm is on. (decision 2115)\n- The empty rack sends no letters to customers. (decision 2152)\n- The weight sheet uses the same colours as the deck plan. (decision 2021)\n- The customs desk shows the name of the clerk who changed it. (decision 2058)\n- The pallet scanner is opened by two people together. (decision 2095)\n- The seal register is cleaned on the first Monday of the month. (decision 2132)\n- The loading ramp keeps its last thirty entries on the screen. (decision 2001)\n- The container yard has its own line in the monthly budget. (decision 2038)\n- The crane log has a spare copy in the harbour office. (decision 2075)\n- The stowage plan is checked at the start of each shift. (decision 2112)\n- The empty rack is read again after a power cut. (decision 2149)\n- The weight sheet prints one page for the captain. (decision 2018)\n- The cold store stays readable without gloves. (decision 2055)\n- The pallet scanner never blocks the passenger gate. (decision 2092)\n- The seal register is closed while the wind alarm is on. (decision 2129)\n- The dock scale sends no letters to customers. (decision 2166)\n- The container yard uses the same colours as the deck plan. (decision 2035)\n- The crane log shows the name of the clerk who changed it. (decision 2072)\n- The hazard label is opened by two people together. (decision 2109)\n- The empty rack is cleaned on the first Monday of the month. (decision 2146)\n- The weight sheet keeps its last thirty entries on the screen. (decision 2015)\n- The cold store has its own line in the monthly budget. (decision 2052)\n- The pallet scanner has a spare copy in the harbour office. (decision 2089)\n- The seal register is checked at the start of each shift. (decision 2126)\n- The dock scale is read again after a power cut. (decision 2163)\n- The container yard prints one page for the captain. (decision 2032)\n- The customs desk stays readable without gloves. (decision 2069)\n- The hazard label never blocks the passenger gate. (decision 2106)\n- The empty rack is closed while the wind alarm is on. (decision 2143)\n- The loading ramp sends no letters to customers. (decision 2012)\n- The cold store uses the same colours as the deck plan. (decision 2049)\n- The pallet scanner shows the name of the clerk who changed it. (decision 2086)\n- The stowage plan is opened by two people together. (decision 2123)\n- The dock scale is cleaned on the first Monday of the month. (decision 2160)\n- The container yard keeps its last thirty entries on the screen. (decision 2029)\n- The customs desk has its own line in the monthly budget. (decision 2066)\n- The hazard label has a spare copy in the harbour office. (decision 2103)\n- The empty rack is checked at the start of each shift. (decision 2140)\n- The loading ramp is read again after a power cut. (decision 2009)\n- The cold store prints one page for the captain. (decision 2046)\n- The crane log stays readable without gloves. (decision 2083)\n- The stowage plan never blocks the passenger gate. (decision 2120)\n- The dock scale is closed while the wind alarm is on. (decision 2157)\n- The weight sheet sends no letters to customers. (decision 2026)\n- The customs desk uses the same colours as the deck plan. (decision 2063)\n- The hazard label shows the name of the clerk who changed it. (decision 2100)\n- The seal register is opened by two people together. (decision 2137)\n- The loading ramp is cleaned on the first Monday of the month. (decision 2006)\n- The cold store keeps its last thirty entries on the screen. (decision 2043)\n- The crane log has its own line in the monthly budget. (decision 2080)\n- The stowage plan has a spare copy in the harbour office. (decision 2117)\n- The dock scale is checked at the start of each shift. (decision 2154)\n- The weight sheet is read again after a power cut. (decision 2023)\n- The customs desk prints one page for the captain. (decision 2060)\n- The pallet scanner stays readable without gloves. (decision 2097)\n- The seal register never blocks the passenger gate. (decision 2134)\n- The loading ramp is closed while the wind alarm is on. (decision 2003)\n- The container yard sends no letters to customers. (decision 2040)\n- The crane log uses the same colours as the deck plan. (decision 2077)\n- The stowage plan shows the name of the clerk who changed it. (decision 2114)\n- The empty rack is opened by two people together. (decision 2151)\n- The weight sheet is cleaned on the first Monday of the month. (decision 2020)\n- The customs desk keeps its last thirty entries on the screen. (decision 2057)\n- The pallet scanner has its own line in the monthly budget. (decision 2094)\n- The seal register has a spare copy in the harbour office. (decision 2131)\n\n## Mandatory rules\n\n- Nobody stands under a hanging load.\n- A container with a broken seal is never moved.\n\n## Refrigerated goods\n\nA reefer container without power for forty minutes is opened and its temperature is measured by hand.\n\n- A reefer container is plugged in before the truck leaves.\n- The reefer alarm calls the foreman and then the owner of the goods.\n- A reefer container with a dead sensor counts as a warm one.\n- Reefer containers stand only in the two rows next to the transformer.\n\n## Overweight trucks\n\n- A truck over the axle limit waits on lane four until its load is split. (decision 1010)\n- The driver of an overweight truck gets a paper slip, not a fine. (decision 1011)\n- An overweight truck with animals is unloaded first.\n- The third overweight truck of one company in a month is reported to that company.",
+   "refs": []
+  },
+  {
+   "key": "spec-weather",
+   "kind": "spec",
+   "area": "weather",
+   "title": "weather spec",
+   "body": "# Weather\n\n- The wave buoy is drawn again every quarter of an hour.\n- The fog camera is owned by the night duty.\n- The ice map has a plain text version for slow links.\n- The wind sock keeps the values of the last winter.\n- The sea chart is tested with a recorded storm.\n- The forecast page shows metres and never feet.\n- The tide table is hidden for guests.\n- The storm bell names the station it comes from.\n- The radar feed turns grey when its data is old.\n- The wave buoy is part of the morning round.\n- The fog camera can be printed on one page.\n- The ice map has a short name for the radio.\n- The wind sock is translated by the harbour office.\n- The sea chart counts in the yearly review.\n- The fog camera is drawn again every quarter of an hour.\n- The ice map is owned by the night duty.\n- The wind sock has a plain text version for slow links.\n- The sea chart keeps the values of the last winter.\n- The forecast page is tested with a recorded storm.\n- The tide table shows metres and never feet.\n- The storm bell is hidden for guests.\n- The radar feed names the station it comes from.\n- The wave buoy turns grey when its data is old.\n- The fog camera is part of the morning round.\n- The ice map can be printed on one page.\n- The wind sock has a short name for the radio.\n- The sea chart is translated by the harbour office.\n- The forecast page counts in the yearly review.\n- The ice map is drawn again every quarter of an hour.\n- The wind sock is owned by the night duty.\n- The sea chart has a plain text version for slow links.\n- The forecast page keeps the values of the last winter.\n- The tide table is tested with a recorded storm.\n- The storm bell shows metres and never feet.\n- The radar feed is hidden for guests.\n- The wave buoy names the station it comes from.\n- The fog camera turns grey when its data is old.\n- The ice map is part of the morning round.\n- The wind sock can be printed on one page.\n- The sea chart has a short name for the radio.\n- The forecast page is translated by the harbour office.\n- The tide table counts in the yearly review.\n- The wind sock is drawn again every quarter of an hour.\n- The sea chart is owned by the night duty.\n- The forecast page has a plain text version for slow links.\n- The tide table keeps the values of the last winter.\n- The storm bell is tested with a recorded storm.\n- The radar feed shows metres and never feet.\n- The wave buoy is hidden for guests.\n- The fog camera names the station it comes from.\n- The ice map turns grey when its data is old.\n- The wind sock is part of the morning round.\n- The sea chart can be printed on one page.\n- The forecast page has a short name for the radio.\n- The tide table is translated by the harbour office.\n- The storm bell counts in the yearly review.\n- The sea chart is drawn again every quarter of an hour.\n- The forecast page is owned by the night duty.\n- The tide table has a plain text version for slow links.\n- The storm bell keeps the values of the last winter.\n- The radar feed is tested with a recorded storm.\n- The wave buoy shows metres and never feet.\n- The fog camera is hidden for guests.\n- The ice map names the station it comes from.\n- The wind sock turns grey when its data is old.\n- The sea chart is part of the morning round.\n- The forecast page can be printed on one page.\n- The tide table has a short name for the radio.\n- The storm bell is translated by the harbour office.\n- The radar feed counts in the yearly review.\n- The forecast page is drawn again every quarter of an hour.\n- The tide table is owned by the night duty.\n- The storm bell has a plain text version for slow links.\n- The radar feed keeps the values of the last winter.\n- The wave buoy is tested with a recorded storm.\n- The fog camera shows metres and never feet.\n- The ice map is hidden for guests.\n- The wind sock names the station it comes from.\n- The sea chart turns grey when its data is old.\n- The forecast page is part of the morning round.\n- The tide table can be printed on one page.\n- The storm bell has a short name for the radio.\n- The radar feed is translated by the harbour office.\n- The wave buoy counts in the yearly review.\n- The tide table is drawn again every quarter of an hour.\n- The storm bell is owned by the night duty.\n- The radar feed has a plain text version for slow links.\n- The wave buoy keeps the values of the last winter.\n- The fog camera is tested with a recorded storm.\n- The ice map shows metres and never feet.\n- The wind sock is hidden for guests.\n- The sea chart names the station it comes from.\n- The forecast page turns grey when its data is old.\n- The tide table is part of the morning round.\n- The storm bell can be printed on one page.\n- The radar feed has a short name for the radio.\n- The wave buoy is translated by the harbour office.\n- The fog camera counts in the yearly review.\n- The storm bell is drawn again every quarter of an hour.\n- The radar feed is owned by the night duty.\n- The wave buoy has a plain text version for slow links.\n- The fog camera keeps the values of the last winter.\n- The ice map is tested with a recorded storm.\n- The wind sock shows metres and never feet.\n- The sea chart is hidden for guests.\n- The forecast page names the station it comes from.\n- The tide table turns grey when its data is old.\n- The storm bell is part of the morning round.\n- The radar feed can be printed on one page.\n- The wave buoy has a short name for the radio.\n- The fog camera is translated by the harbour office.\n- The ice map counts in the yearly review.\n- The radar feed is drawn again every quarter of an hour.\n- The wave buoy is owned by the night duty.\n- The fog camera has a plain text version for slow links.\n- The ice map keeps the values of the last winter.\n- The wind sock is tested with a recorded storm.\n- The sea chart shows metres and never feet.\n- The forecast page is hidden for guests.\n- The tide table names the station it comes from.\n- The storm bell turns grey when its data is old.\n- The radar feed is part of the morning round.\n- The wave buoy can be printed on one page.\n- The fog camera has a short name for the radio.\n- The ice map is translated by the harbour office.\n- The wind sock counts in the yearly review.\n\n## Closing the harbour\n\n- Gusts above twenty metres per second close the harbour for small boats. (decision 1020)\n- The harbour opens again after thirty calm minutes. (decision 1021)\n- Before the harbour closes the storm bell rings three times.\n- While the harbour is closed only the pilot boat may leave.",
+   "refs": []
+  },
+  {
+   "key": "spec-berth",
+   "kind": "spec",
+   "area": "berth",
+   "title": "berth spec",
+   "body": "# Berths\n\n- A berth is held for a late ship for two hours. (decision 1030)\n- Two ships never share a berth, not even for minutes. (decision 1031)\n- **Shore power** is connected before the engines stop. (d-1032)\n- The berth map is redrawn when a ship is longer than planned. (decision 1033)",
+   "refs": []
+  },
+  {
+   "key": "spec-crew",
+   "kind": "spec",
+   "area": "crew",
+   "title": "crew spec",
+   "body": "# Crew\n\n- A watch lasts six hours. (decision 1040)\n- The roster is published ten days ahead. (decision 1041)\n- A sick sailor is replaced from the reserve list, in the order of the list. (decision 1042)",
+   "refs": []
+  },
+  {
+   "key": "spec-lights",
+   "kind": "spec",
+   "area": "lights",
+   "title": "Огни причала: правила",
+   "body": "# Огни причала\n\n- Красный огонь горит, пока причал занят.\n- Лампы меняют парами, чтобы яркость была одинаковой.\n- Датчик тумана включает огни раньше заката.",
+   "refs": []
+  },
+  {
+   "key": "d-1001",
+   "kind": "decision",
+   "area": "harbour",
+   "title": "The harbour master signs changes",
+   "body": "One harbour master signs every change of a plan.\n\n## Why\n\nTwo signatures from two offices contradicted each other.",
+   "refs": []
+  },
+  {
+   "key": "d-1002",
+   "kind": "decision",
+   "area": "harbour",
+   "title": "Radio calls are logged",
+   "body": "Radio calls are written down within the hour.",
+   "refs": []
+  },
+  {
+   "key": "d-1003",
+   "kind": "decision",
+   "area": "harbour",
+   "title": "The plan of the day is frozen",
+   "body": "A plan of the day is frozen at six in the morning.\n\n## Why\n\nThe crane crews start at seven and read a printed plan.",
+   "refs": []
+  },
+  {
+   "key": "d-1010",
+   "kind": "decision",
+   "area": "cargo",
+   "title": "Overweight trucks wait on lane four",
+   "body": "A truck over the axle limit waits on lane four until its load is split.\n\n## Why\n\nLane four is the only one with a concrete bed.",
+   "refs": []
+  },
+  {
+   "key": "d-1011",
+   "kind": "decision",
+   "area": "cargo",
+   "title": "A slip and not a fine",
+   "body": "The driver of an overweight truck gets a paper slip, not a fine.",
+   "refs": []
+  },
+  {
+   "key": "d-1020",
+   "kind": "decision",
+   "area": "weather",
+   "title": "Gust limit for small boats",
+   "body": "Gusts above twenty metres per second close the harbour for small boats.\n\n## How\n\nThe duty officer reads three gusts in ten minutes from the north mast before the bell rings.",
+   "refs": []
+  },
+  {
+   "key": "d-1021",
+   "kind": "decision",
+   "area": "weather",
+   "title": "Opening after a storm",
+   "body": "The harbour opens again after thirty calm minutes.",
+   "refs": []
+  },
+  {
+   "key": "d-1030",
+   "kind": "decision",
+   "area": "berth",
+   "title": "Late ships keep their berth",
+   "body": "A berth is held for a late ship for two hours.\n\n## Why\n\nMoving the next ship costs more than waiting.",
+   "refs": [
+    "harbour/berth/hold.rs"
+   ]
+  },
+  {
+   "key": "d-1031",
+   "kind": "decision",
+   "area": "berth",
+   "title": "One ship for a berth",
+   "body": "Two ships never share a berth, not even for minutes.",
+   "refs": [
+    "harbour/berth/assign.rs"
+   ]
+  },
+  {
+   "key": "d-1032",
+   "kind": "decision",
+   "area": "berth",
+   "title": "Shore power first",
+   "body": "Shore power is connected before the engines stop.",
+   "refs": [
+    "harbour/berth/power.rs",
+    "harbour/berth/assign.rs"
+   ]
+  },
+  {
+   "key": "d-1033",
+   "kind": "decision",
+   "area": "berth",
+   "title": "Long ships redraw the map",
+   "body": "The berth map is redrawn when a ship is longer than planned.",
+   "refs": [
+    "harbour/berth/assign.rs"
+   ]
+  },
+  {
+   "key": "d-1034",
+   "kind": "decision",
+   "area": "berth",
+   "title": "Fenders are counted by length",
+   "body": "A berth has one fender for every nine metres of quay.",
+   "refs": [
+    "harbour/berth/assign.rs"
+   ]
+  },
+  {
+   "key": "d-1035",
+   "kind": "decision",
+   "area": "berth",
+   "title": "The assignment is a pure function",
+   "body": "The code that assigns berths reads no clock and no database.",
+   "refs": [
+    "harbour/berth/assign.rs"
+   ]
+  },
+  {
+   "key": "d-1036",
+   "kind": "decision",
+   "area": "berth",
+   "title": "Assignments are written once",
+   "body": "A stored assignment is never changed; a new one replaces it.",
+   "refs": [
+    "harbour/berth/assign.rs"
+   ]
+  },
+  {
+   "key": "d-1037",
+   "kind": "decision",
+   "area": "berth",
+   "title": "The night shift assigns by hand",
+   "body": "Between midnight and five a person confirms each assignment.",
+   "refs": [
+    "harbour/berth/assign.rs"
+   ]
+  },
+  {
+   "key": "d-1038",
+   "kind": "decision",
+   "area": "berth",
+   "title": "Pilots see the assignment first",
+   "body": "The pilot station gets an assignment before the ship does.",
+   "refs": [
+    "harbour/berth/assign.rs"
+   ]
+  },
+  {
+   "key": "d-1040",
+   "kind": "decision",
+   "area": "crew",
+   "title": "Six hour watches",
+   "body": "A watch lasts six hours.\n\n## Why\n\nEight hours made the last two dangerous.",
+   "refs": []
+  },
+  {
+   "key": "d-1041",
+   "kind": "decision",
+   "area": "crew",
+   "title": "The roster comes early",
+   "body": "The roster is published ten days ahead.",
+   "refs": []
+  },
+  {
+   "key": "d-1042",
+   "kind": "decision",
+   "area": "crew",
+   "title": "Reserve list",
+   "body": "A sick sailor is replaced from the reserve list, in the order of the list.\n\n## Exceptions\n\nA sailor who worked the night before is skipped once and keeps the place in the list.",
+   "refs": [
+    "crew/roster.rs"
+   ]
+  },
+  {
+   "key": "d-1043",
+   "kind": "decision",
+   "area": "crew",
+   "title": "Roster changes need a reason",
+   "body": "A swap of two watches is stored with the reason both sailors gave.",
+   "refs": [
+    "crew/roster.rs"
+   ]
+  },
+  {
+   "key": "d-1050",
+   "kind": "decision",
+   "area": null,
+   "title": "Settings live in one file",
+   "body": "The service reads one settings file and refuses to start when a value is unknown.",
+   "refs": [
+    "config/settings.rs"
+   ]
+  },
+  {
+   "key": "d-1051",
+   "kind": "decision",
+   "area": null,
+   "title": "Backoff for the pilot radio",
+   "body": "A lost radio link is dialled again after one, two, four and eight seconds, then the duty officer is called.",
+   "refs": [
+    "net/radio.rs"
+   ]
+  },
+  {
+   "key": "logic-crane-turns",
+   "kind": "logic",
+   "area": null,
+   "title": "How crane turns are shared",
+   "body": "Cranes take ships in the order of their tide windows; a crane that stands idle for ten minutes helps the neighbour.\n\n## Example\n\nCrane two finished early and took the last six containers of crane three.",
+   "refs": []
+  }
+ ],
+ "tasks": [
+  {
+   "id": "long-truck",
+   "kind": "long_prefix",
+   "paths": [
+    "harbour/cargo/gate.rs"
+   ],
+   "areas": [],
+   "ru": "что делать с перегруженным грузовиком",
+   "en": "what happens to an overweight truck",
+   "expect": [
+    {
+     "keys": [
+      "spec-cargo",
+      "d-1010"
+     ],
+     "useful": "waits on lane four until its load is split"
+    },
+    {
+     "keys": [
+      "spec-cargo",
+      "d-1011"
+     ],
+     "useful": "gets a paper slip, not a fine"
+    },
+    {
+     "keys": [
+      "spec-cargo"
+     ],
+     "useful": "with animals is unloaded first"
+    },
+    {
+     "keys": [
+      "spec-cargo"
+     ],
+     "useful": "is reported to that company"
+    }
+   ]
+  },
+  {
+   "id": "long-reefer",
+   "kind": "long_prefix",
+   "paths": [
+    "harbour/cargo/reefer.rs"
+   ],
+   "areas": [],
+   "ru": "рефрижераторный контейнер",
+   "en": "reefer container",
+   "expect": [
+    {
+     "keys": [
+      "spec-cargo"
+     ],
+     "useful": "opened and its temperature is measured by hand"
+    },
+    {
+     "keys": [
+      "spec-cargo"
+     ],
+     "useful": "plugged in before the truck leaves"
+    },
+    {
+     "keys": [
+      "spec-cargo"
+     ],
+     "useful": "calls the foreman and then the owner"
+    },
+    {
+     "keys": [
+      "spec-cargo"
+     ],
+     "useful": "dead sensor counts as a warm one"
+    },
+    {
+     "keys": [
+      "spec-cargo"
+     ],
+     "useful": "two rows next to the transformer"
+    }
+   ]
+  },
+  {
+   "id": "long-storm",
+   "kind": "long_prefix",
+   "paths": [
+    "weather/alarm.rs"
+   ],
+   "areas": [],
+   "ru": "когда гавань закрывается и снова открывается",
+   "en": "when does the harbour close and open again",
+   "expect": [
+    {
+     "keys": [
+      "spec-weather",
+      "d-1020"
+     ],
+     "useful": "twenty metres per second close the harbour"
+    },
+    {
+     "keys": [
+      "spec-weather",
+      "d-1021"
+     ],
+     "useful": "opens again after thirty calm minutes"
+    },
+    {
+     "keys": [
+      "spec-weather"
+     ],
+     "useful": "storm bell rings three times"
+    },
+    {
+     "keys": [
+      "spec-weather"
+     ],
+     "useful": "only the pilot boat may leave"
+    }
+   ]
+  },
+  {
+   "id": "long-explicit",
+   "kind": "long_prefix",
+   "paths": [],
+   "areas": [
+    "weather"
+   ],
+   "ru": "закрытие гавани для лодок",
+   "en": "closing the harbour for boats",
+   "expect": [
+    {
+     "keys": [
+      "spec-weather",
+      "d-1020"
+     ],
+     "useful": "twenty metres per second close the harbour"
+    },
+    {
+     "keys": [
+      "spec-weather"
+     ],
+     "useful": "only the pilot boat may leave"
+    }
+   ]
+  },
+  {
+   "id": "long-mandatory",
+   "kind": "mandatory",
+   "paths": [
+    "harbour/cargo/new.rs"
+   ],
+   "areas": [],
+   "ru": null,
+   "en": null,
+   "expect": [
+    {
+     "keys": [
+      "spec-cargo"
+     ],
+     "useful": "Nobody stands under a hanging load"
+    },
+    {
+     "keys": [
+      "spec-cargo"
+     ],
+     "useful": "broken seal is never moved"
+    }
+   ]
+  },
+  {
+   "id": "areas-berth-crew",
+   "kind": "areas",
+   "paths": [
+    "harbour/berth/plan.rs",
+    "crew/watch.rs"
+   ],
+   "areas": [],
+   "ru": "опоздавшее судно и длина вахты",
+   "en": "late ship and the length of a watch",
+   "expect": [
+    {
+     "keys": [
+      "spec-berth",
+      "d-1030"
+     ],
+     "useful": "held for a late ship for two hours"
+    },
+    {
+     "keys": [
+      "spec-crew",
+      "d-1040"
+     ],
+     "useful": "A watch lasts six hours"
+    }
+   ]
+  },
+  {
+   "id": "areas-cargo-weather",
+   "kind": "areas",
+   "paths": [
+    "harbour/cargo/gate.rs",
+    "weather/alarm.rs"
+   ],
+   "areas": [],
+   "ru": "штраф водителю грузовика и порывы ветра",
+   "en": "fine for a truck driver and wind gusts",
+   "expect": [
+    {
+     "keys": [
+      "spec-cargo",
+      "d-1011"
+     ],
+     "useful": "gets a paper slip, not a fine"
+    },
+    {
+     "keys": [
+      "spec-weather",
+      "d-1020"
+     ],
+     "useful": "twenty metres per second close the harbour"
+    }
+   ]
+  },
+  {
+   "id": "areas-explicit",
+   "kind": "areas",
+   "paths": [],
+   "areas": [
+    "crew",
+    "harbour"
+   ],
+   "ru": null,
+   "en": null,
+   "expect": [
+    {
+     "keys": [
+      "spec-crew",
+      "d-1041"
+     ],
+     "useful": "published ten days ahead"
+    },
+    {
+     "keys": [
+      "spec-harbour",
+      "d-1003"
+     ],
+     "useful": "frozen at six in the morning"
+    }
+   ]
+  },
+  {
+   "id": "paths-roster",
+   "kind": "paths",
+   "paths": [
+    "crew/roster.rs"
+   ],
+   "areas": [],
+   "ru": null,
+   "en": null,
+   "expect": [
+    {
+     "keys": [
+      "d-1042"
+     ],
+     "useful": "replaced from the reserve list"
+    },
+    {
+     "keys": [
+      "d-1043"
+     ],
+     "useful": "stored with the reason both sailors gave"
+    },
+    {
+     "keys": [
+      "spec-crew",
+      "d-1041"
+     ],
+     "useful": "published ten days ahead"
+    }
+   ]
+  },
+  {
+   "id": "paths-settings",
+   "kind": "paths",
+   "paths": [
+    "config/settings.rs"
+   ],
+   "areas": [],
+   "ru": null,
+   "en": null,
+   "expect": [
+    {
+     "keys": [
+      "d-1050"
+     ],
+     "useful": "refuses to start when a value is unknown"
+    }
+   ]
+  },
+  {
+   "id": "paths-two-links",
+   "kind": "paths",
+   "paths": [
+    "harbour/berth/hold.rs",
+    "harbour/berth/power.rs"
+   ],
+   "areas": [],
+   "ru": null,
+   "en": null,
+   "expect": [
+    {
+     "keys": [
+      "d-1030"
+     ],
+     "useful": "held for a late ship for two hours"
+    },
+    {
+     "keys": [
+      "d-1032"
+     ],
+     "useful": "connected before the engines stop"
+    },
+    {
+     "keys": [
+      "spec-harbour",
+      "d-1001"
+     ],
+     "useful": "signs every change of a plan"
+    }
+   ]
+  },
+  {
+   "id": "paths-long-area",
+   "kind": "paths",
+   "paths": [
+    "harbour/cargo/new.rs"
+   ],
+   "areas": [],
+   "ru": null,
+   "en": null,
+   "expect": [
+    {
+     "keys": [
+      "d-1011"
+     ],
+     "useful": "gets a paper slip, not a fine"
+    },
+    {
+     "keys": [
+      "spec-harbour",
+      "d-1001"
+     ],
+     "useful": "signs every change of a plan"
+    }
+   ]
+  },
+  {
+   "id": "joint-oldest-link",
+   "kind": "joint",
+   "paths": [
+    "harbour/berth/assign.rs"
+   ],
+   "areas": [],
+   "ru": "могут ли два судна делить причал",
+   "en": "can two ships share a berth",
+   "expect": [
+    {
+     "keys": [
+      "d-1031",
+      "spec-berth"
+     ],
+     "useful": "never share a berth"
+    }
+   ]
+  },
+  {
+   "id": "joint-section",
+   "kind": "joint",
+   "paths": [
+    "crew/roster.rs"
+   ],
+   "areas": [],
+   "ru": "моряк работал прошлой ночью",
+   "en": "sailor who worked the night before",
+   "expect": [
+    {
+     "keys": [
+      "d-1042"
+     ],
+     "useful": "skipped once and keeps the place in the list"
+    }
+   ]
+  },
+  {
+   "id": "joint-radio",
+   "kind": "joint",
+   "paths": [
+    "net/radio.rs"
+   ],
+   "areas": [],
+   "ru": "повторное соединение после потери радио",
+   "en": "reconnect after a lost radio link",
+   "expect": [
+    {
+     "keys": [
+      "d-1051"
+     ],
+     "useful": "dialled again after one, two, four and eight seconds"
+    }
+   ]
+  },
+  {
+   "id": "words-crane",
+   "kind": "words",
+   "paths": [],
+   "areas": [],
+   "ru": "как краны делят работу",
+   "en": "how do cranes share ships",
+   "expect": [
+    {
+     "keys": [
+      "logic-crane-turns"
+     ],
+     "useful": "helps the neighbour"
+    }
+   ]
+  },
+  {
+   "id": "words-mast",
+   "kind": "words",
+   "paths": [],
+   "areas": [],
+   "ru": "порывы с северной мачты",
+   "en": "gusts from the north mast",
+   "expect": [
+    {
+     "keys": [
+      "d-1020"
+     ],
+     "useful": "three gusts in ten minutes from the north mast"
+    }
+   ]
+  },
+  {
+   "id": "words-bed",
+   "kind": "words",
+   "paths": [],
+   "areas": [],
+   "ru": "почему четвёртая полоса с бетоном",
+   "en": "why lane four with a concrete bed",
+   "expect": [
+    {
+     "keys": [
+      "d-1010"
+     ],
+     "useful": "only one with a concrete bed"
+    }
+   ]
+  },
+  {
+   "id": "repeat-power",
+   "kind": "repeated",
+   "paths": [
+    "harbour/berth/power.rs"
+   ],
+   "areas": [],
+   "ru": "береговое питание",
+   "en": "shore power",
+   "expect": [
+    {
+     "keys": [
+      "d-1032",
+      "spec-berth"
+     ],
+     "useful": "connected before the engines stop"
+    }
+   ]
+  },
+  {
+   "id": "repeat-plan",
+   "kind": "repeated",
+   "paths": [
+    "harbour/plan.rs"
+   ],
+   "areas": [],
+   "ru": "когда замораживается план дня",
+   "en": "when is the plan of the day frozen",
+   "expect": [
+    {
+     "keys": [
+      "d-1003",
+      "spec-harbour"
+     ],
+     "useful": "frozen at six in the morning"
+    },
+    {
+     "keys": [
+      "d-1003"
+     ],
+     "useful": "read a printed plan"
+    }
+   ]
+  },
+  {
+   "id": "repeat-area",
+   "kind": "repeated",
+   "paths": [],
+   "areas": [
+    "crew"
+   ],
+   "ru": null,
+   "en": null,
+   "expect": [
+    {
+     "keys": [
+      "d-1041",
+      "spec-crew"
+     ],
+     "useful": "published ten days ahead"
+    },
+    {
+     "keys": [
+      "d-1040"
+     ],
+     "useful": "made the last two dangerous"
+    }
+   ]
+  },
+  {
+   "id": "ru-lamps",
+   "kind": "russian_text",
+   "paths": [
+    "lights/lamp.rs"
+   ],
+   "areas": [],
+   "ru": "как меняют лампы",
+   "en": null,
+   "expect": [
+    {
+     "keys": [
+      "spec-lights"
+     ],
+     "useful": "меняют парами"
+    }
+   ]
+  }
+ ]
+}

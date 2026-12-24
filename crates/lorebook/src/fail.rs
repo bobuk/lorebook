@@ -40,6 +40,10 @@ impl std::error::Error for Fail {}
 /// An error as --json prints it.
 pub fn json(e: &anyhow::Error) -> serde_json::Value {
     let mut out = serde_json::json!({ "error": format!("{e:#}"), "exit": code(e) });
+    if let Some(Error::Budget { budget, minimum }) = e.downcast_ref::<Error>() {
+        out["budget"] = (*budget).into();
+        out["minimum_budget"] = (*minimum).into();
+    }
     if let (Some(all), Some(more)) = (
         out.as_object_mut(),
         e.downcast_ref::<Fail>().and_then(|f| f.details.clone()),
@@ -57,7 +61,7 @@ pub fn code(e: &anyhow::Error) -> i32 {
     match e.downcast_ref::<Error>() {
         Some(Error::NotFound(_)) => 3,
         Some(Error::Stale { .. }) => 5,
-        Some(Error::Rule(_)) | Some(Error::File { .. }) | Some(Error::Config(_)) => 6,
+        Some(Error::Rule(_)) | Some(Error::Budget { .. }) | Some(Error::File { .. }) | Some(Error::Config(_)) => 6,
         _ => 1,
     }
 }

@@ -155,26 +155,29 @@ fn context_of_a_file_has_its_spec_and_decisions() {
 #[test]
 fn context_stays_inside_its_budget() {
     let s = memory();
+    let ask = |budget| Ask {
+        areas: vec!["train".into()],
+        query: Some("deploy".into()),
+        budget,
+        ..Ask::default()
+    };
+    let mut refused = 0;
     for budget in [20, 40, 60, 80, 120, 400] {
-        let ctx = s
-            .context(&Ask {
-                areas: vec!["train".into()],
-                query: Some("deploy".into()),
-                budget,
-                ..Ask::default()
-            })
-            .unwrap();
-        assert!(count(&ctx.render()) <= budget, "budget {budget}: {} tokens", ctx.tokens);
-        assert_eq!(ctx.tokens, count(&ctx.render()));
+        match s.context(&ask(budget)) {
+            Ok(ctx) => {
+                assert!(count(&ctx.render()) <= budget, "budget {budget}: {} tokens", ctx.tokens);
+                assert_eq!(ctx.tokens, count(&ctx.render()));
+            }
+            Err(Error::Budget { minimum, .. }) => {
+                refused += 1;
+                assert!(minimum > budget && s.context(&ask(minimum)).is_ok());
+            }
+            Err(e) => panic!("{e}"),
+        }
     }
-    let small = s
-        .context(&Ask {
-            areas: vec!["train".into()],
-            budget: 60,
-            ..Ask::default()
-        })
-        .unwrap();
-    assert!(!small.left_out.is_empty());
+    assert!(refused < 4, "the headings and one line about the rest are enough");
+    let small = s.context(&ask(80)).unwrap();
+    assert!(!small.omissions.is_empty() && small.render().contains("## Did not fit"));
 }
 
 #[test]

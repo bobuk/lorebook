@@ -9,6 +9,9 @@
 //! query finds English records by word lists that come with the library, with no model and no
 //! network; [`Query::also`] takes a translation the caller has. [`search_eval`] measures them.
 //!
+//! [`Store::context_in`] chooses what an agent reads before work inside a strict token budget, or
+//! ends with [`Error::Budget`]; what it leaves out is in [`Context::omissions`].
+//!
 //! Two records that contradict each other are linked by a conflict
 //! ([`Store::add_conflict`]): one versioned record per pair, open while both sides are
 //! active and nobody explained it ([`Store::resolve_conflict`]). [`Store::context`] puts a
@@ -62,7 +65,10 @@ pub use conflict::{
     CONFLICT, Closure, Conflict, ConflictChange, ConflictSide, ConflictState, ConflictView, NewConflict, Resolution,
     conflicts_in,
 };
-pub use context::{Ask, ConflictNotice, Context, Piece, Reason, areas_of, render_notice, render_piece};
+pub use context::{
+    Ask, ConflictNotice, Context, DEFAULT_BUDGET, DEFAULT_DECISIONS, LeftOut, Omission, Piece, Reason, areas_of,
+    render_notice, render_piece,
+};
 pub use date::{at_of_unix, date_of_unix, is_at, is_date, unix_of_at};
 pub use defrag::{Hint, cited_numbers, hints};
 pub use document_import::{

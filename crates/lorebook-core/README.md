@@ -6,7 +6,9 @@ The library behind [`lb`](https://github.com/bobuk/lorebook): the memory of a pr
 - Full-text search over the chunks (FTS5, prefixes, Snowball stems, near spellings), ranked the same way over one memory
   or several. A Russian query finds English records by bundled word lists, with no model and no network; a caller with a
   translation of its own can still give it in `Query::also`. `search_eval` measures the quality.
-- A context block for an agent that never goes over its token budget.
+- A context block for an agent that never goes over its token budget (4000 by default): the mandatory rules of the areas,
+  then the closest chunks by one ranking, each text once, and the complete list of what is left out in
+  `Context::omissions`. A budget under the mandatory part is `Error::Budget` with the one that is enough.
 - A deterministic text export (one Markdown file with a TOML head per record), sealed by a content hash, that carries
   the memory through git; branches, renumbering and conflict markers are handled.
 - Links from records and areas to files, folders and masks, asked both ways and followed through git renames;

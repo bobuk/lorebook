@@ -329,14 +329,27 @@ fn keys(c: &Context, reason: Reason) -> Vec<&str> {
         .collect()
 }
 
+/// The context of a small budget; none when the budget is refused, and then the budget the
+/// error names is the first one that is enough.
+fn tight(s: &Store, ask: &Ask, others: &[(&str, &Store)]) -> Option<Context> {
+    match s.context_with(ask, others) {
+        Ok(c) => Some(c),
+        Err(Error::Budget { budget, minimum }) => {
+            assert_eq!(budget, ask.budget);
+            assert!(minimum > budget);
+            let enough = |budget| s.context_with(&Ask { budget, ..ask.clone() }, others).is_ok();
+            assert!(enough(minimum) && !enough(minimum - 1));
+            None
+        }
+        Err(e) => panic!("{e}"),
+    }
+}
+
 /// What must hold for every context, whatever its budget.
 fn sound(ctx: &Context, stores: &[(Option<&str>, &Store)]) {
     let text = ctx.render();
     assert_eq!(ctx.tokens, count(&text));
-    let header = count(&format!("# Memory · areas {}\n", ctx.areas.join(", ")));
-    if header <= ctx.budget {
-        assert!(ctx.tokens <= ctx.budget, "{} over {}:\n{text}", ctx.tokens, ctx.budget);
-    }
+    assert!(ctx.tokens <= ctx.budget, "{} over {}:\n{text}", ctx.tokens, ctx.budget);
     let mut ids: Vec<&str> = ctx.conflicts.iter().map(|n| n.id.as_str()).collect();
     let mut pieces: Vec<(&str, usize)> = ctx.pieces.iter().map(|p| (p.key.as_str(), p.n)).collect();
     let (n, m) = (ids.len(), pieces.len());
@@ -461,10 +474,11 @@ fn conflict_context_contract() {
             ask(&["bin/ship.rs"], &["ui"], None, budget),
             ask(&["bin/ship.rs"], &["core"], Some("zebra deploy"), budget),
         ] {
-            let c = s.context(&a).unwrap();
+            let Some(c) = tight(&s, &a, &[]) else { continue };
             sound(&c, &stores);
             if a.query.is_none() {
-                bare += usize::from(c.left_out == ["d-0001#1"]);
+                let out: Vec<&str> = c.omissions.iter().map(|o| o.address.as_str()).collect();
+                bare += usize::from(c.pieces.is_empty() && out == ["d-0001#1"]);
                 noticed += usize::from(c.conflicts.len() == 2 && keys(&c, Reason::Conflict).is_empty());
             }
         }
@@ -488,7 +502,9 @@ fn conflict_context_contract() {
     link(&mut other, "d-0001", "d-0002", "Tusks are long teeth.");
     let others = [("zoo", &other)];
     for budget in 1..160 {
-        let c = s.context_with(&ask(&[], &[], Some("walrus"), budget), &others).unwrap();
+        let Some(c) = tight(&s, &ask(&[], &[], Some("walrus"), budget), &others) else {
+            continue;
+        };
         sound(&c, &[(None, &s), (Some("zoo"), &other)]);
     }
     let c = s.context_with(&ask(&[], &[], Some("walrus"), 0), &others).unwrap();

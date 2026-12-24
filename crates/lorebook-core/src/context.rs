@@ -1,25 +1,42 @@
-//! The part of memory an agent needs before work (decisions 10, 15): the specs of the areas
-//! of the files it will touch, then the closest decisions, then chunks found for its query,
-//! chunk by chunk while the token budget lasts. The rendered text never goes over it.
+//! The part of memory an agent needs before work (decisions 10, 15), inside a token budget.
+//!
+//! The sections «Mandatory rules» of the area specs are always there. Every other chunk of
+//! these specs, of the closest decisions and of what the query finds competes in one ranking
+//! ([`Rank`]): what both the paths and the query lead to, then direct links, then strong text
+//! matches, then the rest. A chunk that does not fit is passed over and the next one is tried.
+//! What stays out is listed with the commands that show it, never dropped in silence.
+//!
+//! The budget is that of the whole rendered text. When the mandatory part does not fit, the
+//! answer is [`Error::Budget`] with the budget that is enough, and no context.
 //!
 //! A record is never shown without its open conflicts: the first piece of a record is
 //! charged together with a notice for each of them, and stays out when they do not fit
 //! together. The short parts of the other sides come last, in what is left of the budget;
 //! they bring no notices of their own, so links are followed one step only.
 
-use std::collections::{BTreeMap, BTreeSet};
+mod same;
+
+use std::cell::{OnceCell, RefCell};
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rusqlite::params;
 use serde::Serialize;
 
-use crate::chunk::Chunk;
+use crate::chunk::{Chunk, lead_heading};
 use crate::conflict::Conflict;
 use crate::git::Checkout;
 use crate::model::{Area, LinkExpr, Record, State};
-use crate::search::Query;
+use crate::search::{Hit, Query, search_many};
 use crate::store::Filter;
 use crate::tokens::count;
 use crate::{Error, Result, Store};
+use same::essence;
+
+/// The tokens of a context when the caller names no budget.
+pub const DEFAULT_BUDGET: usize = 4000;
+/// The decisions of a context when the caller names no limit.
+pub const DEFAULT_DECISIONS: usize = 5;
 
 /// What an agent asks for.
 #[derive(Debug, Clone, Default)]
@@ -28,14 +45,14 @@ pub struct Ask {
     pub paths: Vec<String>,
     pub areas: Vec<String>,
     pub query: Option<String>,
-    /// Tokens of the rendered text; 0 means 1500.
+    /// Tokens of the whole rendered text; 0 means [`DEFAULT_BUDGET`].
     pub budget: usize,
-    /// At most this many decisions; 0 means 5.
+    /// At most this many decisions of this memory; 0 means [`DEFAULT_DECISIONS`].
     pub decisions: usize,
 }
 
 /// Why a piece is in the context.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Reason {
     Spec,
@@ -49,13 +66,52 @@ pub enum Reason {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Piece {
     pub reason: Reason,
+    /// The key of the record; `name:KEY` in an included memory.
     pub key: String,
+    pub kind: String,
     pub n: usize,
     pub title: String,
     pub heading: Option<String>,
     pub text: String,
-    /// Tokens of the piece as rendered.
+    /// Tokens of the piece as rendered, without the headings above it.
     pub tokens: usize,
+    /// From a section of mandatory rules: it is there whatever the budget.
+    pub mandatory: bool,
+    /// Addresses (KEY#n) of chunks that say the same and are not repeated.
+    pub same_as: Vec<String>,
+}
+
+impl Piece {
+    /// The keys of the records that a chunk of a spec stands for. A decision needs none: it is
+    /// the one that says it, and the spec repeats it.
+    fn stands_for(&self) -> impl Iterator<Item = &str> {
+        let of_spec = self.same_as.iter().filter(|_| self.kind == "spec");
+        of_spec.filter_map(|a| Some(a.rsplit_once('#')?.0))
+    }
+}
+
+/// Why a chunk that matched is not in the context.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LeftOut {
+    /// It did not fit the tokens that were left.
+    Budget,
+    /// Closer decisions took every place of [`Ask::decisions`].
+    Decisions,
+}
+
+/// A chunk that matched and is not in the context.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Omission {
+    /// KEY#n; `name:KEY#n` in an included memory.
+    pub address: String,
+    pub title: String,
+    pub heading: Option<String>,
+    /// Tokens of the chunk.
+    pub tokens: usize,
+    pub cause: LeftOut,
+    /// The command that shows the chunk.
+    pub show: String,
 }
 
 /// An open conflict of a record in the context; one per link, for both of its sides.
@@ -72,7 +128,7 @@ pub struct ConflictNotice {
     pub tokens: usize,
 }
 
-/// The context: its areas, pieces and what did not fit.
+/// The context: its areas, its pieces and what is not in it.
 #[derive(Debug, Clone, Serialize)]
 pub struct Context {
     pub areas: Vec<String>,
@@ -80,9 +136,14 @@ pub struct Context {
     pub conflicts: Vec<ConflictNotice>,
     pub pieces: Vec<Piece>,
     pub budget: usize,
+    /// Tokens of [`Context::render`].
     pub tokens: usize,
-    /// Addresses (KEY#n) that matched but did not fit.
-    pub left_out: Vec<String>,
+    /// Every chunk that matched and is not here, the closest first.
+    pub omissions: Vec<Omission>,
+    /// How many of the omissions the text names, from the first; it gives the number of the others.
+    pub listed: usize,
+    /// The command that answers the same ask with every omission.
+    pub request: String,
 }
 
 /// The areas of some paths: the most specific matching areas first, then their parents.
@@ -146,21 +207,124 @@ fn in_order(areas: &[Area], found: &[Vec<&str>]) -> Vec<String> {
 
 /// The text of one piece as rendered.
 pub fn render_piece(p: &Piece) -> String {
+    let text = match p.stands_for().next() {
+        None => p.text.clone(),
+        // The rule keeps its place in the spec, and the decision its address.
+        Some(_) => format!("{} [= {}]", p.text, p.same_as.join(", ")),
+    };
     match p.reason {
-        Reason::Spec => p.text.clone(),
+        Reason::Spec => text,
         _ => {
             let at = match &p.heading {
                 Some(h) => format!("{}#{} {} ({h})", p.key, p.n, p.title),
                 None => format!("{}#{} {}", p.key, p.n, p.title),
             };
-            format!("{at}: {}", p.text)
+            format!("{at}: {text}")
         }
     }
 }
 
+/// The headings a piece needs after the piece before it: that of its group and, in a spec,
+/// that of its section.
+fn headings(before: Option<&Piece>, p: &Piece) -> String {
+    let group = |p: &Piece| match p.reason {
+        Reason::Spec => format!("\n## {} · {}\n", p.key, p.title),
+        Reason::Decision => "\n## Decisions\n".into(),
+        Reason::Found => "\n## Found\n".into(),
+        Reason::Conflict => "\n## Other sides of conflicts\n".into(),
+    };
+    let same = before.is_some_and(|b| b.reason == p.reason && (p.reason != Reason::Spec || b.key == p.key));
+    let mut s = if same { String::new() } else { group(p) };
+    if let (Reason::Spec, Some(h)) = (p.reason, &p.heading)
+        && !(same && before.is_some_and(|b| b.heading.as_ref() == Some(h)))
+    {
+        s.push_str(&format!("### {h}\n"));
+    }
+    s
+}
+
+/// The line about one omission.
+fn render_omission(o: &Omission) -> String {
+    let under = o.heading.as_ref().map(|h| format!(" ({h})")).unwrap_or_default();
+    let line = format!("- `{}` {}{under}", o.show, o.title);
+    let over = match o.cause {
+        LeftOut::Budget => "",
+        LeftOut::Decisions => " · over the limit of decisions",
+    };
+    format!("{}{over}\n", line.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
+const OMISSIONS_HEADING: &str = "\n## Did not fit\n";
+
+/// The line about the omissions that are not named.
+fn render_rest(rest: usize, request: &str) -> String {
+    format!("+{rest} more: `{request}`\n")
+}
+
+fn header(areas: &[String]) -> String {
+    let list = if areas.is_empty() {
+        "—".into()
+    } else {
+        areas.join(", ")
+    };
+    format!("# Memory · areas {list}\n")
+}
+
+/// One word of a command line, in quotes when a shell would read it in another way.
+fn shell_word(w: &str) -> String {
+    let safe = |c: char| c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | '/' | ':' | ',' | '+' | '@' | '%');
+    if !w.is_empty() && w.chars().all(safe) {
+        return w.into();
+    }
+    format!("'{}'", w.replace('\'', "'\\''"))
+}
+
+/// A path of the project as it is written in one of its folders.
+fn seen_from(folder: &str, path: &str) -> String {
+    let split = |s: &str| -> Vec<String> {
+        let parts = s.split('/').filter(|p| !p.is_empty() && *p != ".");
+        parts.map(Into::into).collect()
+    };
+    let (from, to) = (split(folder), split(path));
+    let common = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
+    let mut out = vec!["..".to_string(); from.len() - common];
+    out.extend_from_slice(&to[common..]);
+    match out.first() {
+        None => ".".into(),
+        Some(p) if p.starts_with('-') => format!("./{}", out.join("/")),
+        Some(_) => out.join("/"),
+    }
+}
+
+/// The `lb context` command of an ask, for somebody in a folder of the project.
+fn request(ask: &Ask, budget: usize, decisions: usize, folder: &str) -> String {
+    let mut s = String::from("lb context");
+    for p in &ask.paths {
+        s += &format!(" {}", shell_word(&seen_from(folder, p)));
+    }
+    let mut option = |name: &str, value: &str| {
+        // A value that begins with a dash would be read as an option.
+        let join = if value.starts_with('-') { '=' } else { ' ' };
+        s += &format!(" --{name}{join}{}", shell_word(value));
+    };
+    for a in &ask.areas {
+        option("area", a);
+    }
+    if let Some(q) = &ask.query {
+        option("query", q);
+    }
+    if budget != DEFAULT_BUDGET {
+        option("budget", &budget.to_string());
+    }
+    if decisions != DEFAULT_DECISIONS {
+        option("decisions", &decisions.to_string());
+    }
+    s + " --json"
+}
+
 /// The most tokens of a conflict's reason in a notice.
 const REASON_TOKENS: usize = 40;
-const CONFLICTS_HEADING: &str = "## Open conflicts";
+const CONFLICTS_HEADING: &str = "\n## Open conflicts\n";
 
 /// A reason on one line, cut to [`REASON_TOKENS`].
 fn short_reason(reason: &str) -> String {
@@ -213,112 +377,538 @@ pub fn render_notice(n: &ConflictNotice) -> String {
     )
 }
 
-fn heading_of(reason: Reason, key: &str, title: &str) -> String {
-    match reason {
-        Reason::Spec => format!("## {key} · {title}"),
-        Reason::Decision => "## Decisions".into(),
-        Reason::Found => "## Found".into(),
-        Reason::Conflict => "## Other sides of conflicts".into(),
-    }
-}
-
 impl Context {
-    /// The text an agent reads.
+    /// The text an agent reads. Its tokens are [`Context::tokens`].
     pub fn render(&self) -> String {
-        let mut s = format!("# Memory · areas {}\n", self.areas_line());
+        let mut s = header(&self.areas);
         if !self.conflicts.is_empty() {
-            s.push_str(&format!("\n{CONFLICTS_HEADING}\n"));
+            s.push_str(CONFLICTS_HEADING);
             for n in &self.conflicts {
                 s.push_str(&render_notice(n));
                 s.push('\n');
             }
         }
-        let mut last: Option<String> = None;
+        let mut before = None;
         for p in &self.pieces {
-            let h = heading_of(p.reason, &p.key, &p.title);
-            if last.as_ref() != Some(&h) {
-                s.push('\n');
-                s.push_str(&h);
-                s.push('\n');
-                last = Some(h);
-            }
+            s.push_str(&headings(before, p));
             s.push_str(&render_piece(p));
             s.push('\n');
+            before = Some(p);
         }
-        if !self.left_out.is_empty() {
-            s.push_str(&format!("\nDid not fit: {}\n", self.left_out.join(" ")));
+        if !self.omissions.is_empty() {
+            s.push_str(OMISSIONS_HEADING);
+            let listed = self.listed.min(self.omissions.len());
+            s.extend(self.omissions[..listed].iter().map(render_omission));
+            if listed < self.omissions.len() {
+                s.push_str(&render_rest(self.omissions.len() - listed, &self.request));
+            }
         }
         s
     }
 
-    fn areas_line(&self) -> String {
-        if self.areas.is_empty() {
-            "—".into()
-        } else {
-            self.areas.join(", ")
+    /// Names as many omissions as fit, the closest first. False when not even their number does.
+    fn fit(&mut self) -> bool {
+        let all = self.omissions.len();
+        // A line about an omission has more tokens than this.
+        if all * LEAST_LINE <= self.budget {
+            self.listed = all;
+            self.tokens = count(&self.render());
+            if self.tokens <= self.budget {
+                return true;
+            }
         }
-    }
-}
-
-struct Filler {
-    budget: usize,
-    used: usize,
-    /// The part of `used` that conflict notices take.
-    noticed: usize,
-    /// The open conflicts of every record that may be offered, by key.
-    open: BTreeMap<String, Vec<ConflictNotice>>,
-    conflicts: Vec<ConflictNotice>,
-    pieces: Vec<Piece>,
-    left_out: Vec<String>,
-    seen: BTreeSet<(String, usize)>,
-    last_heading: Option<String>,
-}
-
-impl Filler {
-    /// Adds a piece when it fits together with the notices of its record's open conflicts
-    /// that are not there yet. Its cost counts a new section heading. `cap` limits the
-    /// pieces without their notices, the budget limits everything.
-    fn offer(&mut self, mut p: Piece, cap: usize) -> bool {
-        if !self.seen.insert((p.key.clone(), p.n)) {
-            return true;
-        }
-        let h = heading_of(p.reason, &p.key, &p.title);
-        let head_cost = if self.last_heading.as_ref() == Some(&h) {
-            0
-        } else {
-            count(&h) + 2
-        };
-        p.tokens = count(&render_piece(&p)) + 1;
-        let cost = p.tokens + head_cost;
-        let mut notices: Vec<ConflictNotice> = self.open.get(&p.key).cloned().unwrap_or_default();
-        notices.retain(|n| !self.conflicts.iter().any(|c| c.id == n.id));
-        let mut warn: usize = notices.iter().map(|n| n.tokens).sum();
-        if self.conflicts.is_empty() && !notices.is_empty() {
-            warn += count(CONFLICTS_HEADING) + 2;
-        }
-        if self.used + cost + warn > self.budget || self.used - self.noticed + cost > cap {
-            self.left_out.push(format!("{}#{}", p.key, p.n));
+        self.listed = 0;
+        self.tokens = count(&self.render());
+        let mut used = self.tokens;
+        if used > self.budget {
             return false;
         }
-        self.used += cost + warn;
-        self.noticed += warn;
-        self.conflicts.extend(notices);
-        self.last_heading = Some(h);
-        self.pieces.push(p);
+        for o in &self.omissions {
+            used += count(&render_omission(o));
+            if used > self.budget || self.listed + 1 == all {
+                break;
+            }
+            self.listed += 1;
+        }
+        while self.listed > 0 {
+            self.tokens = count(&self.render());
+            if self.tokens <= self.budget {
+                return true;
+            }
+            self.listed -= 1;
+        }
+        self.tokens = count(&self.render());
         true
+    }
+
+    /// The fewest tokens this selection can be shown with.
+    fn least(&mut self) -> usize {
+        self.listed = 0;
+        let short = count(&self.render());
+        if self.omissions.len() * LEAST_LINE > short {
+            return short;
+        }
+        self.listed = self.omissions.len();
+        short.min(count(&self.render()))
     }
 }
 
-fn piece(reason: Reason, r: &Record, c: &Chunk) -> Piece {
+/// Fewer tokens than any line about an omission has.
+const LEAST_LINE: usize = 6;
+
+/// How close a chunk is, the closest first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Tier {
+    /// The paths (or areas) and the query lead to it, and the query strongly.
+    Joint,
+    /// The short part of a decision that links to a path.
+    Direct,
+    /// A strong match of the query elsewhere.
+    Text,
+    /// The paths and, weakly, the query lead to it.
+    WeakJoint,
+    /// The short part of one of the newest decisions of the areas.
+    Newest,
+    /// A weak match of the query elsewhere.
+    WeakText,
+    /// The other parts of a decision that links to a path.
+    Reasons,
+    /// The rest of the area specs.
+    Spec,
+    /// What the query met by chance.
+    Chance,
+}
+
+/// The place of a chunk in the ranking: the fields weigh in their order, so equal chunks
+/// always come in one order.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct Rank {
+    tier: Tier,
+    /// How well the query is met, in millionths.
+    text: Reverse<i64>,
+    /// The first path with a direct link, in the order of the ask.
+    path: usize,
+    /// The place of the area: deeper ones first.
+    area: usize,
+    /// Newer decisions first.
+    number: Reverse<i64>,
+    key: String,
+    n: usize,
+}
+
+/// A match with a score under this is a weak one, and so is one this much weaker than the best,
+/// unless it has every word.
+const STRONG: f64 = 0.2;
+const NEAR_BEST: f64 = 0.6;
+/// Under this, and not near the best, a chunk only shares a common word or a near meaning with
+/// the query: that says nothing about a chunk that is here for another reason.
+const CHANCE: f64 = 0.1;
+/// Chunks found for the query that compete besides those of the areas and their decisions,
+/// and the most of one record.
+const FOUND: usize = 12;
+const FOUND_OF_RECORD: usize = 2;
+/// Every match gets its score, not only the ones that are shown.
+const EVERY_MATCH: usize = 1000;
+
+/// What the query says about chunks, by address.
+#[derive(Default)]
+struct Matches {
+    /// The score of [`crate::search`], turned to be higher for better: over 1 with every word.
+    by_address: HashMap<(String, usize), f64>,
+    best: f64,
+}
+
+impl Matches {
+    fn note(&mut self, h: &Hit) {
+        let x = -h.score;
+        self.best = self.best.max(if x > 1.0 { x - 1.0 } else { x });
+        self.by_address.insert((h.key.clone(), h.n), x);
+    }
+
+    fn score(&self, key: &str, n: usize) -> f64 {
+        self.by_address.get(&(key.to_string(), n)).copied().unwrap_or(0.0)
+    }
+
+    /// The score, and whether the match is a strong one; nothing for a match by chance.
+    fn of(&self, key: &str, n: usize) -> Option<(f64, bool)> {
+        let x = *self.by_address.get(&(key.to_string(), n))?;
+        let near_best = x >= NEAR_BEST * self.best;
+        (x >= CHANCE || near_best).then_some((x, x > 1.0 || (x >= STRONG && near_best)))
+    }
+}
+
+/// One way to show a chunk.
+struct Form {
+    piece: Piece,
+    /// Takes one of the places for decisions with its record.
+    decision: bool,
+}
+
+/// A chunk that competes. A decision that says the same as a spec stands for both; where it
+/// cannot be shown, the text of the spec is the second form.
+struct Candidate {
+    rank: Rank,
+    forms: Vec<Form>,
+}
+
+/// Where a piece stands in the text: its group, its record there and its number.
+type Place = (Reason, usize, usize);
+
+/// The choice of the pieces for one ask.
+struct Selection {
+    areas: Vec<String>,
+    /// The keys of the specs in the order of their areas.
+    specs: Vec<String>,
+    mandatory: Vec<Piece>,
+    /// The closest first.
+    candidates: Vec<Candidate>,
+    /// The first candidate of each record.
+    first: HashMap<String, usize>,
+    /// The open conflicts by the key of each side.
+    open: BTreeMap<String, Vec<ConflictNotice>>,
+    decisions: usize,
+    budget: usize,
+    request: String,
+    /// Tokens of texts that are counted again and again.
+    counted: RefCell<HashMap<String, usize>>,
+    /// Tokens of each form as rendered; most are never needed.
+    lines: Vec<Vec<OnceCell<usize>>>,
+}
+
+/// A chosen candidate and its form.
+type Pick = (usize, usize);
+
+impl Selection {
+    fn count(&self, text: &str) -> usize {
+        if let Some(n) = self.counted.borrow().get(text) {
+            return *n;
+        }
+        let n = count(text);
+        self.counted.borrow_mut().insert(text.into(), n);
+        n
+    }
+
+    fn place(&self, p: &Piece) -> Place {
+        let record = match p.reason {
+            Reason::Spec => self.specs.iter().position(|k| *k == p.key),
+            _ => self.first.get(&p.key).copied(),
+        };
+        (p.reason, record.unwrap_or(usize::MAX), p.n)
+    }
+
+    /// The notices a piece must have: of its record, and of a decision it stands for.
+    fn notices<'a>(&'a self, p: &'a Piece) -> impl Iterator<Item = &'a ConflictNotice> {
+        std::iter::once(p.key.as_str())
+            .chain(p.stands_for())
+            .flat_map(|k| self.open.get(k).into_iter().flatten())
+    }
+
+    fn cost(&self, (i, form): Pick) -> usize {
+        *self.lines[i][form].get_or_init(|| line_tokens(&self.candidates[i].forms[form].piece))
+    }
+
+    /// Goes through the ranking and takes what fits, whatever did not before it. Sums the
+    /// tokens of the lines: the text is counted as a whole at the end.
+    fn select(&self, budget: usize) -> Vec<Pick> {
+        let mut picks: Vec<Pick> = Vec::new();
+        let mut shown: Vec<(Place, &Piece, usize)> =
+            self.mandatory.iter().map(|p| (self.place(p), p, p.tokens)).collect();
+        shown.sort_by_key(|s| s.0);
+        let mut noticed: BTreeSet<&str> = BTreeSet::new();
+        let mut fixed = self.count(&header(&self.areas));
+        for n in self.mandatory.iter().flat_map(|p| self.notices(p)) {
+            if noticed.is_empty() {
+                fixed += self.count(CONFLICTS_HEADING);
+            }
+            if noticed.insert(&n.id) {
+                fixed += n.tokens;
+            }
+        }
+        let mut used = 0;
+        let mut taken = vec![false; self.candidates.len()];
+        let mut decisions: BTreeSet<&str> = BTreeSet::new();
+        for (i, c) in self.candidates.iter().enumerate() {
+            for (k, f) in c.forms.iter().enumerate() {
+                let p = &f.piece;
+                let place_taken = !decisions.contains(p.key.as_str()) && decisions.len() >= self.decisions;
+                // A chunk that is longer than the rest of the budget needs no closer look.
+                if f.decision && place_taken || used + p.tokens > budget.saturating_add(8) {
+                    continue;
+                }
+                let mut new: Vec<&ConflictNotice> = Vec::new();
+                for n in self.notices(p) {
+                    if !noticed.contains(n.id.as_str()) && !new.iter().any(|x| x.id == n.id) {
+                        new.push(n);
+                    }
+                }
+                let mut warn: usize = new.iter().map(|n| n.tokens).sum();
+                if noticed.is_empty() && !new.is_empty() {
+                    warn += self.count(CONFLICTS_HEADING);
+                }
+                let place = self.place(p);
+                let at = shown.partition_point(|s| s.0 < place);
+                shown.insert(at, (place, p, self.cost((i, k))));
+                taken[i] = true;
+                let mut sum = fixed + warn;
+                let mut before = None;
+                // Without a budget nothing is asked about the sum.
+                let to_sum = if budget == usize::MAX { &[][..] } else { &shown[..] };
+                for (_, p, tokens) in to_sum {
+                    let h = headings(before, p);
+                    sum += tokens + if h.is_empty() { 0 } else { self.count(&h) };
+                    before = Some(*p);
+                }
+                let left = self.candidates.len() - picks.len() - 1;
+                if budget == usize::MAX || sum + self.least_note(left, &taken) <= budget {
+                    fixed += warn;
+                    used = sum;
+                    noticed.extend(new.iter().map(|n| n.id.as_str()));
+                    if f.decision {
+                        decisions.insert(&p.key);
+                    }
+                    picks.push((i, k));
+                    break;
+                }
+                shown.remove(at);
+                taken[i] = false;
+            }
+        }
+        picks
+    }
+
+    /// The fewest tokens that say what is left out: the number and the command, or every line
+    /// when there are few.
+    fn least_note(&self, left: usize, taken: &[bool]) -> usize {
+        if left == 0 {
+            return 0;
+        }
+        let heading = self.count(OMISSIONS_HEADING);
+        let short = heading + self.count(&render_rest(left, &self.request));
+        if heading + left * LEAST_LINE >= short {
+            return short;
+        }
+        let others = self.candidates.iter().zip(taken).filter(|(_, t)| !**t);
+        let lines = others.map(|(c, _)| self.count(&render_omission(&omission(c, LeftOut::Budget))));
+        short.min(heading + lines.sum::<usize>())
+    }
+
+    /// The context of a choice, with every omission and none of them named yet.
+    fn build(&self, picks: &[Pick], sides: &[Piece]) -> Context {
+        let chosen = picks.iter().map(|(i, k)| {
+            let mut p = self.candidates[*i].forms[*k].piece.clone();
+            p.tokens = self.cost((*i, *k));
+            p
+        });
+        let mut pieces: Vec<Piece> = self.mandatory.iter().cloned().chain(chosen).collect();
+        let mut conflicts: Vec<ConflictNotice> = Vec::new();
+        for n in pieces.iter().flat_map(|p| self.notices(p)) {
+            if !conflicts.iter().any(|c| c.id == n.id) {
+                conflicts.push(n.clone());
+            }
+        }
+        pieces.sort_by_key(|p| self.place(p));
+        pieces.extend_from_slice(sides);
+
+        let forms = picks.iter().map(|(i, k)| &self.candidates[*i].forms[*k]);
+        let decisions: BTreeSet<&str> = forms.filter(|f| f.decision).map(|f| f.piece.key.as_str()).collect();
+        let taken: BTreeSet<usize> = picks.iter().map(|p| p.0).collect();
+        let mut omissions = Vec::new();
+        for (i, c) in self.candidates.iter().enumerate() {
+            let p = &c.forms[0].piece;
+            if taken.contains(&i) || sides.iter().any(|s| (&s.key, s.n) == (&p.key, p.n)) {
+                continue;
+            }
+            let no_place = decisions.len() >= self.decisions
+                && c.forms
+                    .iter()
+                    .all(|f| f.decision && !decisions.contains(f.piece.key.as_str()));
+            let cause = if no_place { LeftOut::Decisions } else { LeftOut::Budget };
+            omissions.push(omission(c, cause));
+        }
+        Context {
+            areas: self.areas.clone(),
+            conflicts,
+            pieces,
+            budget: self.budget,
+            tokens: 0,
+            omissions,
+            listed: 0,
+            request: self.request.clone(),
+        }
+    }
+
+    /// The best context of the budget. `side` gives the short part of a record by its key, for
+    /// the other sides of conflicts.
+    fn run(&self, side: &dyn Fn(&str) -> Result<Option<Piece>>) -> Result<Context> {
+        // Everything, when it fits; else the mandatory part and what the ranking adds to it.
+        let whole = self.select(usize::MAX);
+        let mut all = self.build(&whole, &[]);
+        let mut picks = whole;
+        // The sum of the lines is off by a token here and there; far above it needs no count.
+        let sum: usize = all.pieces.iter().map(|p| p.tokens).sum();
+        let short_of_all = sum > self.budget.saturating_add(8 + 2 * all.pieces.len());
+        if short_of_all || !all.fit() {
+            let minimum = self.build(&[], &[]).least();
+            if self.budget < minimum {
+                return Err(Error::Budget {
+                    budget: self.budget,
+                    minimum: minimum.min(all.least()),
+                });
+            }
+            picks = self.select(self.budget);
+        }
+
+        // The other sides, while they fit: nothing above gives way to them.
+        let base = self.build(&picks, &[]);
+        let mut sides: Vec<Piece> = Vec::new();
+        if !base.conflicts.is_empty() {
+            let mut used = base.clone().least();
+            let shown = |key: &str| {
+                base.pieces
+                    .iter()
+                    .any(|p| p.key == key || p.stands_for().any(|k| k == key))
+            };
+            for n in &base.conflicts {
+                for (key, other) in [(&n.sides[1], &n.sides[0]), (&n.sides[0], &n.sides[1])] {
+                    let there = |p: &Piece| (&p.key == key && p.n == 1) || p.same_as.contains(&format!("{key}#1"));
+                    if !shown(other) || base.pieces.iter().chain(&sides).any(there) {
+                        continue;
+                    }
+                    let Some(p) = side(key)? else { continue };
+                    let cost = p.tokens + self.count(&headings(sides.last(), &p));
+                    if used + cost <= self.budget {
+                        used += cost;
+                        sides.push(p);
+                    }
+                }
+            }
+        }
+
+        // Sums of lines may differ from the count of the whole text by a token or two. The
+        // mandatory part alone fits, so the loop ends.
+        loop {
+            let mut ctx = self.build(&picks, &sides);
+            if ctx.fit() {
+                return Ok(ctx);
+            }
+            if sides.pop().is_none() && picks.pop().is_none() {
+                return Err(Error::Budget {
+                    budget: self.budget,
+                    minimum: ctx.least(),
+                });
+            }
+        }
+    }
+}
+
+fn omission(c: &Candidate, cause: LeftOut) -> Omission {
+    let p = &c.forms[0].piece;
+    Omission {
+        address: address(p),
+        title: p.title.clone(),
+        heading: p.heading.clone(),
+        tokens: p.tokens,
+        cause,
+        show: format!("lb show {}", address(p)),
+    }
+}
+
+fn address(p: &Piece) -> String {
+    format!("{}#{}", p.key, p.n)
+}
+
+/// Tokens of a piece with the end of its line.
+fn line_tokens(p: &Piece) -> usize {
+    count(&(render_piece(p) + "\n"))
+}
+
+/// A chunk of a record as a piece; its tokens are those of the chunk until it is chosen.
+fn piece(reason: Reason, kind: &str, key: &str, title: &str, c: Chunk) -> Piece {
     Piece {
         reason,
-        key: r.key.clone(),
+        key: key.into(),
+        kind: kind.into(),
         n: c.n,
-        title: r.title.clone(),
-        heading: c.heading.clone(),
-        text: c.text.clone(),
+        title: title.into(),
+        heading: c.heading,
+        text: c.text,
         tokens: c.tokens,
+        mandatory: false,
+        same_as: Vec::new(),
     }
+}
+
+/// Whether a section of a spec is in every context of its area.
+fn is_mandatory(heading: Option<&str>) -> bool {
+    let name = heading.map(|h| {
+        h.trim_matches(|c: char| c.is_whitespace() || "#*_:".contains(c))
+            .to_lowercase()
+    });
+    matches!(name.as_deref(), Some("mandatory rules" | "обязательные правила"))
+}
+
+/// Makes one of chunks of one memory that say the same. The mandatory text wins, then the
+/// decision with the text of the spec as its second form, then the closest chunk of a spec. Two
+/// decisions stay two, and so do two mandatory chunks: a mandatory section is whole. `known`
+/// says whether a memory, by its name, has a record.
+fn join_same(
+    mandatory: &mut [Piece],
+    candidates: Vec<Candidate>,
+    known: &dyn Fn(Option<&str>, &str) -> bool,
+) -> Vec<Candidate> {
+    let source = |p: &Piece| p.key.split_once(':').map(|(name, _)| name.to_string());
+    let said_by = |p: &Piece| {
+        let name = source(p);
+        let text = essence(&p.text, &|key| known(name.as_deref(), key));
+        (name, text)
+    };
+    let mut by_rule = HashMap::new();
+    for (i, p) in mandatory.iter().enumerate() {
+        by_rule.entry(said_by(p)).or_insert(i);
+    }
+    let mut out: Vec<Candidate> = Vec::new();
+    let mut said: HashMap<_, Vec<usize>> = HashMap::new();
+    for mut c in candidates {
+        let p = &c.forms[0].piece;
+        // The text of a decision, not its reasons or what it refused: those have a heading.
+        let of_spec = p.kind == "spec";
+        if !of_spec && (p.kind != "decision" || p.heading.is_some()) {
+            out.push(c);
+            continue;
+        }
+        let text = said_by(p);
+        if let Some(i) = by_rule.get(&text) {
+            mandatory[*i].same_as.push(address(p));
+            continue;
+        }
+        let same = said.entry(text).or_default();
+        // The candidates come the closest first, so the first of a text keeps its rank.
+        let twin = same.iter().copied().find(|i: &usize| {
+            let q = &out[*i].forms[0].piece;
+            of_spec || q.kind == "spec" || p.key == q.key
+        });
+        let Some(i) = twin else {
+            same.push(out.len());
+            out.push(c);
+            continue;
+        };
+        let forms = &mut out[i].forms;
+        let mut new = c.forms.remove(0);
+        let held = &mut forms[0].piece;
+        if !of_spec && held.kind == "spec" {
+            // The decision stands for the spec, at the place the spec has in the ranking.
+            new.piece.same_as = std::iter::once(address(held)).chain(held.same_as.drain(..)).collect();
+            held.same_as = vec![address(&new.piece)];
+            forms.insert(0, new);
+        } else {
+            held.same_as.push(address(&new.piece));
+            if of_spec && held.kind == "decision" && forms.len() == 1 {
+                new.piece.same_as = vec![address(&forms[0].piece)];
+                forms.push(new);
+            }
+        }
+    }
+    out
 }
 
 impl Store {
@@ -351,8 +941,24 @@ impl Store {
     /// The context for files of a checkout: links to files that commits renamed count where
     /// the files are now. Without one only what refs and area paths say counts.
     pub fn context_in(&self, ask: &Ask, others: &[(&str, &Store)], co: Option<&Checkout>) -> Result<Context> {
-        let budget = if ask.budget == 0 { 1500 } else { ask.budget };
-        let max_decisions = if ask.decisions == 0 { 5 } else { ask.decisions };
+        self.context_from(ask, others, co, "")
+    }
+
+    /// [`Store::context_in`] for somebody who runs commands in `folder`, relative to the folder
+    /// of lorebook.toml: [`Context::request`] writes the paths as they are seen from there.
+    pub fn context_from(
+        &self,
+        ask: &Ask,
+        others: &[(&str, &Store)],
+        co: Option<&Checkout>,
+        folder: &str,
+    ) -> Result<Context> {
+        let budget = if ask.budget == 0 { DEFAULT_BUDGET } else { ask.budget };
+        let max_decisions = if ask.decisions == 0 {
+            DEFAULT_DECISIONS
+        } else {
+            ask.decisions
+        };
         let all_areas = self.areas()?;
         let mut areas = ask.areas.clone();
         for a in &areas {
@@ -376,197 +982,247 @@ impl Store {
                 areas.push(a);
             }
         }
-        // The decisions whose own refs lead to the paths, path by path, the newest first.
-        let mut chosen: Vec<Record> = Vec::new();
-        for l in &owners {
-            let mut of: Vec<Record> = Vec::new();
+        // The active decisions of this memory that compete: first those whose own refs lead to
+        // the paths, each with the first path it links to.
+        let mut decisions: Vec<(Record, Option<usize>)> = Vec::new();
+        for (path, l) in owners.iter().enumerate() {
             for key in l.iter().filter(|o| !o.starts_with("area:")) {
                 let r = self.record(key)?;
-                if r.kind == "decision" && r.state == State::Active && !chosen.iter().any(|c| c.key == r.key) {
-                    of.push(r);
+                if r.kind == "decision" && r.state == State::Active && !decisions.iter().any(|(c, _)| c.key == r.key) {
+                    decisions.push((r, Some(path)));
                 }
             }
-            of.sort_by(|a, b| (b.number, &b.key).cmp(&(a.number, &a.key)));
-            chosen.extend(of);
         }
-        if areas.is_empty() && chosen.is_empty() && ask.query.is_none() {
+        if areas.is_empty() && decisions.is_empty() && ask.query.is_none() {
             return Err(Error::Rule(
                 "no area matches these paths and no decision links to them: give --area or --query (lb area lists the areas)".into(),
             ));
         }
-        let header = format!(
-            "# Memory · areas {}\n",
-            if areas.is_empty() {
-                "—".into()
-            } else {
-                areas.join(", ")
-            }
-        );
+
         let mut open = BTreeMap::new();
         self.open_notices(None, &mut open)?;
-        if ask.query.is_some() {
+        let mut stores: Vec<(Option<&str>, &Store)> = vec![(None, self)];
+        let mut hits: Vec<(Option<&str>, Hit)> = Vec::new();
+        if let Some(q) = &ask.query {
             for (name, s) in others {
                 s.open_notices(Some(name), &mut open)?;
             }
-        }
-        let mut f = Filler {
-            budget,
-            noticed: 0,
-            open,
-            conflicts: Vec::new(),
-            used: count(&header) + 2,
-            pieces: Vec::new(),
-            left_out: Vec::new(),
-            seen: BTreeSet::new(),
-            last_heading: None,
-        };
-        let active = |r: &Record| r.state == State::Active;
-
-        // 1. The specs of the areas, in order, up to 60% of the budget.
-        let spec_cap = budget * 6 / 10;
-        for a in &areas {
-            let Some(spec) = self
-                .records(&Filter {
-                    kind: Some("spec".into()),
-                    area: Some(a.clone()),
-                    all: false,
-                })?
-                .into_iter()
-                .next()
-            else {
-                continue;
-            };
-            let mut full = false;
-            for c in self.chunks(&spec.key)? {
-                if full {
-                    f.left_out.push(format!("{}#{}", spec.key, c.n));
-                } else if !f.offer(piece(Reason::Spec, &spec, &c), spec_cap) {
-                    full = true;
-                }
-            }
-        }
-
-        // 2. The closest decisions: those whose refs name the paths, those found for the
-        //    query, then the newest of the areas. Their short parts.
-        if let Some(q) = &ask.query {
-            let hits = self.search(&Query {
-                text: q.clone(),
-                kind: Some("decision".into()),
-                areas: areas.clone(),
-                limit: max_decisions,
-                per_record: 1,
-                ..Query::default()
-            })?;
-            for h in hits {
-                if !chosen.iter().any(|c| c.key == h.key) {
-                    chosen.push(self.record(&h.key)?);
-                }
-            }
-        }
-        for key in self.newest_decisions(&areas, max_decisions + chosen.len())? {
-            if !chosen.iter().any(|c| c.key == key) {
-                chosen.push(self.record(&key)?);
-            }
-        }
-        for r in chosen.iter().filter(|r| active(r)).take(max_decisions) {
-            if let Some(c) = self.chunks(&r.key)?.into_iter().next() {
-                f.offer(piece(Reason::Decision, r, &c), budget);
-            }
-        }
-
-        // 3. Chunks found for the query, of any kind, while the budget lasts.
-        if let Some(q) = &ask.query {
+            stores.extend(others.iter().map(|(n, s)| (Some(*n), *s)));
             let q = Query {
                 text: q.clone(),
-                limit: 12,
+                limit: EVERY_MATCH,
+                per_record: EVERY_MATCH,
                 ..Query::default()
             };
-            let mut stores: Vec<(Option<&str>, &Store)> = vec![(None, self)];
-            stores.extend(others.iter().map(|(n, s)| (Some(*n), *s)));
-            for (name, h) in crate::search::search_many(&stores, &q)? {
-                let store = stores.iter().find(|(n, _)| *n == name).map(|(_, s)| *s).unwrap_or(self);
-                let bare = name.map_or(h.key.as_str(), |n| &h.key[n.len() + 1..]);
-                let mut r = store.record(bare)?;
-                r.key = h.key.clone();
-                let c = Chunk {
-                    n: h.n,
-                    kind: h.chunk,
-                    heading: h.heading.clone(),
-                    text: h.text.clone(),
-                    tokens: h.tokens,
-                };
-                f.offer(piece(Reason::Found, &r, &c), budget);
-            }
+            hits = search_many(&stores, &q)?;
         }
+        let mut matches = Matches::default();
+        hits.iter().for_each(|(_, h)| matches.note(h));
 
-        // Spec pieces first, then decisions, then found ones: render groups them.
-        f.pieces.sort_by_key(|p| match p.reason {
-            Reason::Spec => 0,
-            Reason::Decision => 1,
-            Reason::Found => 2,
-            Reason::Conflict => 3,
-        });
-        let mut ctx = Context {
-            areas,
-            conflicts: f.conflicts,
-            pieces: f.pieces,
-            budget,
-            tokens: 0,
-            left_out: f.left_out,
+        // Then those found for the query in the areas, then the newest of the areas, while
+        // there are places.
+        let wanted = |h: &Hit| match &h.area {
+            _ if areas.is_empty() => true,
+            Some(a) => areas.contains(a) && matches.of(&h.key, h.n).is_some(),
+            None => false,
         };
-        // To fit, the list of what did not fit is halved, then dropped, then the last pieces go.
-        // Every turn shortens something, so the loop ends.
-        let left = std::mem::take(&mut ctx.left_out);
-        let mut keep = left.len();
-        let mut note = true;
-        loop {
-            ctx.left_out = if note { left[..keep].to_vec() } else { Vec::new() };
-            if note && keep < left.len() {
-                ctx.left_out.push(format!("+{} more", left.len() - keep));
+        let own = hits
+            .iter()
+            .filter(|(name, h)| name.is_none() && h.kind == "decision" && wanted(h));
+        let mut by_query: Vec<&str> = Vec::new();
+        for (_, h) in own {
+            if by_query.len() < max_decisions && !by_query.contains(&h.key.as_str()) {
+                by_query.push(&h.key);
             }
-            if count(&ctx.render()) <= budget {
-                break;
-            }
-            if note && keep > 0 {
-                keep /= 2;
-            } else if note {
-                note = false;
-            } else if ctx.pieces.pop().is_none() {
-                break;
-            } else {
-                // A notice goes with the last piece of the record it is about.
-                let pieces = &ctx.pieces;
-                ctx.conflicts
-                    .retain(|n| pieces.iter().any(|p| n.sides.contains(&p.key)));
+        }
+        let newest = self.newest_decisions(&areas, max_decisions + decisions.len() + by_query.len())?;
+        let found = by_query.len();
+        for (i, key) in by_query.into_iter().map(String::from).chain(newest).enumerate() {
+            let there = decisions.iter().any(|(c, _)| c.key == key);
+            if !there && (i < found || decisions.len() < max_decisions) {
+                decisions.push((self.record(&key)?, None));
             }
         }
 
-        // 4. The short parts of the other sides, while they fit: nothing above gives way.
-        let selected: BTreeSet<String> = ctx.pieces.iter().map(|p| p.key.clone()).collect();
-        for n in ctx.conflicts.clone() {
-            for (key, other) in [(&n.sides[1], &n.sides[0]), (&n.sides[0], &n.sides[1])] {
-                if !selected.contains(other) || ctx.pieces.iter().any(|p| &p.key == key && p.n == 1) {
-                    continue;
-                }
-                let (store, bare) = key
-                    .split_once(':')
-                    .and_then(|(name, bare)| Some((others.iter().find(|(n, _)| *n == name)?.1, bare)))
-                    .unwrap_or((self, key.as_str()));
-                let Some(c) = store.chunks(bare)?.into_iter().next() else {
-                    continue;
-                };
-                let mut r = store.record(bare)?;
-                r.key = key.clone();
-                let mut p = piece(Reason::Conflict, &r, &c);
-                p.tokens = count(&render_piece(&p)) + 1;
-                ctx.pieces.push(p);
-                if count(&ctx.render()) > budget {
-                    ctx.pieces.pop();
-                }
+        let area_at = |a: Option<&str>| areas.iter().position(|x| Some(x.as_str()) == a);
+        let rank = |tier: Tier, text: f64, path: Option<usize>, area: Option<usize>, number: i64, key: &str, n| Rank {
+            tier,
+            text: Reverse((text * 1e6).round() as i64),
+            path: path.unwrap_or(usize::MAX),
+            area: area.unwrap_or(usize::MAX),
+            number: Reverse(number),
+            key: key.into(),
+            n,
+        };
+        let mut candidates: Vec<Candidate> = Vec::new();
+
+        // The specs of the areas; of the areas above an explicit one only the mandatory rules.
+        let mut above: Vec<String> = Vec::new();
+        let mut next: Vec<&String> = areas.iter().collect();
+        while let Some(a) = next.pop() {
+            let parent = all_areas.iter().find(|x| x.key == *a).and_then(|x| x.parent.as_ref());
+            if let Some(p) = parent.filter(|p| !areas.contains(p) && !above.contains(p)) {
+                above.push(p.clone());
+                next.push(p);
             }
         }
-        ctx.tokens = count(&ctx.render());
-        Ok(ctx)
+        let mut specs: Vec<String> = Vec::new();
+        let mut mandatory: Vec<Piece> = Vec::new();
+        for a in areas.iter().chain(&above) {
+            for spec in self.records(&Filter {
+                kind: Some("spec".into()),
+                area: Some(a.clone()),
+                all: false,
+            })? {
+                let lead = Some(&spec)
+                    .filter(|s| s.short.is_empty())
+                    .and_then(|s| lead_heading(&s.body));
+                for c in self.chunks(&spec.key)? {
+                    let mut p = piece(Reason::Spec, &spec.kind, &spec.key, &spec.title, c);
+                    if p.heading.is_none() && p.n == 1 && is_mandatory(lead.as_deref()) {
+                        p.heading.clone_from(&lead);
+                    }
+                    if is_mandatory(p.heading.as_deref()) {
+                        p.mandatory = true;
+                        mandatory.push(p);
+                        continue;
+                    }
+                    let Some(at) = area_at(Some(a)) else { continue };
+                    let (tier, text) = match matches.of(&p.key, p.n) {
+                        Some((x, true)) => (Tier::Joint, x),
+                        Some((x, false)) => (Tier::WeakJoint, x),
+                        None => (Tier::Spec, 0.0),
+                    };
+                    candidates.push(Candidate {
+                        rank: rank(tier, text, None, Some(at), 0, &p.key, p.n),
+                        forms: vec![Form {
+                            piece: p,
+                            decision: false,
+                        }],
+                    });
+                }
+                specs.push(spec.key);
+            }
+        }
+
+        for (r, path) in &decisions {
+            let area = area_at(r.area.as_deref());
+            let linked = path.is_some() || area.is_some();
+            for c in self.chunks(&r.key)? {
+                let first = c.n == 1;
+                let (tier, text) = match matches.of(&r.key, c.n) {
+                    Some((x, true)) if linked => (Tier::Joint, x),
+                    Some((x, _)) if first && path.is_some() => (Tier::Direct, x),
+                    Some((x, true)) => (Tier::Text, x),
+                    Some((x, false)) if linked => (Tier::WeakJoint, x),
+                    Some((x, false)) => (Tier::WeakText, x),
+                    None if first && path.is_some() => (Tier::Direct, 0.0),
+                    None if first && linked => (Tier::Newest, 0.0),
+                    // The short part of a decision that is found by another part.
+                    None if first => (Tier::Chance, matches.score(&r.key, c.n)),
+                    None if path.is_some() => (Tier::Reasons, 0.0),
+                    // Nothing leads to the other parts of the other decisions.
+                    None => continue,
+                };
+                candidates.push(Candidate {
+                    rank: rank(tier, text, *path, area, r.number.unwrap_or(0), &r.key, c.n),
+                    forms: vec![Form {
+                        piece: piece(Reason::Decision, &r.kind, &r.key, &r.title, c),
+                        decision: true,
+                    }],
+                });
+            }
+        }
+
+        // Chunks found for the query, of any kind and memory, that are not there yet.
+        let mut of_record: HashMap<&str, usize> = HashMap::new();
+        let mut places = 0;
+        for (name, h) in &hits {
+            let n = of_record.entry(h.key.as_str()).or_default();
+            if places == FOUND || *n == FOUND_OF_RECORD {
+                continue;
+            }
+            (*n, places) = (*n + 1, places + 1);
+            let own = name.is_none();
+            if own && (specs.contains(&h.key) && area_at(h.area.as_deref()).is_some())
+                || own && decisions.iter().any(|(r, _)| r.key == h.key)
+                || mandatory.iter().any(|p| p.key == h.key && p.n == h.n)
+            {
+                continue;
+            }
+            let area = area_at(h.area.as_deref()).filter(|_| own);
+            let (tier, text) = match (matches.of(&h.key, h.n), area) {
+                (Some((x, true)), Some(_)) => (Tier::Joint, x),
+                (Some((x, true)), None) => (Tier::Text, x),
+                (Some((x, false)), Some(_)) => (Tier::WeakJoint, x),
+                (Some((x, false)), None) => (Tier::WeakText, x),
+                (None, _) => (Tier::Chance, matches.score(&h.key, h.n)),
+            };
+            let c = Chunk {
+                n: h.n,
+                kind: h.chunk,
+                heading: h.heading.clone(),
+                text: h.text.clone(),
+                tokens: h.tokens,
+            };
+            candidates.push(Candidate {
+                rank: rank(tier, text, None, area, 0, &h.key, h.n),
+                forms: vec![Form {
+                    piece: piece(Reason::Found, &h.kind, &h.key, &h.title, c),
+                    decision: own && h.kind == "decision",
+                }],
+            });
+        }
+
+        candidates.sort_by(|a, b| a.rank.cmp(&b.rank));
+        let known = |name: Option<&str>, key: &str| {
+            let store = stores.iter().find(|(n, _)| *n == name).map(|(_, s)| *s);
+            store.is_some_and(|s| s.has_record(key).unwrap_or(false))
+        };
+        let candidates = join_same(&mut mandatory, candidates, &known);
+        for p in &mut mandatory {
+            p.tokens = line_tokens(p);
+        }
+        let mut first = HashMap::new();
+        for (i, c) in candidates.iter().enumerate() {
+            for f in &c.forms {
+                first.entry(f.piece.key.clone()).or_insert(i);
+            }
+        }
+        let selection = Selection {
+            lines: candidates
+                .iter()
+                .map(|c| c.forms.iter().map(|_| OnceCell::new()).collect())
+                .collect(),
+            request: request(ask, budget, max_decisions, folder),
+            decisions: max_decisions,
+            counted: RefCell::default(),
+            areas,
+            specs,
+            mandatory,
+            candidates,
+            first,
+            open,
+            budget,
+        };
+        selection.run(&|key| {
+            let (store, bare) = key
+                .split_once(':')
+                .and_then(|(name, bare)| Some((others.iter().find(|(n, _)| *n == name)?.1, bare)))
+                .unwrap_or((self, key));
+            let Some(c) = store.chunks(bare)?.into_iter().next() else {
+                return Ok(None);
+            };
+            let r = store.record(bare)?;
+            let mut p = piece(Reason::Conflict, &r.kind, key, &r.title, c);
+            p.tokens = line_tokens(&p);
+            Ok(Some(p))
+        })
+    }
+
+    fn has_record(&self, key: &str) -> Result<bool> {
+        let mut st = self.conn.prepare_cached("SELECT 1 FROM records WHERE key = ?1")?;
+        Ok(st.exists([key])?)
     }
 
     /// The keys of the newest active decisions of some areas.

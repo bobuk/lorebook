@@ -133,18 +133,20 @@ pub enum Cmd {
         #[arg(long)]
         revision: Option<String>,
     },
-    /// What to know before work: the specs of the areas of these files, the closest
-    /// decisions and chunks found for --query, inside --budget tokens.
+    /// What to know before work: the mandatory rules of the areas of these files, then the
+    /// closest chunks of their specs, of decisions and of what --query finds, inside --budget
+    /// tokens. What does not fit is listed with the commands that show it.
     Context {
         paths: Vec<PathBuf>,
         #[arg(long)]
         area: Vec<String>,
         #[arg(long)]
         query: Option<String>,
-        #[arg(long, default_value_t = 1500)]
+        /// Tokens of the whole text; 0 is the default. Exit 6 when the mandatory rules need more.
+        #[arg(long, default_value_t = lorebook_core::DEFAULT_BUDGET)]
         budget: usize,
-        /// At most this many decisions.
-        #[arg(long, default_value_t = 5)]
+        /// At most this many decisions of this memory.
+        #[arg(long, default_value_t = lorebook_core::DEFAULT_DECISIONS)]
         decisions: usize,
     },
     /// The records, active ones unless --all.

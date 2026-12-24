@@ -160,6 +160,20 @@ fn expected() -> Vec<(String, String)> {
     EXPORT.iter().map(|(p, t)| (p.to_string(), t.to_string())).collect()
 }
 
+/// The context of an old memory: its spec and decision, once, and the same export after it.
+fn the_context_reads(s: &Store) {
+    let ask = Ask {
+        paths: vec!["src/train/land.rs".into()],
+        query: Some("hands busy".into()),
+        ..Ask::default()
+    };
+    let c = s.context(&ask).unwrap();
+    let there: Vec<String> = c.pieces.iter().map(|p| format!("{}#{}", p.key, p.n)).collect();
+    assert_eq!(there, ["spec-train#1", "d-0002#1", "d-0002#2"]);
+    assert_eq!((c.tokens, c.omissions.len()), (count(&c.render()), 0));
+    assert_eq!(exported(s), expected());
+}
+
 fn an_old_store_opens(schema: u32) {
     let d = tempfile::tempdir().unwrap();
     let path = d.path().join("store.db");
@@ -181,7 +195,9 @@ fn an_old_store_opens(schema: u32) {
     assert_eq!(first(&s, "keeping hands").as_deref(), Some("d-0002#2"));
     assert_eq!(first(&s, "тёмная тема").as_deref(), Some("d-0010#1"));
     assert_eq!(first(&s, "first text"), None, "an earlier version is not searched");
+    the_context_reads(&s);
     drop(s);
+    assert_eq!(rows(&path), before, "a context writes nothing into the memory");
 
     // The second opening finds it ready and gives the same.
     let s = Store::open(&path, &cfg()).unwrap();
@@ -216,6 +232,7 @@ fn an_old_export_loads_and_is_written_back_to_the_byte() {
         Vec::<String>::new(),
         "no file changes"
     );
+    the_context_reads(&s);
     assert!(!s.sync(&cfg(), &root).unwrap(), "nothing to load again");
     assert_eq!(first(&s, "тёмная тема").as_deref(), Some("d-0010#1"));
     let on_disk: BTreeMap<String, String> = read_files(&root).unwrap();
