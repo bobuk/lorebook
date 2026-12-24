@@ -3,14 +3,14 @@ key = "spec-format"
 kind = "spec"
 area = "format"
 state = "active"
-version = "v-303b96764991d904"
-seq = 8
-base = "v-dfd11728d235685a"
-author = "foreman"
+version = "v-fcbcfb0ede22674c"
+seq = 10
+base = "v-303b96764991d904"
+author = "worker:work"
 human = false
 adr = false
 title = "format spec"
-at = 2026-12-22T07:09:42Z
+at = 2026-12-24T21:19:35Z
 ```
 
 # Record format
@@ -26,3 +26,6 @@ at = 2026-12-22T07:09:42Z
 - The version is a hash of the content and seals it: check finds edits made without lb. (decision 34)
 - A kind with export = false stays in the store only and survives sync. (decision 49)
 - Lessons: the cue in cue_* head fields, body Cue/Lesson/Evidence; written active; picked by cm's rule. (decision 51)
+- Conflicts: one record of the service kind conflict per pair; open while both sides are active and there is no explanation, never a stored state; not exported when a side is not. (new-conflict-link)
+- One conflict written differently on two branches stays ambiguous until somebody decides; renumber keeps its id and moves its sides. (new-conflict-merge)
+

@@ -3,14 +3,14 @@ key = "spec-index"
 kind = "spec"
 area = "index"
 state = "active"
-version = "v-2704555681b5f00c"
-seq = 13
-base = "v-7fde8588203c8426"
-author = "foreman"
+version = "v-c95ce4b36def1c14"
+seq = 15
+base = "v-2704555681b5f00c"
+author = "worker:work"
 human = false
 adr = false
 title = "index spec"
-at = 2026-12-18T10:25:11Z
+at = 2026-12-24T21:19:35Z
 ```
 
 # Index and search
@@ -27,4 +27,5 @@ at = 2026-12-18T10:25:11Z
 - [search] language stems non-ASCII words; queries may carry other texts; search_records gives one hit per record. (decision 48)
 - Hosts write drafts on carriers and land them: numbers, key fixes, export files to write; drafts survive sync. (decision 50)
 - Every write takes the store's write lock before it reads: parallel writers get each number once, and one edit on a base goes through. (decision 53)
+- Context shows a record only with its open conflicts, in the same budget; the other side's short part comes last, if it fits. Search does not return conflicts. (new-conflict-context, new-conflict-link)
 
