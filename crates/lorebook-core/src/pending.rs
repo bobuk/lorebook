@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::{Config, Var, slug};
 use crate::conflict::{CONFLICT, refuse_link};
-use crate::model::{Record, State};
+use crate::model::{Record, State, check_links};
 use crate::store::{Ix, Store};
 use crate::{Error, Result};
 
@@ -106,6 +106,8 @@ pub(crate) struct Row {
     carrier: String,
     links: Option<String>,
     dropped: bool,
+    /// The number a draft took before it lands.
+    number: Option<i64>,
 }
 
 fn new_key(cfg: &Config, kind: &str, area: Option<&str>, s: &str) -> Result<String> {
@@ -120,7 +122,7 @@ fn new_key(cfg: &Config, kind: &str, area: Option<&str>, s: &str) -> Result<Stri
 }
 
 const ROW: &str = "SELECT r.key, r.kind, r.area, v.vkey, v.base, v.author, v.human, v.adr, v.title, v.short, \
-    v.body, v.at, v.extra, v.carrier, v.links, v.dropped FROM versions v JOIN records r ON r.id = v.record_id";
+    v.body, v.at, v.extra, v.carrier, v.links, v.dropped, r.number FROM versions v JOIN records r ON r.id = v.record_id";
 
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Row> {
     Ok(Row {
@@ -140,6 +142,7 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Row> {
         carrier: r.get(13)?,
         links: r.get(14)?,
         dropped: r.get(15)?,
+        number: r.get(16)?,
     })
 }
 
@@ -264,6 +267,7 @@ impl Store {
                 Err(_) => {}
             }
         }
+        check_links(&p.refs, current.as_ref().map_or(&[], |r| &r.refs))?;
         let extra = if p.extra.is_empty() {
             current.as_ref().map(|r| r.extra.clone()).unwrap_or_default()
         } else {
@@ -461,6 +465,7 @@ impl Store {
                             params![key, d.key],
                         )?;
                     }
+                    tx.execute("UPDATE ref_links SET owner = ?1 WHERE owner = ?2", params![key, d.key])?;
                     tx.execute("UPDATE chunks_fts SET key = ?1 WHERE key = ?2", params![key, d.key])?;
                     // Other drafts that link to the new record follow its key.
                     tx.execute(
@@ -514,8 +519,8 @@ impl Store {
                 Some(id) => id,
                 None => {
                     tx.execute(
-                        "INSERT INTO records (key, kind, area, state) VALUES (?1, ?2, ?3, 'active')",
-                        params![d.key, d.kind, d.area],
+                        "INSERT INTO records (key, kind, number, area, state) VALUES (?1, ?2, ?3, ?4, 'active')",
+                        params![d.key, d.kind, d.number, d.area],
                     )?;
                     tx.last_insert_rowid()
                 }

@@ -5,8 +5,8 @@ use std::path::Path;
 
 use anyhow::{Result, bail};
 use lorebook_core::{
-    Area, Ask, CONFLICT, ConflictChange, Edit, Filter, INIT_TEXT, New, NewConflict, Query, Resolution, Severity, adopt,
-    check, date_of_unix,
+    Area, Ask, CONFLICT, Checkout, ConflictChange, Edit, Filter, INIT_TEXT, New, NewConflict, Query, Resolution,
+    Severity, Store, adopt, check_in, date_of_unix,
 };
 use serde_json::json;
 
@@ -18,7 +18,7 @@ use crate::out::{
 };
 use crate::{AreaArgs, AreaCmd, Cli, Cmd, ConflictCmd, Text};
 
-fn today() -> String {
+pub fn today() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
@@ -42,7 +42,7 @@ fn body(t: &Text) -> Result<Option<String>> {
 }
 
 /// Writes are refused in a memory cm owns (decision 22).
-fn writable(c: &Ctx) -> Result<()> {
+pub fn writable(c: &Ctx) -> Result<()> {
     writable_cfg(&c.cfg)
 }
 
@@ -56,7 +56,7 @@ pub fn writable_cfg(cfg: &lorebook_core::Config) -> Result<()> {
     Ok(())
 }
 
-fn export(c: &mut Ctx, keys: &[String]) -> Result<Vec<String>> {
+pub fn export(c: &mut Ctx, keys: &[String]) -> Result<Vec<String>> {
     let files = c.store.export_keys(&c.cfg, keys)?;
     Ok(c.store.write_export(&c.root, &files)?)
 }
@@ -271,7 +271,7 @@ pub fn run(cli: Cli) -> Result<()> {
                 return git_cmd::search_pending(&o, dir, &c.store, &c.cfg, &q);
             }
             let inc = includes(&c)?;
-            let mut stores: Vec<(Option<&str>, &lorebook_core::Store)> = vec![(None, &c.store)];
+            let mut stores: Vec<(Option<&str>, &Store)> = vec![(None, &c.store)];
             stores.extend(inc.iter().map(|(n, s)| (Some(n.as_str()), s)));
             let hits: Vec<_> = lorebook_core::search_many(&stores, &q)?
                 .into_iter()
@@ -296,8 +296,9 @@ pub fn run(cli: Cli) -> Result<()> {
                 rel.push(r);
             }
             let inc = includes(&c)?;
-            let others: Vec<(&str, &lorebook_core::Store)> = inc.iter().map(|(n, s)| (n.as_str(), s)).collect();
-            let ctx = c.store.context_with(
+            let others: Vec<(&str, &Store)> = inc.iter().map(|(n, s)| (n.as_str(), s)).collect();
+            let co = Checkout::open(&c.repo, &c.cfg);
+            let ctx = c.store.context_in(
                 &Ask {
                     paths: rel,
                     areas: area,
@@ -306,6 +307,7 @@ pub fn run(cli: Cli) -> Result<()> {
                     decisions,
                 },
                 &others,
+                Some(&co),
             )?;
             o.print(&json!(ctx), &ctx.render());
             Ok(())
@@ -329,7 +331,12 @@ pub fn run(cli: Cli) -> Result<()> {
             let from = start(dir)?;
             let repo = find(&from).ok_or_else(|| Fail::new(3, format!("no {CONFIG} here or above")))?;
             let cfg = lorebook_core::Config::parse(&std::fs::read_to_string(repo.join(CONFIG))?)?;
-            let mut found = check(&cfg, &repo.join(&cfg.root), &repo)?;
+            // The store may not load the export; what it keeps of git's history still serves.
+            let store = crate::ctx::store_path(&repo)
+                .and_then(|p| Ok(Store::open(&p, &cfg)?))
+                .ok();
+            let co = Checkout::open(&repo, &cfg);
+            let mut found = check_in(&cfg, &repo.join(&cfg.root), &co, store.as_ref())?;
             let c = open(dir).ok();
             // The export does not carry conflicts with records that are never exported.
             for w in c.iter().flat_map(|c| c.store.conflict_warnings().unwrap_or_default()) {
@@ -373,6 +380,7 @@ pub fn run(cli: Cli) -> Result<()> {
         Cmd::Renumber { dry_run } => git_cmd::renumber_cmd(&o, dir, dry_run),
         Cmd::History { key, limit } => git_cmd::history_cmd(&o, dir, &key, limit),
         Cmd::Stale => git_cmd::stale_cmd(&o, dir),
+        Cmd::Refs { cmd } => crate::refs_cmd::run(&o, dir, cmd),
         Cmd::Pending => git_cmd::pending_cmd(&o, dir),
         Cmd::Adopt { files } => {
             let from = start(dir)?;
@@ -609,7 +617,7 @@ fn apply(area: &mut Area, a: AreaArgs) {
     if let Some(p) = a.parent {
         area.parent = (!p.is_empty()).then_some(p);
     }
-    if !a.paths.is_empty() {
+    if a.no_paths || !a.paths.is_empty() {
         area.paths = a.paths;
     }
     if let Some(p) = a.position {

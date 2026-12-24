@@ -41,7 +41,42 @@ lb check                                        # before finishing: the export i
 
 Branches carry their pending memory in their export. `lb status` shows it, `lb renumber` moves a branch's new
 records off numbers main took, `lb pending` and `lb search --pending` show other branches', `lb stale` lists
-records whose code changed after them, `lb history` shows a record's commits.
+records whose code changed, moved or went away after them, `lb history` shows a record's commits.
+
+## Links to code
+
+A record has refs and an area has paths: files, folders and masks, relative to the folder of `lorebook.toml`.
+
+```sh
+lb add --area train --title "Land one by one" --text "The order is kept in src/train/land.rs."
+lb area set train --path 'src/train/**' --path docs/train.md    # the whole list; --no-paths clears it
+lb refs for src/train/land.rs              # what is linked to a file or a folder; --all adds replaced records
+lb refs files d-0001                       # the files of a record; area:train for an area
+lb refs suggest --json > links.json        # links the text and the first commit point to; writes no memory
+lb refs apply --file links.json --select s-3e29ce6aec84 --dry-run    # check the choice and show the change
+lb refs apply --file links.json --select s-3e29ce6aec84
+lb stale                                   # what changed, was renamed or is gone since each record
+```
+
+- `lb add` and `lb edit` take `--ref` (repeat it for the whole list; `lb edit --no-refs` clears it). A folder holds
+  everything under it. A mask is a [globset](https://docs.rs/globset) one, where `*` also crosses folders. `:12` or
+  `#anchor` at the end stays in the ref and does not take part in matching. In a name, write a special character in
+  brackets: `docs/a[#]b.md`.
+- A link is direct (the record names the file) or inherited (its area does). `lb refs`, `lb context`, `lb stale` and
+  `lb check` read links by the same rules.
+- **Renames.** A link follows a file through committed renames, also several in a row and renames with edits, and out of
+  a linked folder. The ref itself is not rewritten. A copy moves no link, and a new file under an old name is not the
+  old file. When two files could be the old one, or a shallow clone does not have the commits, the link keeps its old
+  path and says why. Renames are what git finds (files at least half alike); one that is not committed is not guessed.
+- **Suggestions.** `confident` means that the text names this very path, it exists and no other file is meant. All
+  else is `doubtful`: a file changed in the record's first commit, a part of a path, a renamed file. Neither is
+  applied by itself.
+- **The saved list** is the JSON of `lb refs suggest --json`: `{"suggestions": [...], "limitations": [...]}`. Choose with
+  `--select <id>` or set `"selected": true` on an item; leave the other fields as they are. `lb refs apply` adds every
+  chosen link or none: when a record, an area or the evidence changed since, it ends with code 5, and you ask for
+  suggestions again. Applying a list a second time changes nothing.
+- `lb check` reports refs that lead nowhere, and area paths that lost all their files. In CI give it the whole
+  history (`fetch-depth: 0` for actions/checkout) so it can follow renames.
 
 ## Records that contradict each other
 
@@ -87,7 +122,16 @@ of bringing a project's documents into memory; `lb defrag --prompt` prints a cle
 
 [`lorebook-core`](crates/lorebook-core) is the store, search, context and export, for programs that keep project
 memory themselves; it also offers conflicts between records, drafts on carriers and their landing, lessons, and a
-translation cache.
+translation cache. Links to code are there too, with every path given by the caller:
+
+```rust
+let co = Checkout::open(project, &cfg);                 // the folder of lorebook.toml; git is optional
+let on_file = store.refs_for(&co, "src/train/land.rs", false)?;
+let files = store.refs_files(&co, "area:train")?;
+let list = store.suggest_refs(&co, &[])?;
+let chosen: Vec<Suggestion> = list.suggestions.into_iter().filter(|s| wanted(s)).collect();
+let done = store.apply_refs(&co, &chosen, &by, false)?; // then write the export files of done.touched
+```
 
 ## Design
 

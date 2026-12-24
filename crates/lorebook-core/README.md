@@ -7,6 +7,8 @@ The library behind [`lb`](https://github.com/bobuk/lorebook): the memory of a pr
   never goes over its token budget.
 - A deterministic text export (one Markdown file with a TOML head per record), sealed by a content hash, that carries
   the memory through git; branches, renumbering and conflict markers are handled.
+- Links from records and areas to files, folders and masks, asked both ways and followed through git renames;
+  suggestions for records without links, and their application as one checked list.
 - Conflicts between two records that contradict each other: `Store::add_conflict` makes one versioned link per pair,
   `Store::conflicts` lists them, `Store::resolve_conflict` explains one on its current version. A link is open while
   both sides are active and nobody explained it: `Store::retire` closes it, `Store::bring_back` opens it again.

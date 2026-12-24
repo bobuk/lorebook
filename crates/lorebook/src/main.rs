@@ -6,6 +6,7 @@ mod ctx;
 mod fail;
 mod git_cmd;
 mod out;
+mod refs_cmd;
 
 use std::path::PathBuf;
 
@@ -149,8 +150,15 @@ pub enum Cmd {
         #[arg(long, default_value_t = 20)]
         limit: usize,
     },
-    /// Active records whose referenced code changed after them, or is gone.
+    /// Active records whose linked files (their refs, their area's paths) changed, were
+    /// renamed or went away after them.
     Stale,
+    /// Links between memory and code: what is linked to a file, the files of a decision or
+    /// an area, suggested links and their application.
+    Refs {
+        #[command(subcommand)]
+        cmd: RefsCmd,
+    },
     /// Records pending on other branches and worktrees.
     Pending,
     /// Take files lb did not write into the memory as they are: new version, canonical form.
@@ -199,6 +207,41 @@ pub enum AgentCmd {
 }
 
 #[derive(Subcommand)]
+pub enum RefsCmd {
+    /// The decisions, other records and areas linked to a file or a folder, directly or
+    /// through an area. Renamed files are followed through commits.
+    For {
+        path: PathBuf,
+        /// Replaced records too.
+        #[arg(long)]
+        all: bool,
+    },
+    /// The files of a record (KEY) or an area (area:KEY), and its lost links with the reason.
+    Files { target: String },
+    /// Files the text names and files the first commit changed, for every active decision
+    /// and area or for the given ones. Writes nothing; save it with --json for refs apply.
+    Suggest {
+        /// KEY or area:KEY.
+        targets: Vec<String>,
+    },
+    /// Add the chosen suggestions of a saved list, all of them or none. Chosen are those with
+    /// "selected": true in the list and those named with --select.
+    Apply {
+        /// The list `lb refs suggest --json` printed; `-` reads stdin.
+        #[arg(long)]
+        file: PathBuf,
+        /// The id of a suggestion to apply (repeat).
+        #[arg(long, value_name = "ID")]
+        select: Vec<String>,
+        /// Check the list and show what would change.
+        #[arg(long)]
+        dry_run: bool,
+        #[command(flatten)]
+        who: Who,
+    },
+}
+
+#[derive(Subcommand)]
 pub enum AreaCmd {
     Show {
         key: String,
@@ -224,9 +267,13 @@ pub struct AreaArgs {
     pub about: Option<String>,
     #[arg(long)]
     pub parent: Option<String>,
-    /// Globs of the code that belongs to the area; repeat for several.
+    /// A file, folder or mask of the code that belongs to the area, relative to the folder
+    /// of lorebook.toml; repeat for the whole list.
     #[arg(long = "path")]
     pub paths: Vec<String>,
+    /// Clear the paths.
+    #[arg(long, conflicts_with = "paths")]
+    pub no_paths: bool,
     #[arg(long)]
     pub position: Option<i64>,
 }
@@ -272,7 +319,8 @@ pub struct AddArgs {
     pub replaces: Vec<String>,
     #[arg(long)]
     pub why: Vec<String>,
-    /// Paths of the code the record is about.
+    /// A file, folder or mask of the code the record is about, relative to the folder of
+    /// lorebook.toml; repeat for several. `:12` and `#anchor` at the end are kept.
     #[arg(long = "ref")]
     pub refs: Vec<String>,
     #[arg(long)]

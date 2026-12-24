@@ -13,7 +13,8 @@ The memory of this project lives in a SQLite store and is exported to .lorebook/
 - `lb search <words…> [--kind decision] [--area a] [--all]`: chunks by word or word form; `--all` adds replaced records, `--pending` searches other branches.
 - `lb show KEY` (short part and chunk list), `lb show KEY#n` (one chunk), `lb show KEY --full`.
 - `lb area`, `lb area show <area>`, `lb list [--kind] [--area]`.
-- `lb history KEY`, `lb stale` (records whose code changed after them).
+- `lb refs for <path>`: every decision, other record and area linked to a file or folder, directly or through an area (`--all` adds replaced ones). `lb refs files KEY` or `lb refs files area:<area>`: its files, and its lost links with the reason.
+- `lb history KEY`, `lb stale` (records whose linked code changed, was renamed or went away after them).
 
 ## Write
 
@@ -23,8 +24,15 @@ The memory of this project lives in a SQLite store and is exported to .lorebook/
 - A decision that changes an earlier one replaces it (`--replaces d-NNNN`): never edit an old decision into a new meaning.
 - The area spec is a list of bullets, each ending with the decisions behind it, `(decision 12)`. Change it with `lb show spec-<area>` (for the version) and `lb edit spec-<area> --base <version> --file -`.
 - `lb edit KEY --base <version from lb show> …` changes a record; a stale base is refused (exit 5): read it again.
+- Link a decision to its code with `--ref`, an area with `lb area set <area> --path`: a file, a folder or a mask (`'src/train/**'`), relative to the folder of lorebook.toml. Each gives the whole list; `--no-refs` and `--no-paths` clear it. Committed renames are followed, so do not rewrite a ref only because its file moved; fix the ones `lb check` calls missing or unresolved.
 - Other kinds: logic (how something works), map (where things are), plan, doc. `lb add --kind <kind>`.
 - Text from the person word for word: `--human`.
+
+## Link old records to code
+
+1. `lb refs suggest [KEY|area:<area> …] --json > links.json` writes no memory. No target: every active decision and area.
+2. Read the list. `confident`: the text names this path. `doubtful`: only a hint (changed in the same commit, a part of a path, a renamed file): `lb show` the record and look at the file before you take it. Take neither without a look; `limitations` says what git could not tell.
+3. `lb refs apply --file links.json --select <id> … --dry-run`, then without `--dry-run`. All chosen links go in or none. Exit 5: something changed since; start again at 1.
 
 ## Records that contradict each other
 

@@ -10,7 +10,7 @@ use serde::Serialize;
 use crate::chunk::{Chunk, ChunkKind, cut};
 use crate::config::{Config, slug};
 use crate::conflict::{CONFLICT, is_link, refuse_link};
-use crate::model::{Area, Record, State};
+use crate::model::{Area, Record, State, check_links};
 use crate::stems::stems_in;
 use crate::validate::validate;
 use crate::{Error, Result};
@@ -195,6 +195,7 @@ impl Store {
         if indexed.as_deref() != Some(s.fts_mark().as_str()) {
             s.reindex()?;
         }
+        s.index_all_links()?;
         Ok(s)
     }
 
@@ -344,6 +345,7 @@ impl Store {
         let rid: Option<i64> = tx
             .query_row("SELECT id FROM records WHERE key = ?1", [&r.key], |row| row.get(0))
             .optional()?;
+        let known = rid.is_some();
         let rid = match rid {
             Some(id) => {
                 tx.execute(
@@ -378,6 +380,7 @@ impl Store {
                 )?;
             }
         }
+        crate::refs::index_links(tx, &r.key, &r.refs)?;
         // A conflict is shown next to its sides, never found by itself.
         let chunks = if is_link(r) { Vec::new() } else { cut(r, ix.limit) };
         for c in &chunks {
@@ -386,13 +389,17 @@ impl Store {
                 params![vid, c.n as i64, c.kind.as_str(), c.heading, c.text, c.tokens as i64],
             )?;
         }
+        // Finding the rows of a key reads the whole search table: a new record has none.
+        if known {
+            tx.execute("DELETE FROM chunks_fts WHERE key = ?1", [&r.key])?;
+        }
         Self::index(tx, &r.key, &search_title(r), &chunks, ix.lang.as_deref())?;
         Ok(())
     }
 
-    /// The search rows of a record: one per chunk of its current version.
+    /// Adds the search rows of a record: one per chunk of its current version. Its old rows
+    /// are gone already.
     fn index(tx: &Transaction, key: &str, title: &str, chunks: &[Chunk], lang: Option<&str>) -> Result<()> {
-        tx.execute("DELETE FROM chunks_fts WHERE key = ?1", [key])?;
         for c in chunks {
             let text = match &c.heading {
                 Some(h) => format!("{h}\n{}", c.text),
@@ -406,7 +413,7 @@ impl Store {
         Ok(())
     }
 
-    fn insert_area(tx: &Transaction, a: &Area) -> Result<()> {
+    pub(crate) fn insert_area(tx: &Transaction, a: &Area) -> Result<()> {
         tx.execute(
             "INSERT OR REPLACE INTO areas (key, title, position, parent, paths, about) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![
@@ -418,7 +425,7 @@ impl Store {
                 a.about
             ],
         )?;
-        Ok(())
+        crate::refs::index_links(tx, &format!("area:{}", a.key), &a.paths)
     }
 
     /// Checks a whole memory as it would be after a write; the write is refused on a fatal problem.
@@ -466,6 +473,8 @@ impl Store {
         {
             return Err(Error::Rule(format!("the parent area {p} does not exist")));
         }
+        let old = self.area(&a.key).map(|a| a.paths).unwrap_or_default();
+        check_links(&a.paths, &old)?;
         Self::insert_area(&tx, &a)?;
         tx.commit()?;
         Ok(())
@@ -510,6 +519,7 @@ impl Store {
         if n.title.trim().is_empty() {
             return Err(Error::Rule("a record needs a title".into()));
         }
+        check_links(&n.refs, &[])?;
         let mut r = Record {
             key: key.clone(),
             kind: n.kind,
@@ -603,6 +613,7 @@ impl Store {
             r.why = w;
         }
         if let Some(x) = e.refs {
+            check_links(&x, &r.refs)?;
             r.refs = x;
         }
         if let Some(adr) = e.adr {
@@ -683,7 +694,8 @@ impl Store {
         tx.execute_batch(
             "DELETE FROM links WHERE from_key NOT IN (SELECT key FROM records); \
              DELETE FROM chunks_fts WHERE key NOT IN (SELECT key FROM records); \
-             DELETE FROM areas;",
+             DELETE FROM areas; \
+             DELETE FROM ref_links WHERE owner NOT IN (SELECT key FROM records);",
         )?;
         for a in areas {
             Self::insert_area(&tx, a)?;

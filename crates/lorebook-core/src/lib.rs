@@ -32,6 +32,7 @@ mod landed;
 mod lessons;
 mod model;
 mod pending;
+mod refs;
 mod renumber;
 mod schema;
 mod search;
@@ -53,14 +54,19 @@ pub use context::{Ask, ConflictNotice, Context, Piece, Reason, areas_of, render_
 pub use date::{at_of_unix, date_of_unix, is_at, is_date, unix_of_at};
 pub use defrag::{Hint, cited_numbers, hints};
 pub use error::{Error, Result};
-pub use export::{File, Finding, Loaded, Severity, adopt, area_path, check, hash, parse, read_files, record_path};
-pub use git::{Commit, Git, blob_id};
+pub use export::{
+    File, Finding, Loaded, Severity, adopt, area_path, check, check_in, hash, parse, read_files, record_path,
+};
+pub use git::{Checkout, Commit, Git, blob_id};
 pub use head::{read_area, read_record, write_area, write_record};
-pub use history::{Stale, Step, history, stale};
+pub use history::{Drift, LinkState, RenameStep, Stale, StaleLink, Step, history, stale};
 pub use import::{Imported, break_cycles, cm_files, complete_replaces, import_cm};
 pub use lessons::{Cue, LESSON, Lesson, NewLesson, Work, score};
-pub use model::{Area, Record, State};
+pub use model::{Area, LinkExpr, Record, State};
 pub use pending::{DraftRef, Landing, Proposal, Subject};
+pub use refs::{
+    Applied, AppliedTo, By, Confidence, Evidence, Limitation, Link, Links, Source, Suggestion, Suggestions, Via,
+};
 pub use renumber::{Move, number_of_path, renumber, rewrite_keys, rewrite_prose};
 pub use search::{Hit, Query, RecordHit, search_many};
 pub use stems::{language, stem, stems, stems_in, words};

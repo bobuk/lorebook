@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Links between memory and code. `lb refs for PATH` lists the records and areas linked to a file or a folder, `lb refs
+  files KEY` (or `area:KEY`) the files of a record or an area. Refs and area paths take files, folders and globset
+  masks; one that cannot be read is refused. `lb area set --no-paths` clears the paths of an area.
+- Links follow files through committed renames. A deleted file is a lost link; a rename that is not clear is said, not
+  guessed. Refs, paths and the export are never rewritten for it.
+- `lb refs suggest` finds links for records that have none, from their text and their first commit; `lb refs apply` adds
+  the chosen ones of a saved list, all or none.
+- `lb context` works for a file that only a decision links to, and finds the decisions of a renamed file.
+- `lb stale` follows masks and the paths of the record's area, and tells a change, a rename and a loss apart. Its JSON
+  has a new list `links`; `changed` names each file of a linked folder.
+- `lb check` no longer calls refs with a mask or a line missing; it reports area paths that lost all their files.
+- lorebook-core: `Checkout`, `LinkExpr`, `Store::refs_for`, `refs_files`, `suggest_refs`, `apply_refs`, `refresh_links`,
+  `stale`, `context_in`, `check_in`, `Area::revision`. The store gets new tables, made from the records and git; an
+  older store is brought up to date when it is opened.
+- Loading a large memory takes time in proportion to its size (it grew with the square of it).
+- A numbered draft keeps its number when the export is loaded again; `import_cm` works in a store that has records of
+  a kind that is not exported.
 - Conflicts: `lb conflict add A B --reason …` links two records that contradict each other, `lb conflicts [--all]` lists
   the links, `lb conflict resolve ID --base VERSION --reason …` explains why both hold. A conflict is open while both
   sides are active and nobody explained it; replacing or retiring a side closes it, bringing the side back opens it

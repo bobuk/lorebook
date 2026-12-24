@@ -117,9 +117,52 @@ CREATE TABLE discards (
 );
 ";
 
+/// The links of records and areas to code, ready to be asked both ways (see `refs`). All of
+/// it is made from the records, the areas and git, and can be made again: `ref_links` has
+/// one row per ref or area path, `ref_members` the linked files that moved or went away,
+/// `ref_paths` the files of the checkout, `ref_commits` and `ref_blobs` what git said about
+/// commits and export files, which never changes.
+const V7: &str = "
+CREATE TABLE ref_links (
+    id INTEGER PRIMARY KEY,
+    owner TEXT NOT NULL,
+    pos INTEGER NOT NULL,
+    expr TEXT NOT NULL,
+    mask INTEGER NOT NULL,
+    folder TEXT NOT NULL,
+    state TEXT,
+    moved INTEGER NOT NULL DEFAULT 0,
+    reason TEXT,
+    UNIQUE (owner, pos)
+);
+CREATE INDEX ref_links_folder ON ref_links(mask, folder);
+CREATE INDEX ref_links_new ON ref_links(id) WHERE state IS NULL;
+CREATE TABLE ref_members (
+    link INTEGER NOT NULL REFERENCES ref_links(id) ON DELETE CASCADE,
+    path TEXT,
+    was TEXT NOT NULL,
+    detail TEXT NOT NULL
+);
+CREATE INDEX ref_members_link ON ref_members(link);
+CREATE INDEX ref_members_path ON ref_members(path) WHERE path IS NOT NULL;
+CREATE INDEX ref_members_was ON ref_members(was);
+CREATE TABLE ref_paths (path TEXT PRIMARY KEY) WITHOUT ROWID;
+CREATE TABLE ref_commits (id TEXT PRIMARY KEY, events TEXT NOT NULL);
+CREATE TABLE ref_blobs (id TEXT PRIMARY KEY, links TEXT NOT NULL);
+CREATE INDEX records_area ON records(area);
+";
+
 /// The migrations of a store, oldest first.
 pub(crate) fn migrations() -> Migrations<'static> {
-    Migrations::new(vec![M::up(V1), M::up(V2), M::up(V3), M::up(V4), M::up(V5), M::up(V6)])
+    Migrations::new(vec![
+        M::up(V1),
+        M::up(V2),
+        M::up(V3),
+        M::up(V4),
+        M::up(V5),
+        M::up(V6),
+        M::up(V7),
+    ])
 }
 
 #[cfg(test)]

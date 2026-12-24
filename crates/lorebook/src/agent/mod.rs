@@ -5,10 +5,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
-use lorebook_core::{Filter, Git, Hint, Store, areas_of, count, hints, stale};
+use lorebook_core::{Checkout, Filter, Git, Hint, Store, areas_of, count, hints};
 use serde_json::json;
 
 use crate::ctx::{Ctx, open};
+use crate::git_cmd::stale_lines;
 use crate::out::Out;
 
 pub const BLOCK: &str = include_str!("block.md");
@@ -237,20 +238,11 @@ fn hint_lines(hs: &[Hint]) -> String {
 pub fn defrag_prompt(o: &Out, dir: Option<&Path>) -> Result<()> {
     let c = open(dir)?;
     let hs = hints(&c.cfg, &c.store)?;
-    let stale_found = match Git::open(&c.repo) {
-        Some(g) if !std::path::Path::new(&c.cfg.root).is_absolute() => {
-            let mut recs = Vec::new();
-            for r in c.store.records(&Filter::default())? {
-                let rel = format!(
-                    "{}/{}",
-                    c.cfg.root.trim_end_matches('/'),
-                    lorebook_core::record_path(&c.cfg, &r)?
-                );
-                recs.push((r, rel));
-            }
-            stale(&g, &c.repo, &recs)?
-        }
-        _ => Vec::new(),
+    let co = Checkout::open(&c.repo, &c.cfg);
+    let stale_found = if co.in_git() && !std::path::Path::new(&c.cfg.root).is_absolute() {
+        c.store.stale(&co)?
+    } else {
+        Vec::new()
     };
     let mut s = String::from("# Task: clean this project's memory (lorebook)\n\n");
     s += "Work on a branch of your own (with spruce: `spruce start \"clean memory\"`). Memory is read and written only with `lb`. Never delete a record: a record that is wrong or merged into another is replaced (`lb add … --replaces KEY`).\n\n";
@@ -260,13 +252,7 @@ pub fn defrag_prompt(o: &Out, dir: Option<&Path>) -> Result<()> {
     }
     s += &hint_lines(&hs);
     for st in &stale_found {
-        let what: Vec<String> = st
-            .changed
-            .iter()
-            .map(|(p, _)| format!("{p} changed"))
-            .chain(st.missing.iter().map(|p| format!("{p} is gone")))
-            .collect();
-        s += &format!("- [stale] {} «{}»: {} since it\n", st.key, st.title, what.join(", "));
+        s += &format!("- [stale] {} «{}»: {}\n", st.key, st.title, stale_lines(st).join("; "));
     }
     s += "\n## How\n\n\
 - over_limit: split the record: the short part stands alone; details go into sections, or into a new record with `--why KEY`.\n\

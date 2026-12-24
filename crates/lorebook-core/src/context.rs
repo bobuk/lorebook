@@ -9,12 +9,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use globset::Glob;
+use rusqlite::params;
 use serde::Serialize;
 
 use crate::chunk::Chunk;
 use crate::conflict::Conflict;
-use crate::model::{Area, Record, State};
+use crate::git::Checkout;
+use crate::model::{Area, LinkExpr, Record, State};
 use crate::search::Query;
 use crate::store::Filter;
 use crate::tokens::count;
@@ -84,50 +85,48 @@ pub struct Context {
     pub left_out: Vec<String>,
 }
 
-fn path_matches(glob: &str, path: &str) -> bool {
-    let path = path.trim_end_matches('/');
-    if let Ok(g) = Glob::new(glob)
-        && g.compile_matcher().is_match(path)
-    {
-        return true;
-    }
-    // A folder matches an area whose globs are inside it.
-    let literal = glob.split(['*', '?', '[', '{']).next().unwrap_or("");
-    !path.is_empty() && literal.starts_with(&format!("{path}/"))
-}
-
-/// Whether a record's refs name a path or a folder around it.
-fn refers_to(refs: &[String], path: &str) -> bool {
-    let path = path.trim_end_matches('/');
-    refs.iter().any(|r| {
-        let r = r.trim_end_matches('/');
-        r == path || path.starts_with(&format!("{r}/")) || r.starts_with(&format!("{path}/"))
-    })
-}
-
 /// The areas of some paths: the most specific matching areas first, then their parents.
+/// Only what is written counts; [`Store::context_in`] follows renamed files too.
 pub fn areas_of(areas: &[Area], paths: &[String]) -> Vec<String> {
+    let read: Vec<Vec<LinkExpr>> = areas
+        .iter()
+        .map(|a| a.paths.iter().filter_map(|p| LinkExpr::parse(p).ok()).collect())
+        .collect();
+    let found: Vec<Vec<&str>> = paths
+        .iter()
+        .map(|p| {
+            let p = p.trim_end_matches('/');
+            areas
+                .iter()
+                .zip(&read)
+                .filter(|(_, links)| links.iter().any(|l| l.touches(p)))
+                .map(|(a, _)| a.key.as_str())
+                .collect()
+        })
+        .collect();
+    in_order(areas, &found)
+}
+
+/// The areas found for each path, deeper ones first, then the parents of them all.
+fn in_order(areas: &[Area], found: &[Vec<&str>]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    for p in paths {
-        let mut found: Vec<&Area> = areas
-            .iter()
-            .filter(|a| a.paths.iter().any(|g| path_matches(g, p)))
-            .collect();
-        // Deeper areas (with more ancestors) first.
-        let depth = |a: &Area| {
-            let mut d = 0;
-            let mut cur = a.parent.clone();
-            while let Some(k) = cur {
-                d += 1;
-                cur = areas.iter().find(|x| x.key == k).and_then(|x| x.parent.clone());
-                if d > areas.len() {
-                    break;
-                }
+    // Deeper areas have more ancestors.
+    let depth = |a: &Area| {
+        let mut d = 0;
+        let mut cur = a.parent.clone();
+        while let Some(k) = cur {
+            d += 1;
+            cur = areas.iter().find(|x| x.key == k).and_then(|x| x.parent.clone());
+            if d > areas.len() {
+                break;
             }
-            d
-        };
-        found.sort_by_key(|a| std::cmp::Reverse(depth(a)));
-        for a in found {
+        }
+        d
+    };
+    for keys in found {
+        let mut of: Vec<&Area> = areas.iter().filter(|a| keys.contains(&a.key.as_str())).collect();
+        of.sort_by_key(|a| std::cmp::Reverse(depth(a)));
+        for a in of {
             if !out.contains(&a.key) {
                 out.push(a.key.clone());
             }
@@ -346,6 +345,12 @@ impl Store {
     /// The context with the memories of other repositories included read only (decision
     /// 27): their chunks found for the query compete with this memory's, keyed `name:KEY`.
     pub fn context_with(&self, ask: &Ask, others: &[(&str, &Store)]) -> Result<Context> {
+        self.context_in(ask, others, None)
+    }
+
+    /// The context for files of a checkout: links to files that commits renamed count where
+    /// the files are now. Without one only what refs and area paths say counts.
+    pub fn context_in(&self, ask: &Ask, others: &[(&str, &Store)], co: Option<&Checkout>) -> Result<Context> {
         let budget = if ask.budget == 0 { 1500 } else { ask.budget };
         let max_decisions = if ask.decisions == 0 { 5 } else { ask.decisions };
         let all_areas = self.areas()?;
@@ -355,14 +360,38 @@ impl Store {
                 return Err(Error::NotFound(a.clone()));
             }
         }
-        for a in areas_of(&all_areas, &ask.paths) {
+        if let Some(co) = co.filter(|_| !ask.paths.is_empty()) {
+            self.refresh_links(co)?;
+        }
+        let mut owners: Vec<Vec<String>> = Vec::new();
+        for p in &ask.paths {
+            owners.push(self.owners_of(co, p)?);
+        }
+        let found: Vec<Vec<&str>> = owners
+            .iter()
+            .map(|l| l.iter().filter_map(|o| o.strip_prefix("area:")).collect())
+            .collect();
+        for a in in_order(&all_areas, &found) {
             if !areas.contains(&a) {
                 areas.push(a);
             }
         }
-        if areas.is_empty() && ask.query.is_none() {
+        // The decisions whose own refs lead to the paths, path by path, the newest first.
+        let mut chosen: Vec<Record> = Vec::new();
+        for l in &owners {
+            let mut of: Vec<Record> = Vec::new();
+            for key in l.iter().filter(|o| !o.starts_with("area:")) {
+                let r = self.record(key)?;
+                if r.kind == "decision" && r.state == State::Active && !chosen.iter().any(|c| c.key == r.key) {
+                    of.push(r);
+                }
+            }
+            of.sort_by(|a, b| (b.number, &b.key).cmp(&(a.number, &a.key)));
+            chosen.extend(of);
+        }
+        if areas.is_empty() && chosen.is_empty() && ask.query.is_none() {
             return Err(Error::Rule(
-                "no area matches these paths: give --area or --query (lb area lists the areas)".into(),
+                "no area matches these paths and no decision links to them: give --area or --query (lb area lists the areas)".into(),
             ));
         }
         let header = format!(
@@ -419,18 +448,6 @@ impl Store {
 
         // 2. The closest decisions: those whose refs name the paths, those found for the
         //    query, then the newest of the areas. Their short parts.
-        let mut chosen: Vec<Record> = Vec::new();
-        let decisions = self.records(&Filter {
-            kind: Some("decision".into()),
-            ..Filter::default()
-        })?;
-        for p in &ask.paths {
-            for r in decisions.iter().rev().filter(|r| refers_to(&r.refs, p)) {
-                if !chosen.iter().any(|c| c.key == r.key) {
-                    chosen.push(r.clone());
-                }
-            }
-        }
         if let Some(q) = &ask.query {
             let hits = self.search(&Query {
                 text: q.clone(),
@@ -446,9 +463,9 @@ impl Store {
                 }
             }
         }
-        for r in decisions.iter().rev() {
-            if r.area.as_ref().is_some_and(|a| areas.contains(a)) && !chosen.iter().any(|c| c.key == r.key) {
-                chosen.push(r.clone());
+        for key in self.newest_decisions(&areas, max_decisions + chosen.len())? {
+            if !chosen.iter().any(|c| c.key == key) {
+                chosen.push(self.record(&key)?);
             }
         }
         for r in chosen.iter().filter(|r| active(r)).take(max_decisions) {
@@ -551,6 +568,18 @@ impl Store {
         ctx.tokens = count(&ctx.render());
         Ok(ctx)
     }
+
+    /// The keys of the newest active decisions of some areas.
+    fn newest_decisions(&self, areas: &[String], limit: usize) -> Result<Vec<String>> {
+        let mut st = self.conn.prepare_cached(
+            "SELECT key FROM records r WHERE area IN (SELECT value FROM json_each(?1)) AND kind = 'decision' \
+             AND state = 'active' AND EXISTS (SELECT 1 FROM versions WHERE record_id = r.id AND carrier IS NULL) \
+             ORDER BY number DESC, key DESC LIMIT ?2",
+        )?;
+        let areas = serde_json::to_string(areas).unwrap_or_default();
+        let rows = st.query_map(params![areas, limit as i64], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
 }
 
 #[cfg(test)]
@@ -591,13 +620,5 @@ mod tests {
             assert!(s.ends_with('…') && s.chars().count() > 5, "{s}");
             assert!(count(&s) <= REASON_TOKENS, "{s}");
         }
-    }
-
-    #[test]
-    fn refs_name_files_and_folders() {
-        let refs = vec!["src/store".to_string()];
-        assert!(refers_to(&refs, "src/store/mod.rs"));
-        assert!(refers_to(&refs, "src"));
-        assert!(!refers_to(&refs, "src/storage.rs"));
     }
 }

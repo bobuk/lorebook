@@ -72,6 +72,8 @@ pub fn import_cm(cfg: &Config, store: &mut Store, src: &Path) -> Result<Imported
         r.version = r.content_version();
         records.push(r);
     }
+    // A load keeps the records the export never has by itself.
+    records.retain(|r| crate::export::exported(cfg, &r.kind));
     store.load(cfg, &areas, &records)?;
     Ok(report)
 }

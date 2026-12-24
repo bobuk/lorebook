@@ -254,6 +254,30 @@ pub fn read_area(path: &str, text: &str) -> Result<Area> {
     Ok(a)
 }
 
+/// The refs of a record file or the paths of an area file, as written; empty for a file
+/// that cannot be read.
+pub(crate) fn written_links(text: &str) -> Vec<String> {
+    let Some(rest) = text.strip_prefix(OPEN) else {
+        return Vec::new();
+    };
+    let head = rest.find("\n```").map_or(rest, |i| &rest[..i]);
+    let named = |l: &str| l.starts_with("refs") || l.starts_with("paths");
+    if !head.lines().any(named) {
+        return Vec::new();
+    }
+    // lb writes a list in one line; another writer may not.
+    let of = |t: toml::Table| {
+        let list = t.get("refs").or_else(|| t.get("paths"))?.as_array()?;
+        Some(list.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+    };
+    let line = head.lines().find(|l| named(l)).unwrap_or("");
+    toml::from_str(line)
+        .or_else(|_| toml::from_str(head))
+        .ok()
+        .and_then(of)
+        .unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

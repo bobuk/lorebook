@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 use lorebook_core::{
-    Config, Filter, Git, Pending, Query, Store, others_pending, record_path, renumber, stale, status, stems,
+    Checkout, Commit, Config, Drift, Git, Pending, Query, Stale, Store, others_pending, record_path, renumber, status,
+    stems,
 };
 use serde_json::json;
 
@@ -158,27 +159,71 @@ pub fn history_cmd(o: &Out, dir: Option<&Path>, key: &str, limit: usize) -> Resu
     Ok(())
 }
 
+/// The files of an area a line names before it only counts them.
+const NAMED: usize = 3;
+
+/// What happened to the links of one stale record: its own refs file by file, the files of
+/// its area in one line per kind of change.
+pub fn stale_lines(f: &Stale) -> Vec<String> {
+    let at = |c: &Option<Commit>| match c {
+        Some(c) => format!(" ({} {})", c.date, &c.id[..10]),
+        None => String::new(),
+    };
+    let mut out = Vec::new();
+    for l in f.links.iter().filter(|l| l.from.is_none()) {
+        let path = l.path.as_deref().unwrap_or("");
+        let was = l.was.as_deref().unwrap_or("");
+        out.push(match l.drift {
+            Drift::Changed => format!("changed since: {path}{}", at(&l.commit)),
+            Drift::Renamed => format!("renamed: {was} → {path}{}", at(&l.commit)),
+            Drift::Lost => format!("gone: {was}{}", at(&l.commit)),
+            Drift::Unresolved => format!("gone, unclear where to: {was} ({})", l.reason.as_deref().unwrap_or("")),
+            Drift::Unmatched => format!("gone: {} matches nothing", l.expression),
+        });
+    }
+    for (drift, what) in [
+        (Drift::Changed, "changed since"),
+        (Drift::Renamed, "renamed"),
+        (Drift::Lost, "gone"),
+        (Drift::Unresolved, "gone, unclear where to"),
+    ] {
+        let of: Vec<_> = f
+            .links
+            .iter()
+            .filter(|l| l.from.is_some() && l.drift == drift)
+            .collect();
+        let Some(from) = of.first().and_then(|l| l.from.as_deref()) else {
+            continue;
+        };
+        let mut names: Vec<String> = of
+            .iter()
+            .take(NAMED)
+            .map(|l| match (&l.was, &l.path) {
+                (Some(w), Some(p)) => format!("{w} → {p}"),
+                (w, p) => p.clone().or(w.clone()).unwrap_or_default(),
+            })
+            .collect();
+        if of.len() > NAMED {
+            names.push(format!("and {} more", of.len() - NAMED));
+        }
+        out.push(format!("{what} in {from}: {}", names.join(", ")));
+    }
+    out
+}
+
 pub fn stale_cmd(o: &Out, dir: Option<&Path>) -> Result<()> {
     let r = repo(dir)?;
     let c = open(dir)?;
-    let mut recs = Vec::new();
-    for rec in c.store.records(&Filter::default())? {
-        let rel = format!("{}/{}", r.folder, record_path(&r.cfg, &rec)?);
-        recs.push((rec, rel));
-    }
-    let found = stale(&r.git, &r.repo, &recs)?;
+    let found = c.store.stale(&Checkout::open(&r.repo, &r.cfg))?;
     let mut s = String::new();
     for f in &found {
         s += &format!("{} {} · last changed {}\n", f.key, f.title, f.since.date);
-        for (p, cm) in &f.changed {
-            s += &format!("  changed since: {p} ({} {})\n", cm.date, &cm.id[..10]);
-        }
-        for p in &f.missing {
-            s += &format!("  gone: {p}\n");
+        for l in stale_lines(f) {
+            s += &format!("  {l}\n");
         }
     }
     if found.is_empty() {
-        s = "no record refers to code changed after it".into();
+        s = "no record is linked to code that changed after it".into();
     }
     o.print(&json!({ "stale": found }), &s);
     Ok(())

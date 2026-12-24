@@ -9,8 +9,10 @@ use sha2::{Digest, Sha256};
 
 use crate::config::Config;
 use crate::conflict::conflicts_in;
+use crate::git::Checkout;
 use crate::head::{read_area, read_record, write_area, write_record};
-use crate::model::{Area, Record};
+use crate::history::{LinkState, World};
+use crate::model::{Area, LinkExpr, Record};
 use crate::store::{FileState, Filter, Store};
 use crate::validate::validate;
 use crate::{Error, Result};
@@ -350,6 +352,12 @@ fn stat_files(root: &Path) -> Result<BTreeMap<String, (i64, i64)>> {
 /// are errors; an open conflict is a warning ([`Finding::severity`]).
 /// `repo` is the folder refs are relative to.
 pub fn check(cfg: &Config, root: &Path, repo: &Path) -> Result<Vec<Finding>> {
+    check_in(cfg, root, &Checkout::open(repo, cfg), None)
+}
+
+/// [`check`] in an open checkout. `store` may keep what git said about earlier commits;
+/// only that is read from it.
+pub fn check_in(cfg: &Config, root: &Path, co: &Checkout, store: Option<&Store>) -> Result<Vec<Finding>> {
     let files = read_files(root)?;
     let l = parse(cfg, &files);
     let mut out = l.bad.clone();
@@ -398,18 +406,8 @@ pub fn check(cfg: &Config, root: &Path, repo: &Path) -> Result<Vec<Finding>> {
                 severity: Severity::Error,
             });
         }
-        for refpath in &r.refs {
-            if !repo.join(refpath).exists() {
-                out.push(Finding {
-                    path: path.clone(),
-                    key: Some(r.key.clone()),
-                    rule: "missing_ref".into(),
-                    message: format!("refs names {refpath}, which does not exist"),
-                    severity: Severity::Error,
-                });
-            }
-        }
     }
+    out.extend(lost_links(co, &l, store)?);
     for p in validate(cfg, &l.areas, &l.records) {
         out.push(Finding {
             path: path_of(&p.key).or_else(|| path_of(&format!("area:{}", p.key))),
@@ -424,6 +422,71 @@ pub fn check(cfg: &Config, root: &Path, repo: &Path) -> Result<Vec<Finding>> {
     }
     out.sort_by(|a, b| (&a.path, &a.rule, &a.message).cmp(&(&b.path, &b.rule, &b.message)));
     out.dedup();
+    Ok(out)
+}
+
+/// Links that lead nowhere. A ref must lead somewhere; an area may name code to come, so
+/// its path counts only when it had files and lost them. A folder or a mask is whole while
+/// one file is in it: what it lost is for `stale`. A file under the linked name can be another
+/// one, so every link is resolved with git's history, as `Store::refs_files` does.
+fn lost_links(co: &Checkout, l: &Loaded, store: Option<&Store>) -> Result<Vec<Finding>> {
+    let mut links: Vec<(String, &str, LinkExpr, bool)> = Vec::new();
+    let mut out = Vec::new();
+    let areas = l.areas.iter().flat_map(|a| {
+        a.paths
+            .iter()
+            .map(move |p| (format!("area:{}", a.key), a.key.as_str(), p, true))
+    });
+    let records = l
+        .records
+        .iter()
+        .flat_map(|r| r.refs.iter().map(move |p| (r.key.clone(), r.key.as_str(), p, false)));
+    for (owner, key, source, area) in areas.chain(records) {
+        match LinkExpr::parse(source) {
+            Ok(e) => links.push((owner, key, e, area)),
+            // An old ref may be a name the rules of today refuse.
+            Err(_) if co.exists(source) => {}
+            Err(e) => out.push(Finding {
+                path: l.paths.get(&owner).cloned(),
+                key: Some(key.into()),
+                rule: "bad_ref".into(),
+                message: e.to_string(),
+                severity: Severity::Error,
+            }),
+        }
+    }
+    if links.is_empty() {
+        return Ok(out);
+    }
+    let kept = store.map_or_else(|| Ok(Default::default()), |s| s.kept(co))?;
+    let world = World::read(co, &co.changes()?, &kept)?;
+    for (owner, key, e, area) in links {
+        let path = l.paths.get(&owner).cloned();
+        let file = path
+            .as_ref()
+            .zip(co.export.as_ref())
+            .map(|(p, root)| format!("{root}/{p}"));
+        let r = world.resolve(&e, file.as_deref());
+        let known = !area || !r.members.is_empty();
+        let (rule, what) = match r.state {
+            LinkState::Lost if known => ("missing_ref", "which does not exist"),
+            LinkState::Unmatched if !area => ("missing_ref", "which does not exist"),
+            LinkState::Unresolved if known => ("unresolved_ref", "which cannot be followed"),
+            _ => continue,
+        };
+        out.push(Finding {
+            path,
+            key: Some(key.into()),
+            rule: rule.into(),
+            message: format!(
+                "{} names {}, {what}: {}",
+                if area { "paths" } else { "refs" },
+                e.source,
+                r.reason.unwrap_or_default()
+            ),
+            severity: Severity::Error,
+        });
+    }
     Ok(out)
 }
 

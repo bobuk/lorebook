@@ -251,10 +251,19 @@ fn pending_history_and_stale() {
     let h = json(p, &["history", "d-0002"]);
     assert_eq!(h["steps"].as_array().unwrap().len(), 1);
     assert_eq!(h["steps"][0]["commit"]["subject"], "a: search");
-    assert_eq!(json(p, &["stale"])["stale"].as_array().unwrap().len(), 0);
+    // d-0001 has no refs: the file came after it, through the paths of its area.
+    let st = json(p, &["stale"]);
+    assert_eq!(st["stale"].as_array().unwrap().len(), 1);
+    assert_eq!(st["stale"][0]["key"], "d-0001");
+    assert_eq!(st["stale"][0]["links"][0]["from"], "area:core");
     std::fs::write(p.join("src/store.rs"), "fn b() {}\n").unwrap();
     commit(p, "change the store");
     let st = json(p, &["stale"]);
-    assert_eq!(st["stale"][0]["key"], "d-0002");
-    assert_eq!(st["stale"][0]["changed"][0][0], "src/store.rs");
+    let own = st["stale"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["key"] == "d-0002")
+        .unwrap();
+    assert_eq!(own["changed"][0][0], "src/store.rs");
 }
