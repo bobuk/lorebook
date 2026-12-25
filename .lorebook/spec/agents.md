@@ -3,14 +3,14 @@ key = "spec-agents"
 kind = "spec"
 area = "agents"
 state = "active"
-version = "v-e03c7c8220e5c3b6"
-seq = 21
-base = "v-54dcde88b8155717"
+version = "v-8a7763ec4202d2fd"
+seq = 23
+base = "v-e03c7c8220e5c3b6"
 author = "worker:work"
 human = false
 adr = false
 title = "agents spec"
-at = 2026-12-25T03:13:27Z
+at = 2026-12-25T03:54:25Z
 ```
 
 # Agents
@@ -35,4 +35,5 @@ at = 2026-12-25T03:13:27Z
 - A hook gives at most 2000 tokens, only close matches, and nothing in a project of cm. Silence is no answer: agents still use `lb context`. (new-agent-hooks)
 - A hook ends within 200 ms and never stops the agent: no answer after 110 ms, every failure is silence with code 0. In a plain checkout git is asked beside the work and does not hold the answer; without it links are as last seen. (new-hook-clock)
 - MCP sends nothing by itself; lb never says that it does. Codex and Cursor get it because their hooks do not do everything. (new-session-mcp, new-agent-hooks)
+- `lb context`, `lb status` and `lb check` renew old texts of lb only inside the project: a file that a link leads to outside is neither changed nor reported. (new-texts-behind-outside-links)
 
