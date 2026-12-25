@@ -155,6 +155,11 @@ impl Seen {
         self.areas.contains(area)
     }
 
+    /// Whether the session was given or told of a record of this memory.
+    pub fn has_met(&self, record: &str) -> bool {
+        self.records.contains(&(String::new(), record.into()))
+    }
+
     /// A text of a known record that was not there when the session met the record.
     pub fn is_changed(&self, i: &Item) -> bool {
         self.records.contains(&(i.source.clone(), i.record.clone())) && !self.offered.contains(&i.id())

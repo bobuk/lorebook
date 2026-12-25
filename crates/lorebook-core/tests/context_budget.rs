@@ -721,3 +721,50 @@ fn the_request_is_written_for_the_folder_it_runs_in() {
         assert_eq!(c.request, format!("lb context {seen} {options}"));
     }
 }
+
+#[test]
+fn the_kinds_of_an_ask_hold_for_decisions_the_query_finds() {
+    let mut s = memory(&[("crane", None, "crane/**")]);
+    put(&mut s, "spec", "crane", "crane spec", "- A crane lifts cargo.", &[]);
+    let own = put(&mut s, "decision", "crane", "Crane oil", "Oil the crane weekly.", &[]);
+    let free = put(
+        &mut s,
+        "decision",
+        "",
+        "Crane paint",
+        "Paint the crane yellow.",
+        &["yard/paint.rs"],
+    );
+    let ask = |kinds: &[&str]| Ask {
+        kinds: kinds.iter().map(|k| k.to_string()).collect(),
+        ..paths(&[], Some("crane"))
+    };
+    let decisions = |ask: &Ask| -> BTreeSet<String> {
+        let c = s.context(ask).unwrap();
+        sound(&c);
+        let of = c.pieces.iter().filter(|p| p.kind == "decision");
+        of.map(|p| p.key.clone()).collect()
+    };
+    let both = BTreeSet::from([own.clone(), free.clone()]);
+    assert!(decisions(&ask(&["spec"])).is_empty());
+    assert!(
+        s.context(&ask(&["spec"]))
+            .unwrap()
+            .pieces
+            .iter()
+            .any(|p| p.kind == "spec")
+    );
+    assert_eq!(decisions(&ask(&["decision"])), both);
+    assert_eq!(decisions(&ask(&[])), both);
+    // Those of the areas and those that link to the paths come with any kinds.
+    let areas = Ask {
+        areas: vec!["crane".into()],
+        ..ask(&["spec"])
+    };
+    assert_eq!(decisions(&areas), BTreeSet::from([own]));
+    let linked = Ask {
+        paths: vec!["yard/paint.rs".into()],
+        ..ask(&["spec"])
+    };
+    assert_eq!(decisions(&linked), BTreeSet::from([free]));
+}

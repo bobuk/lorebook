@@ -1,8 +1,10 @@
 //! What agents did with records: the rows, the counts and the order they give a context.
 
+use std::collections::BTreeSet;
+
 use lorebook_core::{
-    Area, Ask, Config, DEFAULT_LESSONS, Edit, FEW_DELIVERIES, Filter, Fitting, Form, LeftOut, New, NewConflict, Reason,
-    Signal, Store, UsageRun, Use, count, unix_of_at,
+    Area, Ask, Config, DEFAULT_LESSONS, Deliveries, Edit, FEW_DELIVERIES, Filter, Fitting, Form, LeftOut, New,
+    NewConflict, Occasion, Reason, Scope, Signal, Store, UsageRun, Use, count, unix_of_at,
 };
 
 const RULES: &str = "## Mandatory rules\n\n- Never delete a store without a copy.\n\n## Work\n\n- The train lands one branch at a time.\n";
@@ -12,9 +14,13 @@ fn config() -> Config {
 }
 
 fn add(s: &mut Store, cfg: &Config, kind: &str, title: &str, short: &str) -> String {
+    add_in(s, cfg, "train", kind, title, short)
+}
+
+fn add_in(s: &mut Store, cfg: &Config, area: &str, kind: &str, title: &str, short: &str) -> String {
     let new = New {
         kind: kind.into(),
-        area: Some("train".into()),
+        area: Some(area.into()),
         title: title.into(),
         short: short.into(),
         body: format!("{short}\n\nThe reasons of {title}."),
@@ -277,6 +283,178 @@ fn a_new_record_takes_no_place_of_a_closer_or_a_mandatory_one() {
     let c = s.context(&area(2, minimum)).unwrap();
     assert!(c.pieces.iter().all(|p| p.mandatory) && c.pieces.len() == 1);
     assert!(!c.records.iter().any(|r| r.key != "spec-train"));
+}
+
+/// The store of [`store`] with an area under its one, and `n` decisions there.
+fn child_store(parent: usize, child: usize) -> (Store, Config, Vec<String>, Vec<String>) {
+    let (mut s, cfg, above) = store(parent);
+    s.add_area(Area {
+        key: "rail".into(),
+        title: "Rail".into(),
+        position: 2,
+        parent: Some("train".into()),
+        paths: vec!["src/train/rail/**".into()],
+        about: String::new(),
+    })
+    .unwrap();
+    let one = |i| {
+        let (title, short) = (format!("Rail choice {i}"), format!("Lay rail {i}."));
+        add_in(&mut s, &cfg, "rail", "decision", &title, &short)
+    };
+    let own = (1..=child).map(one).collect();
+    (s, cfg, above, own)
+}
+
+fn on_rail(decisions: usize) -> Ask {
+    Ask {
+        paths: vec!["src/train/rail/bed.rs".into()],
+        areas: Vec::new(),
+        ..area(decisions, 0)
+    }
+}
+
+#[test]
+fn a_closer_area_comes_before_what_helped_more() {
+    let (mut s, cfg, above, own) = child_store(3, 3);
+    let last = add(&mut s, &cfg, "decision", "Last", "The newest of all.");
+    // Nothing is observed: the newest of both areas.
+    let got = chosen(&s, &on_rail(2));
+    assert_eq!(got, [&own[2], &last].map(Clone::clone));
+    s.start_usage(1).unwrap();
+    for key in own.iter() {
+        note(&mut s, key, 10, 0);
+    }
+    for key in above.iter().chain([&last]) {
+        note(&mut s, key, 10, 10);
+    }
+    let c = s.context(&on_rail(2)).unwrap();
+    assert_eq!(c.areas, ["rail", "train"]);
+    assert_eq!(chosen(&s, &on_rail(2)), [&own[2], &own[1]].map(Clone::clone));
+    // Inside an area usage orders, and what the closer one leaves goes to the further one.
+    note(&mut s, &own[0], 10, 5);
+    assert_eq!(
+        chosen(&s, &on_rail(4)),
+        [&own[0], &own[2], &own[1], &last].map(Clone::clone)
+    );
+}
+
+#[test]
+fn the_kept_place_passes_a_further_record_that_has_no_place() {
+    let (mut s, cfg, above, own) = child_store(3, 3);
+    s.start_usage(1).unwrap();
+    for key in own.iter().chain(&above[1..]) {
+        note(&mut s, key, 10, 10);
+    }
+    let fresh = add_in(&mut s, &cfg, "rail", "decision", "Fresh", "A fresh choice.");
+    note(&mut s, &fresh, 1, 0);
+    // The parent has one with no delivery, but its area gives no place to the parent.
+    let got = chosen(&s, &on_rail(2));
+    assert!(got.len() == 2 && got.contains(&fresh), "{got:?}");
+    // With places for the parent it is the one with the fewest, and it takes one of its area.
+    let got = chosen(&s, &on_rail(5));
+    assert!(got.len() == 5 && got.contains(&above[0]), "{got:?}");
+    assert!(own.iter().chain([&fresh]).all(|k| got.contains(k)), "{got:?}");
+}
+
+#[test]
+fn the_kept_place_passes_a_record_that_is_too_long() {
+    let (mut s, cfg, k) = store(3);
+    s.start_usage(1).unwrap();
+    for key in &k {
+        note(&mut s, key, 10, 10);
+    }
+    let words: String = (0..400).map(|i| format!("word{i} ")).collect();
+    let long = add(&mut s, &cfg, "decision", "Long", words.trim());
+    let fresh = add(&mut s, &cfg, "decision", "Fresh", "A fresh choice.");
+    note(&mut s, &fresh, 1, 0);
+    let got = chosen(&s, &area(2, 400));
+    assert_eq!(got.len(), 2);
+    assert!(got.contains(&fresh) && !got.contains(&long), "{got:?}");
+    assert!(chosen(&s, &area(2, 0)).contains(&long), "it fits here");
+}
+
+#[test]
+fn a_new_record_whose_text_is_a_rule_leaves_the_kept_place() {
+    let (mut s, cfg, k) = store(3);
+    s.start_usage(1).unwrap();
+    for key in &k {
+        note(&mut s, key, 10, 10);
+    }
+    let rule = add(&mut s, &cfg, "decision", "Copy", "Never delete a store without a copy.");
+    let fresh = add(&mut s, &cfg, "decision", "Fresh", "A fresh choice.");
+    note(&mut s, &fresh, 1, 0);
+    let got = chosen(&s, &area(2, 0));
+    assert!(got.contains(&fresh) && !got.contains(&rule), "{got:?}");
+}
+
+#[test]
+fn a_session_gets_the_kept_place_once() {
+    let (mut s, cfg, k) = store(3);
+    s.start_usage(1).unwrap();
+    for key in &k {
+        note(&mut s, key, 10, 10);
+    }
+    let words: String = (0..400).map(|i| format!("word{i} ")).collect();
+    add(&mut s, &cfg, "decision", "Long", words.trim());
+    let fresh = add(&mut s, &cfg, "decision", "Fresh", "A fresh choice.");
+    note(&mut s, &fresh, 1, 0);
+    let scope = Scope {
+        project: "p".into(),
+        worktree: "w".into(),
+        session: "s".into(),
+    };
+    let ask = area(2, 400);
+    let occasion = Occasion {
+        scope: &scope,
+        ask: &ask,
+        lead: "",
+        max_bytes: 0,
+        now: 1,
+        hold: 1000,
+    };
+    let mut state = Deliveries::in_memory().unwrap();
+    let d = s.deliver(&mut state, &occasion, &[], None, "").unwrap().unwrap();
+    assert!(d.items.iter().any(|i| i.record == fresh), "{}", d.text);
+    state.confirm(&d).unwrap();
+    add(&mut s, &cfg, "decision", "Later", "A later choice.");
+    assert!(s.deliver(&mut state, &occasion, &[], None, "").unwrap().is_none());
+}
+
+#[test]
+fn a_query_and_a_kept_place_hold_every_budget() {
+    let (mut s, cfg, above, own) = child_store(8, 8);
+    s.start_usage(1).unwrap();
+    for (i, key) in own.iter().chain(&above).enumerate() {
+        note(&mut s, key, i % 7, i % 3);
+    }
+    add_in(&mut s, &cfg, "rail", "decision", "Way", "Lay way 3 as a rail choice.");
+    for (query, budget) in ["choice", "way 3", "rail"]
+        .iter()
+        .flat_map(|q| (60..400).step_by(7).map(move |b| (q, b)))
+    {
+        let ask = Ask {
+            query: Some(query.to_string()),
+            budget,
+            ..on_rail(3)
+        };
+        let Ok(c) = s.context(&ask) else { continue };
+        assert!(c.tokens <= budget && c.tokens == count(&c.render()));
+        let decisions: BTreeSet<&str> = c
+            .pieces
+            .iter()
+            .filter(|p| p.kind == "decision")
+            .map(|p| p.key.as_str())
+            .collect();
+        assert!(decisions.len() <= 3, "{query} {budget}: {decisions:?}");
+        let mut there: Vec<String> = c.pieces.iter().map(|p| format!("{}#{}", p.key, p.n)).collect();
+        there.extend(c.omissions.iter().map(|o| o.address.clone()));
+        let all = there.len();
+        assert_eq!(
+            there.into_iter().collect::<BTreeSet<_>>().len(),
+            all,
+            "{query} {budget}"
+        );
+    }
 }
 
 #[test]
