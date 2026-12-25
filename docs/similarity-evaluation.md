@@ -70,6 +70,10 @@ On that invented memory of 1000 records, with a release build on a Linux desktop
 write 0.1 s more than without the comparison. On the private memory of 678 long records the whole `lb check` takes 12.6 s
 (15.8 s before).
 
+Later the filter that picks the pairs to compare was corrected: it had lost pairs that the comparison reports. On the same
+memory, now without the specs, the audit reports 1094 pairs in place of 1083 and takes 2.7 s in place of 2.1 s. The counts
+on the frozen pairs did not change.
+
 ## The method
 
 - **The comparison** is in `crates/lorebook-core/src/diagnostics/similar.rs`. Words meet as in search: by stem, by the

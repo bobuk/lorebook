@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **`lb check` finds every similar pair, in any order of the keys.** It could miss a pair whose words are usual in one record
+  and rare in the other, such as an English record and its Russian paraphrase, and a copy under another title and opening.
+  `lb add` reported the first kind already. Similarities and their bounds are the same.
 - **A spec is not compared with other records.** It tells again what the decisions of its area say, so `lb add`, `lb edit`
   and `lb check` do not warn about such a pair any more.
 - **The texts for agents stay current.** `lb context`, `lb status` and `lb check` renew the skill and the block in AGENTS.md,

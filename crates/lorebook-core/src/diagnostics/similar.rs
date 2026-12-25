@@ -549,39 +549,66 @@ impl Signs {
     }
 }
 
-/// The pairs that can be alike, by their places: their heads (all their words, for lessons)
-/// share [`LEAST`], a whole title or half of a head.
+/// The pairs that can be alike, by their places: no pair that [`compare`] reports is left out.
+///
+/// What `compare` goes by is a mean of what it finds from either side, and a mean is never more
+/// than the larger of the two. So one side that reaches its own limit is enough. Looking from
+/// one side only would lose a pair whose words are usual there and rare in the other record.
 pub(crate) fn near_pairs(sides: &[Side]) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    // The heads (all the words, for lessons) share LEAST, a whole title or half of a head.
+    let in_heads = |s: &Side, t: &Term| -> Vec<String> {
+        if !s.can_meet_a_head(t) {
+            return Vec::new();
+        }
+        let own = t.means.iter().map(|(m, _)| m.clone());
+        own.chain(beginning(&t.stem)).collect()
+    };
+    let weight = |s: &Side, of: fn(&Term) -> bool| -> f64 { s.terms.iter().filter(|t| of(t)).map(|t| t.weight).sum() };
+    let least = |s: &Side| {
+        let (title, head) = (weight(s, |t| t.in_title), weight(s, |t| t.in_head));
+        let least = LEAST.min(head * 0.5);
+        // A lesson has no title, and a title may have no word that counts.
+        if title > 0.0 { least.min(title * 0.9) } else { least }
+    };
+    sharing(sides, in_heads, least, &mut out);
+    // Copies are alike by all their words, whatever their heads say: see `Signs::percent`.
+    let exact = |_: &Side, t: &Term| -> Vec<String> {
+        let own = t.means.iter().filter(|(_, how)| *how > NEAR);
+        own.map(|(m, _)| m.clone()).collect()
+    };
+    sharing(sides, exact, |s| COPY * weight(s, |_| true), &mut out);
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// Adds to `out` the pairs, the smaller place first, of which one record has words of the
+/// weight `least` that the other one says too. `ways` tells each way to say a word; none when
+/// the word does not count.
+fn sharing(
+    sides: &[Side],
+    ways: impl Fn(&Side, &Term) -> Vec<String>,
+    least: impl Fn(&Side) -> f64,
+    out: &mut Vec<(usize, usize)>,
+) {
     // Which records say a word, in each way to say it.
-    let mut ways: HashMap<String, Vec<usize>> = HashMap::new();
+    let mut saying: HashMap<String, Vec<usize>> = HashMap::new();
     for (i, s) in sides.iter().enumerate() {
-        for t in s.terms.iter().filter(|t| s.can_meet_a_head(t)) {
-            let own = t.means.iter().map(|(m, _)| m.clone());
-            for way in own.chain(beginning(&t.stem)) {
-                let having = ways.entry(way).or_default();
-                if having.last() != Some(&i) {
-                    having.push(i);
-                }
+        for way in s.terms.iter().flat_map(|t| ways(s, t)) {
+            let having = saying.entry(way).or_default();
+            if having.last() != Some(&i) {
+                having.push(i);
             }
         }
     }
-    let mut out = Vec::new();
-    // What the words of one head can share with each later record, and the last word that did.
+    // The weight of the words of one record that each other one can say, and the last such word.
     let mut shared = vec![(0.0, usize::MAX); sides.len()];
     for (i, s) in sides.iter().enumerate() {
         let mut touched = Vec::new();
-        let (mut title, mut head) = (0.0, 0.0);
-        for (n, t) in s.terms.iter().enumerate().filter(|(_, t)| s.can_meet_a_head(t)) {
-            if t.in_head {
-                head += t.weight;
-            }
-            if t.in_title {
-                title += t.weight;
-            }
-            let own = t.means.iter().map(|(m, _)| m.clone());
-            for way in own.chain(beginning(&t.stem)) {
-                let having = &ways[&way];
-                for &k in &having[having.partition_point(|k| *k <= i)..] {
+        for (n, t) in s.terms.iter().enumerate() {
+            for way in ways(s, t) {
+                for &k in saying[&way].iter().filter(|k| **k != i) {
                     let (sum, last) = &mut shared[k];
                     if *last != n {
                         if *last == usize::MAX {
@@ -593,16 +620,14 @@ pub(crate) fn near_pairs(sides: &[Side]) -> Vec<(usize, usize)> {
                 }
             }
         }
-        let least = LEAST.min(title * 0.9).min(head * 0.5);
+        let least = least(s);
         for k in touched {
             if shared[k].0 >= least {
-                out.push((i, k));
+                out.push((i.min(k), i.max(k)));
             }
             shared[k] = (0.0, usize::MAX);
         }
     }
-    out.sort_unstable();
-    out
 }
 
 /// See [`Signs::fact`].
@@ -876,5 +901,81 @@ mod tests {
             }
         }
         assert!(near.contains(&(4, 5)) && !near.contains(&(3, 4)));
+    }
+
+    /// Both orders of two records with these words known as usual: the similarity, and whether
+    /// the pair is near.
+    fn in_both_orders(a: &Record, b: &Record, usual: &Usual) -> [(u8, bool); 2] {
+        let r = Reader::new(None);
+        [[a, b], [b, a]].map(|two| {
+            let sides = two.map(|x| r.side(x, usual));
+            let near = near_pairs(&sides);
+            assert!(near.is_empty() || near == [(0, 1)], "{near:?}");
+            (compare(&sides[0], &sides[1]).percent, !near.is_empty())
+        })
+    }
+
+    /// A memory in which nearly every record has these words.
+    fn full_of(text: &str) -> Usual {
+        let r = Reader::new(None);
+        let stems: Vec<String> = words(text).map(|w| r.stems.of(&plain(w))).collect();
+        let mut usual = Usual::default();
+        for _ in 0..1000 {
+            usual.count(stems.iter().map(String::as_str));
+        }
+        usual
+    }
+
+    #[test]
+    fn a_pair_is_near_when_its_words_are_usual_on_one_side_only() {
+        let english = record(
+            "d-0001",
+            "The whole order database is copied every night to the archive server",
+            "",
+        );
+        let russian = record("d-0002", "База заказов копируется каждую ночь на сервер архива", "");
+        let usual = full_of("order database copy copied night archive server");
+        for (percent, near) in in_both_orders(&english, &russian, &usual) {
+            assert!(percent >= THRESHOLD, "{percent}");
+            assert!(near);
+        }
+    }
+
+    #[test]
+    fn a_copy_under_another_head_is_near() {
+        let body = "The ferry leaves at noon with forty cars, and lorries wait for the evening one. \
+                    Tickets are sold on the pier, never on board, because the crew has no till. \
+                    A bicycle travels free, a horse needs a paper from the vet, and dogs stay on the upper deck.";
+        let of = |key: &str, title: &str, short: &str| Record {
+            short: short.into(),
+            ..record(key, title, body)
+        };
+        let (a, b) = (
+            of("d-0001", "Harbour rules", "Written down for newcomers."),
+            of("d-0002", "Summer season", "Agreed with captain Olsen."),
+        );
+        for (percent, near) in in_both_orders(&a, &b, &Usual::default()) {
+            assert!(percent >= THRESHOLD, "{percent}");
+            assert!(near);
+        }
+    }
+
+    #[test]
+    fn lessons_with_one_very_usual_word_in_common_are_not_near() {
+        let lesson = |key: &str, text: &str| Record {
+            kind: "lesson".into(),
+            ..record(key, "role: fix", text)
+        };
+        let (a, b) = (
+            lesson("lesson-1", "Rinse the green filter of the server before winter."),
+            lesson("lesson-2", "Label each spare cable that leaves your server."),
+        );
+        let usual = full_of("server");
+        let sides = [&a, &b].map(|x| Reader::new(None).side(x, &usual));
+        let (of_a, _) = meet(&sides[0], &sides[1]);
+        assert_eq!(of_a.iter().flatten().count(), 1);
+        for (percent, near) in in_both_orders(&a, &b, &usual) {
+            assert!(percent < THRESHOLD && !near, "{percent}");
+        }
     }
 }
