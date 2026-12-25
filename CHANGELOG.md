@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- `lb agent install` also sets up hooks: Claude Code, Codex and Gemini CLI get the memory at the start of a session and
+  before the first edit in an area, Cursor at the start. That first edit is refused once, with the memory as the reason,
+  so that the model reads it before the change. A text has at most 2000 tokens and comes once in a session; a hook ends
+  within 200 ms and says nothing when it fails. In a project with `owner = "cm"` hooks are silent.
+- `lb mcp` offers `context`, `search`, `show`, `add` and `edit` to an MCP client for the time of its session. Install adds
+  it for Codex and Cursor.
+- `lb agent uninstall` takes back what install added, with `--agent` and `--dry-run`. Both change all files or none, leave
+  foreign and changed entries alone, and list them (`conflicts` with `--json`). `lb agent install --json` has `agents` with
+  the mode and the limitations of each client.
+- `lb context` is several times faster, about 12 ms in place of 80 to 109 on the same machine: the tokenizer has nothing
+  to load any more. The counts are the same.
+- lorebook-core: `Store::deliver` with `Deliveries`, `Occasion`, `Scope`, `Delivery` and `DeliveredItem` gives a session only
+  what it has not read. The state is a file of its own, not in the store and not in the export.
 - `lb add`, `lb edit` and `lb check` warn about active records that seem to say the same, with the similarity, the words
   that meet and an advice. `--cues FILE` describes the tasks a host program can have; a lesson whose cue fits none of them
   is reported with the reason. Nothing is merged and no write is stopped. A pair that a conflict links, open or explained,

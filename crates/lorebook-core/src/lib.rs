@@ -11,6 +11,8 @@
 //!
 //! [`Store::context_in`] chooses what an agent reads before work inside a strict token budget, or
 //! ends with [`Error::Budget`]; what it leaves out is in [`Context::omissions`].
+//! [`Store::deliver`] makes the same choice for somebody who did not ask: only what is closely
+//! related and what the session does not have yet, as [`Deliveries`] remembers it.
 //!
 //! A host may note what its agents did with records ([`Store::note_uses`]). The notes stay in the
 //! store, never in the export; between equally close records a context prefers the ones that
@@ -81,8 +83,9 @@ pub use conflict::{
     conflicts_in,
 };
 pub use context::{
-    Ask, ConflictNotice, Context, DEFAULT_BUDGET, DEFAULT_DECISIONS, DEFAULT_LESSONS, Fitting, InContext, LeftOut,
-    Omission, Piece, Reason, areas_of, render_notice, render_piece,
+    Ask, ConflictNotice, Context, DEFAULT_BUDGET, DEFAULT_DECISIONS, DEFAULT_LESSONS, DeliveredItem, Deliveries,
+    Delivery, Fitting, InContext, LeftOut, Occasion, Omission, Piece, Reason, Scope, areas_of, render_notice,
+    render_piece,
 };
 pub use date::{at_of_unix, date_of_unix, is_at, is_date, unix_of_at};
 pub use defrag::{Hint, cited_numbers, hints};

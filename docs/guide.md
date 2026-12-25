@@ -65,7 +65,8 @@ The page only reads. Ctrl+C in the terminal ends it.
 ## Let agents in
 
 You rarely type `lb add` yourself: agents do. One command tells them how. It writes a block into `AGENTS.md`, a skill for
-Claude Code, and `.ignore`, so that a search in the code does not find the memory files:
+Claude Code, and `.ignore`, so that a search in the code does not find the memory files. It also sets up hooks, which
+bring the memory of an area to your agent before its first edit there, and says what works in each client:
 
 ```sh
 lb agent install
@@ -78,8 +79,21 @@ changed:
   AGENTS.md
   CLAUDE.md
   .claude/skills/lorebook/SKILL.md
+  .claude/settings.json
+  .codex/hooks.json
+  .codex/config.toml
+  .cursor/hooks.json
+  .cursor/mcp.json
   .ignore
+Claude Code: hooks at the start and before the first edit
+…
+Codex: hooks at the start and before the first edit; MCP tools
+…
+Cursor: hook at the start; MCP tools
+…
 ```
+
+`lb agent uninstall` takes all of it back. [The README](../README.md#memory-that-comes-by-itself) has the details.
 
 From now on you can say to your agent "a seat should be held longer, some banks are slow; change it and write down why".
 

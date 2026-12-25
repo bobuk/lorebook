@@ -22,6 +22,7 @@
 //! they bring no notices of their own, so links are followed one step only.
 
 mod same;
+mod session;
 
 use std::cell::{OnceCell, RefCell};
 use std::cmp::Reverse;
@@ -40,6 +41,9 @@ use crate::tokens::count;
 use crate::usage::{Counts, FEW_DELIVERIES};
 use crate::{Error, Result, Store};
 use same::essence;
+use session::{Item, Seen};
+
+pub use session::{DeliveredItem, Deliveries, Delivery, Occasion, Scope};
 
 /// The tokens of a context when the caller names no budget.
 pub const DEFAULT_BUDGET: usize = 4000;
@@ -860,6 +864,48 @@ impl Selection {
     }
 }
 
+/// A context chosen for a session, with what is new in it.
+struct Fresh {
+    context: Context,
+    /// Every chunk that is shown, also those a shown one stands for.
+    shown: Vec<Item>,
+    /// Chunks that matched and are only named, or not even that.
+    offered: Vec<Item>,
+    /// The areas a later event need not bring again.
+    covered: Vec<String>,
+}
+
+/// What a session has, laid over the choice of a context: the ranking stays, and what the
+/// session read or what matches only weakly does not compete.
+struct Sieve<'a> {
+    seen: &'a Seen,
+    /// The chunks that competed, by address.
+    items: HashMap<String, Item>,
+    /// The areas of the ask, as [`Rank::area`] counts them.
+    areas: &'a [String],
+}
+
+impl Sieve<'_> {
+    fn is_shown(&self, address: &str) -> bool {
+        self.items.get(address).is_some_and(|i| self.seen.has_shown(i))
+    }
+
+    fn keeps(&self, c: &Candidate) -> bool {
+        let p = &c.forms[0].piece;
+        let own = address(p);
+        if matches!(c.rank.tier, Tier::WeakText | Tier::Chance)
+            || self.is_shown(&own)
+            || p.same_as.iter().any(|a| self.is_shown(a))
+        {
+            return false;
+        }
+        // A lesson is here for the work, not for its area.
+        let linked = c.rank.tier == Tier::Lesson || c.rank.path != usize::MAX && p.n == 1;
+        let known = self.areas.get(c.rank.area).is_some_and(|a| self.seen.covers(a));
+        !known || linked || self.items.get(&own).is_some_and(|i| self.seen.is_changed(i))
+    }
+}
+
 /// The state of one way through the ranking. It sums the tokens of the lines: the text is
 /// counted as a whole at the end.
 struct Walk<'a> {
@@ -1146,6 +1192,24 @@ impl Store {
         co: Option<&Checkout>,
         folder: &str,
     ) -> Result<Context> {
+        let chosen = self.choose(ask, others, co, folder, None)?;
+        chosen.map(|f| f.context).ok_or_else(|| {
+            Error::Rule(
+                "no area matches these paths and no decision links to them: give --area or --query (lb area lists the areas)".into(),
+            )
+        })
+    }
+
+    /// The choice behind every context. With `seen` it is one for a session: only what is
+    /// closely related and new there. `None` when there is nothing to choose from.
+    fn choose(
+        &self,
+        ask: &Ask,
+        others: &[(&str, &Store)],
+        co: Option<&Checkout>,
+        folder: &str,
+        seen: Option<&Seen>,
+    ) -> Result<Option<Fresh>> {
         let budget = if ask.budget == 0 { DEFAULT_BUDGET } else { ask.budget };
         let max_decisions = if ask.decisions == 0 {
             DEFAULT_DECISIONS
@@ -1160,7 +1224,9 @@ impl Store {
                 areas.push(a.clone());
             }
         }
-        let request = request(ask, &areas, budget, max_decisions, folder);
+        // Somebody who got this without asking asks for more with the usual budget.
+        let usual = seen.map_or(budget, |_| DEFAULT_BUDGET);
+        let request = request(ask, &areas, usual, max_decisions, folder);
         for a in &areas {
             if !all_areas.iter().any(|x| &x.key == a) {
                 return Err(Error::NotFound(a.clone()));
@@ -1213,9 +1279,7 @@ impl Store {
             (got < FEW_DELIVERIES).then_some(got)
         };
         if areas.is_empty() && decisions.is_empty() && lessons.is_empty() && ask.query.is_none() {
-            return Err(Error::Rule(
-                "no area matches these paths and no decision links to them: give --area or --query (lb area lists the areas)".into(),
-            ));
+            return Ok(None);
         }
 
         let mut open = BTreeMap::new();
@@ -1323,6 +1387,8 @@ impl Store {
             }
         }
         let mut specs: Vec<String> = Vec::new();
+        // The area of each record that is here for its area.
+        let mut area_of: HashMap<String, String> = HashMap::new();
         let mut mandatory: Vec<Piece> = Vec::new();
         for a in areas.iter().chain(&above) {
             for spec in self.records(&Filter {
@@ -1356,12 +1422,16 @@ impl Store {
                         few: None,
                     });
                 }
+                area_of.insert(spec.key.clone(), a.clone());
                 specs.push(spec.key);
             }
         }
 
         for (r, path) in &decisions {
             let area = area_at(r.area.as_deref());
+            if let Some(a) = r.area.as_ref().filter(|_| area.is_some()) {
+                area_of.insert(r.key.clone(), a.clone());
+            }
             let linked = path.is_some() || area.is_some();
             for c in self.chunks(&r.key)? {
                 let first = c.n == 1;
@@ -1411,6 +1481,9 @@ impl Store {
                 continue;
             }
             let area = area_at(h.area.as_deref()).filter(|_| own);
+            if let Some(a) = h.area.as_ref().filter(|_| area.is_some()) {
+                area_of.insert(h.key.clone(), a.clone());
+            }
             let (tier, text) = match (matches.of(&h.key, h.n), area) {
                 (Some((x, true)), Some(_)) => (Tier::Joint, x),
                 (Some((x, true)), None) => (Tier::Text, x),
@@ -1440,7 +1513,34 @@ impl Store {
             let store = stores.iter().find(|(n, _)| *n == name).map(|(_, s)| *s);
             store.is_some_and(|s| s.has_record(key).unwrap_or(false))
         };
-        let candidates = join_same(&mut mandatory, candidates, &known);
+        let item = |p: &Piece| -> Result<Item> {
+            let (source, record) = match p.key.split_once(':') {
+                Some((name, bare)) => (name, bare),
+                None => ("", p.key.as_str()),
+            };
+            let store = others.iter().find(|(n, _)| *n == source).map_or(self, |(_, s)| *s);
+            let notices = open.get(&p.key).into_iter().flatten().map(render_notice).collect();
+            Ok(Item::new(source, record, store.version_of(record)?, p, notices))
+        };
+        let mut items: HashMap<String, Item> = HashMap::new();
+        if seen.is_some() {
+            for p in mandatory.iter().chain(candidates.iter().map(|c| &c.forms[0].piece)) {
+                items.insert(address(p), item(p)?);
+            }
+        }
+        let mut candidates = join_same(&mut mandatory, candidates, &known);
+        let sieve = seen.map(|seen| Sieve {
+            seen,
+            items,
+            areas: &areas,
+        });
+        if let Some(s) = &sieve {
+            mandatory.retain(|p| !s.is_shown(&address(p)));
+            candidates.retain(|c| s.keeps(c));
+            if mandatory.is_empty() && candidates.is_empty() {
+                return Ok(None);
+            }
+        }
         for p in &mut mandatory {
             p.tokens = line_tokens(p);
         }
@@ -1463,15 +1563,15 @@ impl Store {
                 ask.lesson_places
             },
             counted: RefCell::default(),
-            areas,
+            areas: areas.clone(),
             specs,
             mandatory,
             candidates,
             first,
-            open,
+            open: open.clone(),
             budget,
         };
-        let mut ctx = selection.run(&|key| {
+        let mut context = selection.run(&|key| {
             let (store, bare) = key
                 .split_once(':')
                 .and_then(|(name, bare)| Some((others.iter().find(|(n, _)| *n == name)?.1, bare)))
@@ -1482,10 +1582,46 @@ impl Store {
             let r = store.record(bare)?;
             let mut p = piece(Reason::Conflict, &r.kind, key, &r.title, c);
             p.tokens = line_tokens(&p);
-            Ok(Some(p))
+            match seen {
+                Some(seen) if seen.has_shown(&item(&p)?) => Ok(None),
+                _ => Ok(Some(p)),
+            }
         })?;
-        ctx.records = self.shown(&ctx.pieces, others)?;
-        Ok(ctx)
+        context.records = self.shown(&context.pieces, others)?;
+        let mut fresh = Fresh {
+            context,
+            shown: Vec::new(),
+            offered: Vec::new(),
+            covered: Vec::new(),
+        };
+        let Some(sieve) = sieve else {
+            return Ok(Some(fresh));
+        };
+        for p in &fresh.context.pieces {
+            fresh.shown.push(item(p)?);
+            let twins = p.same_as.iter().filter_map(|a| sieve.items.get(a));
+            fresh.shown.extend(twins.cloned());
+        }
+        let left = fresh.context.omissions.iter().map(|o| o.address.as_str());
+        let left: Vec<&Item> = left.filter_map(|a| sieve.items.get(a)).collect();
+        fresh.offered = left.iter().map(|i| (*i).clone()).collect();
+        // An area that got nothing here, only names, is brought when its turn comes.
+        let of = |i: &Item, area: &String| i.source.is_empty() && area_of.get(&i.record) == Some(area);
+        fresh.covered = areas
+            .iter()
+            .filter(|a| fresh.shown.iter().any(|i| of(i, a)) || !left.iter().any(|i| of(i, a)))
+            .cloned()
+            .collect();
+        Ok(Some(fresh))
+    }
+
+    /// The version of the current text of a record.
+    fn version_of(&self, key: &str) -> Result<String> {
+        let mut st = self.conn.prepare_cached(
+            "SELECT v.vkey FROM records r JOIN versions v ON v.record_id = r.id \
+             WHERE r.key = ?1 AND v.carrier IS NULL ORDER BY v.seq DESC LIMIT 1",
+        )?;
+        Ok(st.query_row([key], |r| r.get(0))?)
     }
 
     /// The records of this memory whose text some pieces have, also as a text that stands for

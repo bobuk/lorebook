@@ -69,7 +69,17 @@ fn install_sets_up_agents_and_runs_again_safely() {
         .collect();
     assert_eq!(
         changed,
-        vec!["AGENTS.md", "CLAUDE.md", ".claude/skills/lorebook/SKILL.md", ".ignore"]
+        vec![
+            "AGENTS.md",
+            "CLAUDE.md",
+            ".claude/skills/lorebook/SKILL.md",
+            ".claude/settings.json",
+            ".codex/hooks.json",
+            ".codex/config.toml",
+            ".cursor/hooks.json",
+            ".cursor/mcp.json",
+            ".ignore"
+        ]
     );
     let agents = std::fs::read_to_string(p.join("AGENTS.md")).unwrap();
     assert!(agents.starts_with("# Rules\n\n- Be brief.\n\n<!-- lorebook:begin -->"));

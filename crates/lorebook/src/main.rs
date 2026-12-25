@@ -63,7 +63,7 @@ pub enum Cmd {
         #[arg(long)]
         prompt: bool,
     },
-    /// Set up coding agents: `lb agent install`.
+    /// Set up coding agents, `lb agent install`, and take it back, `lb agent uninstall`.
     Agent {
         #[command(subcommand)]
         cmd: AgentCmd,
@@ -153,6 +153,9 @@ pub enum Cmd {
         #[arg(long, default_value_t = lorebook_core::DEFAULT_DECISIONS)]
         decisions: usize,
     },
+    /// Serve this memory to an agent as MCP tools on stdin and stdout: context, search, show,
+    /// add and edit. The client starts it; it ends with the session and listens nowhere.
+    Mcp,
     /// The records, active ones unless --all.
     List {
         #[arg(long)]
@@ -232,15 +235,33 @@ pub enum ConflictCmd {
 
 #[derive(Subcommand)]
 pub enum AgentCmd {
-    /// The lorebook block in AGENTS.md (CLAUDE.md, GEMINI.md), the Claude Code skill, and
-    /// .ignore for the export. Safe to run again: it puts its block back in place.
+    /// The lorebook block in AGENTS.md (CLAUDE.md, GEMINI.md), the Claude Code skill, the
+    /// hooks and the MCP server each agent can use, and .ignore for the export. Safe to run
+    /// again: it brings its own parts up to date and changes nothing else.
     Install {
         /// claude, codex, cursor, gemini; every one but gemini when missing (gemini when
         /// GEMINI.md exists).
         #[arg(long = "agent")]
         agents: Vec<String>,
+        /// Show what would change.
         #[arg(long)]
         dry_run: bool,
+    },
+    /// Take back what install put in. What somebody changed or wrote themselves stays.
+    Uninstall {
+        /// claude, codex, cursor, gemini: only the parts of these, and AGENTS.md and .ignore
+        /// stay. Every agent when missing.
+        #[arg(long = "agent")]
+        agents: Vec<String>,
+        /// Show what would change.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Answer one hook event of an agent, given on stdin. The agent runs it, not you: it
+    /// prints memory for the agent or nothing, within 200 ms, and never fails.
+    Hook {
+        /// claude, codex, cursor or gemini.
+        client: String,
     },
 }
 

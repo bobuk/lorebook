@@ -11,6 +11,9 @@ cargo install lorebook   # installs the `lb` command
 measures it on a bundled invented memory; see
 [how search is measured](https://github.com/bobuk/lorebook/blob/main/docs/search-evaluation.md).
 
+`lb agent install` sets up Claude Code, Codex, Cursor and Gemini CLI: instructions, hooks that bring the memory at the start
+of a session and before the first edit in an area, and `lb mcp` where hooks do not do everything.
+
 `lb view` shows the memory in the browser of this computer, to read;
 [the guide](https://github.com/bobuk/lorebook/blob/main/docs/guide.md) goes through the first week.
 

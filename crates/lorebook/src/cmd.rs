@@ -6,8 +6,8 @@ use std::path::Path;
 use anyhow::{Result, bail};
 use lorebook_core::{
     Area, Ask, CONFLICT, Checkout, ConflictChange, Cue, CueSpace, Edit, Error, Filter, INIT_TEXT, LESSON, New,
-    NewConflict, NewLesson, Query, Record, Resolution, Selection, Severity, States, Store, adopt, check_diagnosed,
-    date_of_unix, split_key,
+    NewConflict, NewLesson, Query, Reader, Record, Resolution, Selection, Severity, States, Store, adopt,
+    check_diagnosed, date_of_unix, split_key,
 };
 use serde_json::json;
 
@@ -74,6 +74,82 @@ pub fn export(c: &mut Ctx, keys: &[String]) -> Result<Vec<String>> {
     Ok(c.store.write_export(&c.root, &files)?)
 }
 
+/// What a write says: the same for the command and for `lb mcp`.
+pub struct Done {
+    pub json: serde_json::Value,
+    pub text: String,
+    /// Records of other branches on the same topic.
+    pub notes: Vec<String>,
+    /// How many things there are to look at; the write is saved all the same.
+    pub warnings: usize,
+}
+
+/// Adds a record and writes its export files.
+pub fn save_new(dir: Option<&Path>, c: &mut Ctx, new: New, cues: Option<&CueSpace>) -> Result<Done> {
+    let w = c.store.add_diagnosed(&c.cfg, new, cues)?;
+    let written = export(c, &w.change.touched)?;
+    let r = &w.change.record;
+    let notes = git_cmd::same_topic(dir, &r.kind, r.area.as_deref(), &r.title);
+    let mut json = json!({ "key": w.key, "version": w.version, "touched": w.change.touched, "written": written, "same_topic_pending": notes });
+    written_json(&mut json, &w);
+    Ok(Done {
+        json,
+        text: format!("{} {} ({}){}", w.key, r.title, w.version, written_text(&w)),
+        notes,
+        warnings: w.diagnostics.warnings(),
+    })
+}
+
+/// Changes a record on the version that was read and writes its export files.
+pub fn save_edit(c: &mut Ctx, key: &str, base: &str, edit: Edit, cues: Option<&CueSpace>) -> Result<Done> {
+    let w = c.store.edit_diagnosed(&c.cfg, key, base, edit, cues)?;
+    let written = export(c, &w.change.touched)?;
+    let what = if w.saved { "changed" } else { "unchanged" };
+    let mut json = json!({ "key": w.key, "version": w.version, "changed": w.saved, "written": written });
+    written_json(&mut json, &w);
+    Ok(Done {
+        json,
+        text: format!("{} {what} ({}){}", w.key, w.version, written_text(&w)),
+        notes: Vec::new(),
+        warnings: w.diagnostics.warnings(),
+    })
+}
+
+/// One record or one chunk (`KEY#N`) as JSON and as text.
+pub fn show(reader: &Reader, target: &str, full: bool) -> Result<(serde_json::Value, String)> {
+    let (key, n) = match target.split_once('#') {
+        Some((k, n)) => {
+            let n = n.parse::<usize>();
+            let n = n.map_err(|_| Fail::new(2, format!("«{}» is not a chunk number", &target[k.len() + 1..])))?;
+            (k, Some(n))
+        }
+        None => (target, None),
+    };
+    let (memory, bare) = split_key(key);
+    if let Some(name) = memory
+        && !reader.volumes().iter().any(|v| v.name.as_deref() == Some(name))
+    {
+        bail!(Fail::new(3, format!("no include named {name} in {CONFIG}")));
+    }
+    let shown = reader.show(memory, bare)?;
+    let (r, chunks, views) = (&shown.record, &shown.chunks, &shown.conflicts);
+    let Some(n) = n else {
+        let text = match &shown.conflict {
+            Some(x) => conflict_one(x),
+            None => record_show(r, chunks, &shown.backlinks, views, full),
+        };
+        return Ok((json!(shown), text));
+    };
+    let ch = chunks
+        .iter()
+        .find(|ch| ch.n == n)
+        .ok_or_else(|| Fail::new(3, format!("{key} has chunks #1 to #{}", chunks.len())))?;
+    Ok((
+        json!({ "key": key, "version": r.version, "chunk": ch, "conflicts": views }),
+        chunk_one(key, ch, views),
+    ))
+}
+
 pub fn run(cli: Cli) -> Result<()> {
     let o = Out { json: cli.json };
     let dir = cli.dir.as_deref();
@@ -106,9 +182,12 @@ pub fn run(cli: Cli) -> Result<()> {
             o.print(&json!({ "hints": hs }), &s);
             Ok(())
         }
-        Cmd::Agent {
-            cmd: crate::AgentCmd::Install { agents, dry_run },
-        } => crate::agent::install(&o, dir, &agents, dry_run),
+        Cmd::Agent { cmd } => match cmd {
+            crate::AgentCmd::Install { agents, dry_run } => crate::agent::install(&o, dir, &agents, dry_run),
+            crate::AgentCmd::Uninstall { agents, dry_run } => crate::agent::uninstall(&o, dir, &agents, dry_run),
+            crate::AgentCmd::Hook { client } => crate::agent::hook(&client, dir),
+        },
+        Cmd::Mcp => crate::agent::mcp(dir),
         Cmd::Area { cmd } => area(&o, dir, cmd),
         Cmd::Add(a) => add(&o, dir, a),
         Cmd::Edit(e) => edit(&o, dir, e),
@@ -146,41 +225,9 @@ pub fn run(cli: Cli) -> Result<()> {
         }
         Cmd::Show { target, full } => {
             let c = open(dir)?;
-            let (key, n) = match target.split_once('#') {
-                Some((k, n)) => (
-                    k.to_string(),
-                    Some(
-                        n.parse::<usize>()
-                            .map_err(|_| Fail::new(2, format!("«{n}» is not a chunk number")))?,
-                    ),
-                ),
-                None => (target.clone(), None),
-            };
-            let (memory, bare) = split_key(&key);
             let (reader, _) = reader(c)?;
-            if let Some(name) = memory
-                && !reader.volumes().iter().any(|v| v.name.as_deref() == Some(name))
-            {
-                bail!(Fail::new(3, format!("no include named {name} in {CONFIG}")));
-            }
-            let shown = reader.show(memory, bare)?;
-            let (r, chunks, views) = (&shown.record, &shown.chunks, &shown.conflicts);
-            match n {
-                Some(n) => {
-                    let ch = chunks
-                        .iter()
-                        .find(|ch| ch.n == n)
-                        .ok_or_else(|| Fail::new(3, format!("{key} has chunks #1 to #{}", chunks.len())))?;
-                    o.print(
-                        &json!({ "key": key, "version": r.version, "chunk": ch, "conflicts": views }),
-                        &chunk_one(&key, ch, views),
-                    );
-                }
-                None => match &shown.conflict {
-                    Some(x) => o.print(&json!(shown), &conflict_one(x)),
-                    None => o.print(&json!(shown), &record_show(r, chunks, &shown.backlinks, views, full)),
-                },
-            }
+            let (json, text) = show(&reader, &target, full)?;
+            o.print(&json, &text);
             Ok(())
         }
         Cmd::Search {
@@ -457,20 +504,12 @@ fn add(o: &Out, dir: Option<&Path>, a: AddArgs) -> Result<()> {
         }
     };
     (new.replaces, new.why, new.refs, new.adr) = (a.replaces, a.why, a.refs, a.adr);
-    let w = c.store.add_diagnosed(&c.cfg, new, cues.as_ref())?;
-    let written = export(&mut c, &w.change.touched)?;
-    let r = &w.change.record;
-    let pending = git_cmd::same_topic(dir, &r.kind, r.area.as_deref(), &r.title);
-    if !o.json {
-        for p in &pending {
-            eprintln!("lb: note: {p}");
-        }
+    let done = save_new(dir, &mut c, new, cues.as_ref())?;
+    for n in done.notes.iter().filter(|_| !o.json) {
+        eprintln!("lb: note: {n}");
     }
-    let mut out = json!({ "key": w.key, "version": w.version, "touched": w.change.touched, "written": written, "same_topic_pending": pending });
-    written_json(&mut out, &w);
-    let text = format!("{} {} ({}){}", w.key, r.title, w.version, written_text(&w));
-    o.done(&out, &text);
-    finish(c, w.diagnostics.warnings())
+    o.done(&done.json, &done.text);
+    finish(c, done.warnings)
 }
 
 fn edit(o: &Out, dir: Option<&Path>, e: EditArgs) -> Result<()> {
@@ -517,13 +556,9 @@ fn edit(o: &Out, dir: Option<&Path>, e: EditArgs) -> Result<()> {
     edit.why = list(e.why, e.no_why);
     edit.refs = list(e.refs, e.no_refs);
     edit.adr = (e.adr || e.no_adr).then_some(e.adr);
-    let w = c.store.edit_diagnosed(&c.cfg, &e.key, &e.base, edit, cues.as_ref())?;
-    let written = export(&mut c, &w.change.touched)?;
-    let what = if w.saved { "changed" } else { "unchanged" };
-    let mut out = json!({ "key": w.key, "version": w.version, "changed": w.saved, "written": written });
-    written_json(&mut out, &w);
-    o.done(&out, &format!("{} {what} ({}){}", w.key, w.version, written_text(&w)));
-    finish(c, w.diagnostics.warnings())
+    let done = save_edit(&mut c, &e.key, &e.base, edit, cues.as_ref())?;
+    o.done(&done.json, &done.text);
+    finish(c, done.warnings)
 }
 
 /// The lesson an edit starts from. One written by hand has no fields to keep, so the edit

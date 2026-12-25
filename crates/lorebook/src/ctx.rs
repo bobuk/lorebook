@@ -114,13 +114,12 @@ pub fn repo_relative(repo: &Path, cwd: &Path, p: &Path) -> Option<String> {
 }
 
 /// The memories this one includes (decision 27), synced, and the names of those that are not
-/// on this machine (skipped with a note).
-fn included(repo: &Path, cfg: &Config) -> Result<(Vec<Volume>, Vec<String>)> {
+/// on this machine. Says nothing itself: [`missing_notes`] has the words.
+pub fn included(repo: &Path, cfg: &Config) -> Result<(Vec<Volume>, Vec<String>)> {
     let (mut found, mut missing) = (Vec::new(), Vec::new());
     for i in &cfg.include {
         let dir = repo.join(&i.path);
         let Ok(text) = std::fs::read_to_string(dir.join(CONFIG)) else {
-            eprintln!("lb: note: include {} skipped: no {CONFIG} in {}", i.name, dir.display());
             missing.push(i.name.clone());
             continue;
         };
@@ -139,9 +138,23 @@ fn included(repo: &Path, cfg: &Config) -> Result<(Vec<Volume>, Vec<String>)> {
     Ok((found, missing))
 }
 
+/// Which included memories were skipped, a line for each (decision 42).
+pub fn missing_notes(repo: &Path, cfg: &Config, missing: &[String]) -> Vec<String> {
+    let skipped = cfg.include.iter().filter(|i| missing.contains(&i.name));
+    let line = |dir: PathBuf, name: &str| format!("include {name} skipped: no {CONFIG} in {}", dir.display());
+    skipped.map(|i| line(repo.join(&i.path), &i.name)).collect()
+}
+
+fn note_missing(repo: &Path, cfg: &Config, missing: &[String]) {
+    for n in missing_notes(repo, cfg, missing) {
+        eprintln!("lb: note: {n}");
+    }
+}
+
 /// The included memories, read only: (name, store).
 pub fn includes(c: &Ctx) -> Result<Vec<(String, Store)>> {
-    let (found, _) = included(&c.repo, &c.cfg)?;
+    let (found, missing) = included(&c.repo, &c.cfg)?;
+    note_missing(&c.repo, &c.cfg, &missing);
     Ok(found
         .into_iter()
         .map(|v| (v.name.unwrap_or_default(), v.store))
@@ -151,11 +164,17 @@ pub fn includes(c: &Ctx) -> Result<Vec<(String, Store)>> {
 /// This memory and the included ones as one reader, and the names of the skipped ones.
 pub fn reader(c: Ctx) -> Result<(Reader, Vec<String>)> {
     let (found, missing) = included(&c.repo, &c.cfg)?;
+    note_missing(&c.repo, &c.cfg, &missing);
+    Ok((with_includes(c, found), missing))
+}
+
+/// An open memory and the ones it includes as one reader.
+pub fn with_includes(c: Ctx, included: Vec<Volume>) -> Reader {
     let this = Volume {
         name: None,
         store: c.store,
         cfg: c.cfg,
         dir: c.repo,
     };
-    Ok((Reader::new(this, found), missing))
+    Reader::new(this, included)
 }

@@ -85,6 +85,71 @@ With `--json` the same text is counted; the JSON around it is not.
 
 [docs/context-evaluation.md](docs/context-evaluation.md) measures how much of what a task needs is there.
 
+## Memory that comes by itself
+
+`lb agent install` tells your agents about `lb`, and where a client allows it, gives them the memory without being asked:
+at the start of a session, for the work that is open in the checkout (changed files, commits and the name of the
+branch), and before the first edit in each area of the project, for the files of that edit.
+
+```sh
+lb agent install                    # Claude Code, Codex and Cursor; Gemini CLI too when there is a GEMINI.md
+lb agent install --agent claude     # only this one: claude, codex, cursor, gemini; repeat it for more
+lb agent install --dry-run          # what would change
+lb agent uninstall                  # takes lb's part back; it has --agent and --dry-run too
+```
+
+| Client, version tried | At the start | Before the first edit | MCP tools | How it was tried |
+|---|---|---|---|---|
+| Claude Code 2.1.354 | `SessionStart` | `PreToolUse` | no | the client with a mock model |
+| Codex 0.171.0 | `SessionStart` | `PreToolUse` | yes | the client with a mock model |
+| Cursor 2026.12.23 | `sessionStart` | no | yes | the protocol, read from its program |
+| Gemini CLI 0.74.1 | `SessionStart` | `BeforeTool` | no | the client with a mock model |
+
+- **The first edit in an area is refused once**, with the memory as the reason, and the agent makes it again. No client
+  gives the model a text next to an edit that goes through before the change is made. Edits that an agent sends together
+  with the refused one may go through.
+- **Little, and only once.** A text has at most 2000 tokens, with everything around it. It is chosen as `lb context`
+  chooses, without weak matches; when nothing is left, nothing is said. A session does not get the same text again. It
+  gets what changed since, and everything again after its context was cleared or compacted. Other sessions, worktrees and
+  subagents have their own count.
+- **It never stands in the way.** A hook ends within 200 ms, whatever happens. When it fails, comes too late or does not
+  know the event, it says nothing and the edit goes on; the next event tries again. So silence does not mean that the
+  memory has nothing: `lb context` answers always, and says what is wrong. In a fresh clone the first run may be too
+  late; any `lb` command makes the store ready. Mandatory rules of more than 2000 tokens never fit: use `lb context`.
+- **What it does not see.** Files that a shell command writes. In Cursor, every edit: it has no way to give the model a
+  text before a change that `lb` could confirm.
+- **Trust.** Codex runs the hooks in a trusted project after you accept them in `/hooks`, and again after a change of
+  them. Gemini CLI reads them in a trusted folder.
+- **In a project of cm** (`owner = "cm"`) the hooks stay silent: cm gives its agents the memory itself.
+
+### MCP
+
+`lb mcp` offers the tools `context`, `search`, `show`, `add` and `edit` over stdin and stdout. The client starts it for a
+session and it ends with the session; it opens no port. MCP sends nothing by itself: the agent has to call a tool.
+Install adds it for Codex and Cursor, where hooks do not do everything. For other clients add it by hand:
+
+```sh
+claude mcp add --scope project lorebook -- lb mcp
+gemini mcp add --scope project lorebook lb mcp
+```
+
+The tools answer as the commands do, with the JSON of `--json` as `structuredContent`. `edit` needs the version that
+`show` gave. A write that is like another record is saved, with the warning of `lb add`. Memory with an `owner` and included memories can be read and not written.
+
+### What install changes
+
+A marked block in `AGENTS.md` (and `GEMINI.md`), the line `@AGENTS.md` in a new `CLAUDE.md`, the skill
+`.claude/skills/lorebook/SKILL.md`, a line in `.ignore`, and lb's own entries in `.claude/settings.json`,
+`.codex/hooks.json`, `.codex/config.toml`, `.cursor/hooks.json`, `.cursor/mcp.json` and `.gemini/settings.json`. Nothing
+outside the project. Commit these files to share them; everybody who uses them needs `lb` in the `PATH`, and without it
+the hooks do nothing.
+
+Other settings, hooks and comments stay. An entry that you changed is left as it is and reported ("left as it is",
+`conflicts` with `--json`). A file that cannot be read as JSON or TOML stops the command with exit 6 before the first
+write, and a write that fails puts all files back. After an update of `lb` run `lb agent install` again.
+
+## Branches
+
 Branches carry their pending memory in their export. `lb status` shows it, `lb renumber` moves a branch's new
 records off numbers main took, `lb pending` and `lb search --pending` show other branches', `lb stale` lists
 records whose code changed, moved or went away after them, `lb history` shows a record's commits.
@@ -287,6 +352,20 @@ match store.context_in(&ask, &included, Some(&co)) {
     Ok(ctx) => give(ctx.render(), ctx.omissions),              // every omission, with its command
     Err(Error::Budget { minimum, .. }) => ask_again(minimum),
     Err(e) => return Err(e),
+}
+```
+
+`deliver` gives a session only what it has not read, or nothing. The caller names the session and keeps the state:
+
+```rust
+let mut state = Deliveries::open(&file, wait)?;                 // a small file of its own, never the store
+let scope = Scope { project, worktree, session };
+let now = Occasion { scope: &scope, ask: &ask, lead: "Read this first.\n\n", max_bytes: 0, now: ms, hold: 1000 };
+if let Some(d) = store.deliver(&mut state, &now, &included, Some(&co), "")? {
+    match give(&d.text) {                                       // inside ask.budget, with the lead
+        Ok(()) => state.confirm(&d)?,                           // it does not come again in this session
+        Err(_) => state.release(&d)?,                           // the next event brings it
+    }
 }
 ```
 

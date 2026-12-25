@@ -9,6 +9,9 @@ The library behind [`lb`](https://github.com/bobuk/lorebook): the memory of a pr
 - A context block for an agent that never goes over its token budget (4000 by default): the mandatory rules of the areas,
   then the closest chunks by one ranking, each text once, and the complete list of what is left out in
   `Context::omissions`. A budget under the mandatory part is `Error::Budget` with the one that is enough.
+- The same choice for a session that did not ask: `Store::deliver` leaves out weak matches and what the session was given
+  (`Deliveries`, a file of its own next to the store), and gives nothing when nothing is left. A delivery that is not
+  confirmed comes again.
 - A deterministic text export (one Markdown file with a TOML head per record), sealed by a content hash, that carries
   the memory through git; branches, renumbering and conflict markers are handled.
 - Links from records and areas to files, folders and masks, asked both ways and followed through git renames;

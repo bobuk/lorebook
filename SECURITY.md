@@ -27,6 +27,13 @@ other program it starts is `git`. There is one exception, and only while you run
 Whoever has the printed address can read the memory until Ctrl+C, but only on this computer: do not share
 it. The programs of your own account are trusted, and so are the extensions of your browser.
 
+## Hooks and `lb mcp`
+
+`lb agent install` writes only inside the project, and only what you can read there: the hooks run `lb agent hook`, which reads
+the memory, prints it and ends within 200 ms. `lb mcp` runs for one session of its client, over stdin and stdout, and opens no
+port. What sessions were given is noted in `sessions.db` next to the store: session ids, the folder of the project, keys
+and versions of records and hashes of their parts, not the text. It is never exported.
+
 ## Trusted
 
 - You, your user account, and every agent that runs as you. An agent can change the memory: that is

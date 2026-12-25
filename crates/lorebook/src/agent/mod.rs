@@ -1,5 +1,10 @@
-//! lb and coding agents (decisions 28-30): the block in AGENTS.md, the skill, and the
-//! tasks lb prints for an agent (import of existing documents, cleaning). lb calls no model.
+//! lb and coding agents (decisions 28-30): what `lb agent install` sets up ([`install`]), the
+//! hooks that bring memory by themselves ([`hooks`]), the MCP server ([`mcp`]), and the tasks lb
+//! prints for an agent (import of existing documents, cleaning). lb calls no model.
+
+mod hooks;
+mod install;
+mod mcp;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -17,99 +22,110 @@ use crate::out::Out;
 
 pub const BLOCK: &str = include_str!("block.md");
 pub const SKILL: &str = include_str!("skill.md");
-const BEGIN: &str = "<!-- lorebook:begin -->";
-const END: &str = "<!-- lorebook:end -->";
 
-/// A text with lb's block put in, or put back where it was.
-pub fn with_block(text: &str) -> String {
-    let block = format!("{BEGIN}\n{}{END}\n", BLOCK.trim_end().to_string() + "\n");
-    if let (Some(b), Some(e)) = (text.find(BEGIN), text.find(END))
-        && b < e
-    {
-        let after = text[e + END.len()..]
-            .strip_prefix('\n')
-            .unwrap_or(&text[e + END.len()..]);
-        return format!("{}{block}{after}", &text[..b]);
-    }
-    if text.trim().is_empty() {
-        return block;
-    }
-    format!("{}\n\n{block}", text.trim_end())
+pub use hooks::run as hook;
+pub use install::{install, uninstall};
+pub use mcp::run as mcp;
+
+/// A coding agent lb can set up. What each can do was seen with the version in
+/// [`Client::tried`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Client {
+    Claude,
+    Codex,
+    Cursor,
+    Gemini,
 }
 
-/// Writes a file when its text differs; returns whether it did.
-fn put(path: &Path, text: &str, dry: bool, changed: &mut Vec<String>, repo: &Path) -> Result<()> {
-    if std::fs::read_to_string(path).ok().as_deref() == Some(text) {
-        return Ok(());
-    }
-    if !dry {
-        if let Some(d) = path.parent() {
-            std::fs::create_dir_all(d)?;
+impl Client {
+    pub const ALL: [Client; 4] = [Client::Claude, Client::Codex, Client::Cursor, Client::Gemini];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Client::Claude => "claude",
+            Client::Codex => "codex",
+            Client::Cursor => "cursor",
+            Client::Gemini => "gemini",
         }
-        std::fs::write(path, text)?;
     }
-    changed.push(path.strip_prefix(repo).unwrap_or(path).display().to_string());
-    Ok(())
-}
 
-/// `lb agent install`: AGENTS.md always; Claude Code: CLAUDE.md and the skill; Gemini CLI:
-/// GEMINI.md; and .ignore, so agents' file search skips the export.
-pub fn install(o: &Out, dir: Option<&Path>, agents: &[String], dry: bool) -> Result<()> {
-    let c = open(dir)?;
-    let repo = c.repo.clone();
-    let wants = |a: &str| agents.is_empty() && a != "gemini" || agents.iter().any(|x| x == a);
-    let mut changed = Vec::new();
+    pub fn parse(key: &str) -> Option<Client> {
+        Client::ALL.into_iter().find(|c| c.key() == key)
+    }
 
-    let agents_md = repo.join("AGENTS.md");
-    let text = std::fs::read_to_string(&agents_md).unwrap_or_default();
-    put(&agents_md, &with_block(&text), dry, &mut changed, &repo)?;
-
-    if wants("claude") {
-        let claude = repo.join("CLAUDE.md");
-        match std::fs::read_to_string(&claude) {
-            Ok(t) if t.contains("@AGENTS.md") => {}
-            Ok(t) => put(&claude, &with_block(&t), dry, &mut changed, &repo)?,
-            Err(_) => put(&claude, "@AGENTS.md\n", dry, &mut changed, &repo)?,
+    pub fn name(self) -> &'static str {
+        match self {
+            Client::Claude => "Claude Code",
+            Client::Codex => "Codex",
+            Client::Cursor => "Cursor",
+            Client::Gemini => "Gemini CLI",
         }
-        put(
-            &repo.join(".claude/skills/lorebook/SKILL.md"),
-            SKILL,
-            dry,
-            &mut changed,
-            &repo,
-        )?;
-    }
-    let gemini = repo.join("GEMINI.md");
-    if wants("gemini") || (agents.is_empty() && gemini.exists()) {
-        let t = std::fs::read_to_string(&gemini).unwrap_or_default();
-        put(&gemini, &with_block(&t), dry, &mut changed, &repo)?;
     }
 
-    let line = format!("{}/", c.cfg.root.trim_end_matches('/'));
-    let ignore = repo.join(".ignore");
-    let t = std::fs::read_to_string(&ignore).unwrap_or_default();
-    if !t
-        .lines()
-        .any(|l| l.trim() == line || l.trim() == line.trim_end_matches('/'))
-    {
-        let new = if t.is_empty() || t.ends_with('\n') {
-            format!("{t}{line}\n")
-        } else {
-            format!("{t}\n{line}\n")
-        };
-        put(&ignore, &new, dry, &mut changed, &repo)?;
+    /// The version whose behaviour this is. Cursor runs its model on its own servers, so what is
+    /// said about it comes from its program and its documents, not from a run.
+    pub fn tried(self) -> &'static str {
+        match self {
+            Client::Claude => "2.1.354",
+            Client::Codex => "0.171.0",
+            Client::Cursor => "2026.12.23",
+            Client::Gemini => "0.74.1",
+        }
     }
-    let verb = if dry { "would change" } else { "changed" };
-    o.done(
-        &json!({ "changed": changed, "dry_run": dry }),
-        &if changed.is_empty() {
-            "agents are set up already".to_string()
-        } else {
-            format!("{verb}:\n  {}", changed.join("\n  "))
-        },
-    );
-    Ok(())
+
+    /// The event at the start of a session.
+    pub fn start_event(self) -> &'static str {
+        match self {
+            Client::Cursor => "sessionStart",
+            _ => "SessionStart",
+        }
+    }
+
+    /// The event before an edit, where its answer reaches the model before the change.
+    pub fn edit_event(self) -> Option<&'static str> {
+        match self {
+            Client::Claude | Client::Codex => Some("PreToolUse"),
+            Client::Gemini => Some("BeforeTool"),
+            Client::Cursor => None,
+        }
+    }
+
+    /// Whether install adds `lb mcp`: where the hooks do not do, or may not run.
+    pub fn has_mcp(self) -> bool {
+        matches!(self, Client::Codex | Client::Cursor)
+    }
+
+    /// What install sets up, in words.
+    pub fn mode(self) -> &'static str {
+        match self {
+            Client::Claude | Client::Gemini => "hooks at the start and before the first edit",
+            Client::Codex => "hooks at the start and before the first edit; MCP tools",
+            Client::Cursor => "hook at the start; MCP tools",
+        }
+    }
+
+    /// What does not work, for the person who installs.
+    pub fn limitations(self) -> &'static [&'static str] {
+        match self {
+            Client::Claude => &[HOLDS, SHELL],
+            Client::Codex => &[
+                "Codex runs these hooks only in a trusted project and after you trust them: open /hooks in Codex once, and again when lb changes them.",
+                TOOLS,
+                HOLDS,
+                SHELL,
+            ],
+            Client::Cursor => &[
+                "Nothing comes before an edit: Cursor gives no text of a hook to the model before the change in a way lb could confirm.",
+                TOOLS,
+            ],
+            Client::Gemini => &["Gemini CLI reads these hooks only in a trusted folder.", HOLDS, SHELL],
+        }
+    }
 }
+
+const HOLDS: &str = "The first edit in a part of the project is refused once, with the memory as the reason: what a hook adds to an allowed edit comes after the change.";
+const SHELL: &str = "Files that a shell command writes are not seen.";
+const TOOLS: &str = "The MCP tools send nothing by themselves: the agent has to call them.";
 
 /// The files of the project: what git knows and does not ignore, else what is in the folder.
 /// The export and the folders of tools are left out.
@@ -398,19 +414,4 @@ pub fn cleaning_note(store: &Store, cfg: &lorebook_core::Config) -> Option<(usiz
             ),
         )
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_block_goes_in_once_and_comes_back_in_place() {
-        let once = with_block("# Rules\n\n- be kind\n");
-        assert!(once.starts_with("# Rules\n\n- be kind\n\n<!-- lorebook:begin -->"));
-        assert_eq!(with_block(&once), once);
-        let edited = once.replace("## Project memory", "## Old memory") + "\n- more\n";
-        let again = with_block(&edited);
-        assert!(again.contains("## Project memory") && !again.contains("Old memory") && again.ends_with("- more\n"));
-    }
 }

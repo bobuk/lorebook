@@ -20,6 +20,16 @@ The memory of this project lives in a SQLite store and is exported to .lorebook/
 - `lb view` opens the memory in the person's browser, to read; it runs until Ctrl+C. It is for people: read with the commands above. Suggest it when the person wants to look around. Do not run it in the foreground of your shell; when you started it, end it with `kill -INT <pid>` after the person is done. Never put its address into a file, a commit or a message: it has the key of the session.
 - `lb search-eval`: how well search works, measured on an invented memory (never this one); only when somebody asks about search itself.
 
+## Memory that comes by itself
+
+`lb agent install` sets up hooks (Claude Code, Codex, Gemini CLI; Cursor only at the start of a session) and MCP tools (Codex, Cursor).
+
+- "lorebook: this edit was NOT made yet": your first edit in an area waited, so that you read its memory. Read the text, then make the same edit again, changed if the memory asks for it. It is not an error and nothing is broken. Look at the other edits you sent with it: they may have been made.
+- The text has at most 2000 tokens and comes once in a session. After that you get only what changed. Run its `lb show KEY#n` commands for what did not fit.
+- Silence is no answer: a hook has 200 ms and says nothing when it is late, when it fails, for files you write with a shell command, and in a project of cm. Use `lb context <paths…>` before work all the same.
+- MCP tools `context`, `search`, `show`, `add`, `edit` (`lb mcp`) do what the commands do. They send nothing by themselves: call `context` before your first edit. `edit` needs the version from `show`.
+- The person asks to remove or repair this: `lb agent uninstall [--agent <name>] [--dry-run]`, `lb agent install`. Entries listed as "left as it is" were changed by somebody: show them to the person, do not overwrite them.
+
 ## Write
 
 - A decision is a choice someone could later ask "why?" about. One decision per record. Write it in plain, simple English: what was decided first, then why.
