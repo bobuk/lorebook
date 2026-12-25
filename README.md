@@ -149,7 +149,8 @@ Other settings, hooks and comments stay. An entry that you changed is left as it
 `conflicts` with `--json`). A file that cannot be read as JSON or TOML stops the command with exit 6 before the first
 write, and a write that fails puts all files back. After an update of `lb`, `lb context`,
 `lb status` and `lb check` renew its texts for agents by themselves where nobody changed them and git does not track the
-file; for a tracked file they say to run `lb agent install` and commit. New hooks come with `lb agent install`.
+file; for a tracked file they say to run `lb agent install` and commit. A file that a link leads
+to outside the project is left alone. New hooks come with `lb agent install`.
 
 ## Branches
 

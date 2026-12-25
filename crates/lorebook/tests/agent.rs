@@ -137,6 +137,61 @@ fn texts_of_an_older_lb_are_renewed_unless_git_tracks_them_or_somebody_changed_t
     assert_eq!((read(&skill), read(&agents)), old);
 }
 
+#[cfg(unix)]
+#[test]
+fn old_texts_are_renewed_through_links_inside_the_project_only() {
+    use std::os::unix::fs::symlink;
+    let block = include_str!("fixtures/agent/block-old.md").trim_end();
+    let block = format!("<!-- lorebook:begin -->\n{block}\n<!-- lorebook:end -->\n");
+    let skill = include_str!("fixtures/agent/skill-old.md");
+    let read = |f: &Path| std::fs::read_to_string(f).unwrap();
+    let all: [&[&str]; 3] = [&["context", "src/a.rs"], &["status"], &["check"]];
+
+    let other = tempfile::tempdir().unwrap();
+    let o = other.path();
+    let theirs = o.join("skills/lorebook/SKILL.md");
+    std::fs::create_dir_all(theirs.parent().unwrap()).unwrap();
+    std::fs::write(&theirs, skill).unwrap();
+    let texts = ["AGENTS.md", "CLAUDE.md", "GEMINI.md"];
+    for name in texts {
+        std::fs::write(o.join(name), &block).unwrap();
+    }
+    // The skill by a link of its folder, then by one of its own.
+    for own in [false, true] {
+        let d = project();
+        let p = d.path();
+        for name in texts {
+            symlink(o.join(name), p.join(name)).unwrap();
+        }
+        if own {
+            std::fs::create_dir_all(p.join(".claude/skills/lorebook")).unwrap();
+            symlink(&theirs, p.join(".claude/skills/lorebook/SKILL.md")).unwrap();
+        } else {
+            symlink(o, p.join(".claude")).unwrap();
+        }
+        for args in all {
+            let said = String::from_utf8(lb(p, args).stderr).unwrap();
+            assert!(!said.contains("older lb"), "{args:?}: {said}");
+            assert_eq!(read(&theirs), skill, "{args:?}");
+            for name in texts {
+                assert_eq!(read(&o.join(name)), block, "{args:?} {name}");
+            }
+        }
+    }
+
+    // A link inside the project is followed and stays a link, also when the project itself
+    // is reached through one.
+    let d = project();
+    let p = d.path();
+    std::fs::write(p.join("AGENTS.md"), &block).unwrap();
+    symlink("AGENTS.md", p.join("CLAUDE.md")).unwrap();
+    let way = o.join("way");
+    symlink(p, &way).unwrap();
+    ok(o, &["-C", way.to_str().unwrap(), "status"]);
+    assert_ne!(read(&p.join("AGENTS.md")), block);
+    assert!(p.join("CLAUDE.md").is_symlink());
+}
+
 #[test]
 fn the_import_task_lists_documents_and_what_memory_has() {
     let d = project();

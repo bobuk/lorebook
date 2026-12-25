@@ -2,6 +2,7 @@
 //! does not know the newer commands. Only a text that an earlier lb wrote and nobody changed is
 //! touched, so two people with different versions never write over each other. A file that git
 //! tracks is the project's: lb says that it is old, and a person or an agent commits the update.
+//! What a link leads to outside the project is not lb's to touch, as in `lb agent install`.
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -54,12 +55,19 @@ pub fn keep_current(dir: Option<&Path>) -> Vec<String> {
     if place.cfg.owner.as_deref() == Some("cm") {
         return Vec::new();
     }
+    let Ok(repo) = place.repo.canonicalize() else {
+        return Vec::new();
+    };
     let mut stay = Vec::new();
     for name in ["AGENTS.md", "CLAUDE.md", "GEMINI.md", SKILL_FILE] {
         // A link has its text once, in the file it leads to.
-        let Ok(file) = place.repo.join(name).canonicalize() else {
+        let Ok(file) = repo.join(name).canonicalize() else {
             continue;
         };
+        // Not reported either: `lb agent install` refuses such a file.
+        if !file.starts_with(&repo) {
+            continue;
+        }
         let Some(new) = read(&file).and_then(|t| newer(name, &t)) else {
             continue;
         };
