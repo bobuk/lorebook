@@ -3,10 +3,11 @@
 //! invented. Run it alone, and with `--nocapture` to read the table:
 //! `cargo test -p lorebook --test agent_deadline -- --test-threads=1 --nocapture`.
 
+use std::fs::File;
 use std::io::Write as _;
 use std::path::Path;
-use std::process::{Command, Stdio};
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use lorebook_core::{Area, Config, New, Store, count};
@@ -18,14 +19,27 @@ const DECISIONS: usize = 300;
 const RUNS: usize = 12;
 
 /// A busy machine makes also an empty process late, so a run over the deadline is measured
-/// again; one that is late each time is late by itself.
-const TRIES: usize = 4;
+/// again, and so is one that was cut off without its memory. The pause before it grows, since a
+/// busy moment is longer than a run. One that fails each time fails by itself.
+const TRIES: usize = 6;
+/// No part of a hook gives up before this. A silent run that is shorter was not cut off.
+const CUT: Duration = Duration::from_millis(80);
 
-/// The tests of this file measure time: one at a time, also when the threads are not limited.
-static ALONE: Mutex<()> = Mutex::new(());
+/// The tests of this file measure time: one at a time, also when every test is a process of its
+/// own, and not beside those of agent_hooks.rs, which take the same lock.
+fn alone() -> File {
+    let f = File::create(Path::new(env!("CARGO_TARGET_TMPDIR")).join("hooks.lock")).unwrap();
+    f.lock().unwrap();
+    f
+}
 
-fn alone() -> MutexGuard<'static, ()> {
-    ALONE.lock().unwrap_or_else(|e| e.into_inner())
+/// Starts one process at a time. macOS makes a pipe and only then closes it for other programs,
+/// so a process that starts in between, from another thread, holds it too: a hook then looks as
+/// slow as whoever got its pipe.
+fn launch(c: &mut Command) -> (Instant, Child) {
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    (Instant::now(), c.spawn().unwrap())
 }
 
 struct Project {
@@ -45,6 +59,9 @@ impl Project {
             dir: tempfile::tempdir().unwrap(),
         };
         copy(MADE.get_or_init(Project::harbour).path(), p.path());
+        // Git knows the copied files again, as in any checkout somebody works in; else each
+        // look at it reads them all.
+        p.git(&["update-index", "-q", "--refresh"]);
         // The first question of a checkout reads git; any command that asks does it.
         p.lb(&["context", "src/pier-0/boat_0.rs"]);
         p
@@ -154,8 +171,7 @@ impl Project {
         if let Some(p) = path {
             c.env("PATH", p);
         }
-        let begin = Instant::now();
-        let mut child = c.spawn().unwrap();
+        let (begin, mut child) = launch(&mut c);
         let mut stdin = child.stdin.take().unwrap();
         stdin.write_all(input.as_bytes()).ok();
         // An agent that forgets to close the input.
@@ -172,7 +188,16 @@ impl Project {
     }
 
     /// The runs of one case, each inside the deadline.
-    fn measure(&self, what: &str, runs: usize, mut one: impl FnMut(usize) -> Run) -> Vec<Run> {
+    fn measure(&self, what: &str, runs: usize, one: impl FnMut(usize) -> Run) -> Vec<Run> {
+        self.case(what, runs, false, one)
+    }
+
+    /// The runs of a case that has to bring memory, each inside the deadline and with it.
+    fn deliver(&self, what: &str, runs: usize, one: impl FnMut(usize) -> Run) -> Vec<Run> {
+        self.case(what, runs, true, one)
+    }
+
+    fn case(&self, what: &str, runs: usize, memory: bool, mut one: impl FnMut(usize) -> Run) -> Vec<Run> {
         let mut again = 0;
         let mut n = 0;
         let mut all = Vec::new();
@@ -181,15 +206,18 @@ impl Project {
             let r = loop {
                 let r = one(n);
                 (n, tries) = (n + 1, tries + 1);
-                if r.took <= DEADLINE {
+                let silent = memory && r.out.is_empty();
+                if r.took <= DEADLINE && !silent {
                     break r;
                 }
+                assert!(!silent || r.took > CUT, "{what}: silent after {:?}", r.took);
                 assert!(
                     tries < TRIES,
-                    "{what}: {:?} and {tries} times over {DEADLINE:?}",
+                    "{what}: {tries} times over {DEADLINE:?} or without the memory, at last {:?}",
                     r.took
                 );
                 again += 1;
+                std::thread::sleep(Duration::from_millis(50 * 3_u64.pow(tries as u32)));
             };
             all.push(r);
         }
@@ -249,7 +277,10 @@ fn text_of(out: &str) -> String {
 
 fn environment(p: &Project) {
     let bytes = std::fs::metadata(p.state("store.db")).unwrap().len();
-    let load = std::fs::read_to_string("/proc/loadavg").unwrap_or_default();
+    let load = std::fs::read_to_string("/proc/loadavg").unwrap_or_else(|_| {
+        let out = Command::new("sysctl").args(["-n", "vm.loadavg"]).output();
+        out.map_or(String::new(), |o| String::from_utf8_lossy(&o.stdout).replace("{ ", ""))
+    });
     println!(
         "\nmemory: {AREAS} areas, {} records, store {:.1} MB; {DECISIONS} source files; {} build; {} {}, {} threads, load {}",
         AREAS + DECISIONS,
@@ -269,28 +300,18 @@ fn a_prepared_memory_is_delivered_inside_the_deadline() {
     environment(&p);
 
     // Cold: the first process of the session, with no state file yet.
-    let cold = p.measure("cold: first edit, no state yet", RUNS, |n| {
+    let cold = p.deliver("cold: first edit, no state yet", RUNS, |n| {
         for end in ["", "-wal", "-shm"] {
             std::fs::remove_file(p.state(&format!("sessions.db{end}"))).ok();
         }
         p.run(&p.edit(&format!("cold-{n}"), 1).to_string(), true, None)
     });
-    let warm = p.measure("warm: first edit of a new session", RUNS, |n| {
+    let warm = p.deliver("warm: first edit of a new session", RUNS, |n| {
         p.run(&p.edit(&format!("warm-{n}"), 2).to_string(), true, None)
     });
     for (area, runs) in [(1, &cold), (2, &warm)] {
-        let said: Vec<String> = runs
-            .iter()
-            .filter(|r| !r.out.is_empty())
-            .map(|r| text_of(&r.out))
-            .collect();
-        // A run that a busy machine cut off is silent; most are not.
-        assert!(
-            said.len() * 2 > RUNS,
-            "only {} of {RUNS} brought the memory",
-            said.len()
-        );
-        for t in &said {
+        for r in runs {
+            let t = &text_of(&r.out);
             assert!(t.contains(&format!("Pier {area} is closed in a storm.")), "{t}");
             assert!(
                 t.contains(&format!("Boat {area} moors on the left side of pier {area}.")),
@@ -320,20 +341,12 @@ fn a_prepared_memory_is_delivered_inside_the_deadline() {
     assert!(done.iter().all(|r| r.out.is_empty()));
 
     p.write("src/pier-4/boat_4.rs", "// changed\n");
-    let start = p.measure("warm: start of a session", RUNS, |n| {
+    let start = p.deliver("warm: start of a session", RUNS, |n| {
         p.run(&p.start(&format!("start-{n}")).to_string(), true, None)
     });
-    let said: Vec<String> = start
-        .iter()
-        .filter(|r| !r.out.is_empty())
-        .map(|r| text_of(&r.out))
-        .collect();
-    assert!(
-        said.len() * 2 > RUNS,
-        "only {} of {RUNS} brought the memory",
-        said.len()
-    );
-    assert!(said.iter().all(|t| t.contains("Pier 4 is closed in a storm.")));
+    for r in &start {
+        assert!(text_of(&r.out).contains("Pier 4 is closed in a storm."));
+    }
 }
 
 #[test]
@@ -427,9 +440,14 @@ fn bad_input_and_slow_work_end_in_time() {
         std::fs::write(&git, "#!/bin/sh\nexec sleep 3\n").unwrap();
         std::fs::set_permissions(&git, std::fs::Permissions::from_mode(0o755)).unwrap();
         let path = format!("{}:{}", bin.path().display(), std::env::var("PATH").unwrap());
-        silent(p.measure("a git that takes 3 s, first edit", 5, |n| {
+        // An edit needs no git: links lead where they led.
+        let edits = p.deliver("a git that takes 3 s, first edit", 5, |n| {
             p.run(&p.edit(&format!("slow-{n}"), 8).to_string(), true, Some(&path))
-        }));
+        });
+        for r in edits {
+            assert!(text_of(&r.out).contains("Boat 8 moors on the left side of pier 8."));
+        }
+        // What the work is about only git can say.
         silent(p.measure("a git that takes 3 s, start", 5, |n| {
             p.run(&p.start(&format!("slow-{n}")).to_string(), true, Some(&path))
         }));

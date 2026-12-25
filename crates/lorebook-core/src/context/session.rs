@@ -10,9 +10,9 @@
 
 use std::collections::HashSet;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use rusqlite::{Connection, ErrorCode, OptionalExtension, Transaction, TransactionBehavior, params};
+use rusqlite::{Connection, ErrorCode, OptionalExtension, Params, Transaction, TransactionBehavior, params};
 use serde::Serialize;
 
 use super::{Ask, Context, DEFAULT_BUDGET, Fresh, Piece};
@@ -102,6 +102,8 @@ pub struct Delivery {
 /// What sessions were given: a small SQLite file.
 pub struct Deliveries {
     conn: Connection,
+    /// How long to wait for another process that writes.
+    wait: Duration,
 }
 
 /// A chunk as a session remembers it. The digest is that of what the agent reads: the text,
@@ -166,6 +168,30 @@ impl Seen {
     }
 }
 
+/// Does something again while another process has the file, up to `wait`: a failed try changed
+/// nothing. A write takes a millisecond or two, and macOS puts off the timers of a process with
+/// a low priority by up to 150 ms, those of SQLite's own wait too. So the first tries only let
+/// others run, and the sleep is for a file that somebody really holds.
+fn patiently<T>(wait: Duration, mut f: impl FnMut() -> Result<T>) -> Result<T> {
+    const AWAKE: Duration = Duration::from_millis(20);
+    let begin = Instant::now();
+    loop {
+        match f() {
+            Err(Error::Sql(e)) if is_busy(&e) && begin.elapsed() < wait => {}
+            done => return done,
+        }
+        if begin.elapsed() < AWAKE {
+            std::thread::yield_now();
+        } else {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+}
+
+fn is_busy(e: &rusqlite::Error) -> bool {
+    e.sqlite_error_code() == Some(ErrorCode::DatabaseBusy)
+}
+
 fn is_broken(e: &rusqlite::Error) -> bool {
     matches!(
         e.sqlite_error_code(),
@@ -180,14 +206,14 @@ impl Deliveries {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        match Self::connect(path, wait) {
+        match patiently(wait, || Self::connect(path, wait)) {
             Err(Error::Sql(e)) if is_broken(&e) => {
                 for end in ["", "-wal", "-shm"] {
                     let mut name = path.as_os_str().to_os_string();
                     name.push(end);
                     std::fs::remove_file(Path::new(&name)).ok();
                 }
-                Self::connect(path, wait)
+                patiently(wait, || Self::connect(path, wait))
             }
             other => other,
         }
@@ -195,19 +221,20 @@ impl Deliveries {
 
     /// One in memory, for a host that keeps sessions itself and for tests.
     pub fn in_memory() -> Result<Deliveries> {
-        Self::prepare(Connection::open_in_memory()?)
+        Self::prepare(Connection::open_in_memory()?, Duration::ZERO)
     }
 
     fn connect(path: &Path, wait: Duration) -> Result<Deliveries> {
         let conn = Connection::open(path)?;
-        conn.busy_timeout(wait)?;
+        // The waiting is done here, by `patiently`.
+        conn.busy_timeout(Duration::ZERO)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         // A delivery that a power cut forgets comes again.
         conn.pragma_update(None, "synchronous", "OFF")?;
-        Self::prepare(conn)
+        Self::prepare(conn, wait)
     }
 
-    fn prepare(conn: Connection) -> Result<Deliveries> {
+    fn prepare(conn: Connection, wait: Duration) -> Result<Deliveries> {
         conn.pragma_update(None, "foreign_keys", true)?;
         let version = |c: &Connection| c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
         if version(&conn)? != VERSION {
@@ -218,7 +245,7 @@ impl Deliveries {
             }
             tx.commit()?;
         }
-        Ok(Deliveries { conn })
+        Ok(Deliveries { conn, wait })
     }
 
     fn seen(conn: &Connection, s: &Scope, now: i64) -> Result<Seen> {
@@ -245,7 +272,11 @@ impl Deliveries {
 
     /// Claims a choice that was made with `seen`; `None` when the session got something since.
     fn claim(&mut self, o: &Occasion, f: &Fresh, seen: &Seen) -> Result<Option<i64>> {
-        let tx = Transaction::new(&mut self.conn, TransactionBehavior::Immediate)?;
+        patiently(self.wait, || self.try_claim(o, f, seen))
+    }
+
+    fn try_claim(&self, o: &Occasion, f: &Fresh, seen: &Seen) -> Result<Option<i64>> {
+        let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
         if Self::seen(&tx, o.scope, o.now)? != *seen {
             return Ok(None);
         }
@@ -286,33 +317,37 @@ impl Deliveries {
         Ok(Some(id))
     }
 
+    /// One statement, a transaction of its own.
+    fn change(&self, sql: &str, params: impl Params + Clone) -> Result<()> {
+        patiently(self.wait, || {
+            self.conn.execute(sql, params.clone())?;
+            Ok(())
+        })
+    }
+
     /// The text reached the session: it does not come again there.
     pub fn confirm(&mut self, d: &Delivery) -> Result<()> {
-        self.conn
-            .execute("UPDATE claims SET expires = NULL WHERE id = ?1", [d.claim])?;
-        Ok(())
+        self.change("UPDATE claims SET expires = NULL WHERE id = ?1", [d.claim])
     }
 
     /// The text did not reach the session: the next event may bring it.
     pub fn release(&mut self, d: &Delivery) -> Result<()> {
-        self.conn.execute("DELETE FROM claims WHERE id = ?1", [d.claim])?;
-        Ok(())
+        self.change("DELETE FROM claims WHERE id = ?1", [d.claim])
     }
 
     /// The session lost what it was given, as after a clear or a compaction.
     pub fn forget(&mut self, s: &Scope) -> Result<()> {
-        self.conn.execute(
+        self.change(
             "DELETE FROM claims WHERE session = ?1 AND worktree = ?2 AND project = ?3",
-            params![s.session, s.worktree, s.project],
-        )?;
-        Ok(())
+            [&s.session, &s.worktree, &s.project],
+        )
     }
 
     /// Drops what was given before a time, in Unix milliseconds.
     pub fn prune(&mut self, before: i64) -> Result<()> {
         let old = "SELECT 1 FROM claims WHERE at < ?1 LIMIT 1";
         if self.conn.query_row(old, [before], |_| Ok(())).optional()?.is_some() {
-            self.conn.execute("DELETE FROM claims WHERE at < ?1", [before])?;
+            self.change("DELETE FROM claims WHERE at < ?1", [before])?;
         }
         Ok(())
     }
@@ -356,7 +391,7 @@ impl Store {
         folder: &str,
     ) -> Result<Option<Delivery>> {
         for _ in 0..TRIES {
-            let seen = Deliveries::seen(&state.conn, o.scope, o.now)?;
+            let seen = patiently(state.wait, || Deliveries::seen(&state.conn, o.scope, o.now))?;
             let Some((fresh, text, tokens)) = self.within(o, others, co, folder, &seen)? else {
                 return Ok(None);
             };

@@ -5,9 +5,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::config::Config;
+use crate::gitdir::Layout;
 use crate::{Error, Result};
 
 /// The git id of a blob with this text (as `git hash-object`).
@@ -27,6 +29,24 @@ pub struct Commit {
     pub subject: String,
 }
 
+/// How this process uses git. The library reads no environment, so the program says it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GitSetup {
+    /// The git to start.
+    pub program: PathBuf,
+    /// Whether the files of a plain checkout may answer in place of git: where its git dir is,
+    /// its branches and the current one. Not when the environment sends git elsewhere.
+    pub read_files: bool,
+}
+
+static SETUP: OnceLock<GitSetup> = OnceLock::new();
+
+/// Says once, before the first use, how this process uses git; whether it was the first to say
+/// so. Without it git is `git`, and it is asked everything.
+pub fn set_up_git(setup: GitSetup) -> bool {
+    SETUP.set(setup).is_ok()
+}
+
 /// A git checkout, seen from the folder of lorebook.toml.
 #[derive(Debug, Clone)]
 pub struct Git {
@@ -37,14 +57,33 @@ impl Git {
     /// The git checkout around a folder; `None` outside git.
     pub fn open(dir: &Path) -> Option<Git> {
         let g = Git { dir: dir.to_path_buf() };
+        if g.layout().is_some() {
+            return Some(g);
+        }
         g.run(&["rev-parse", "--is-inside-work-tree"])
             .ok()
             .filter(|s| s.trim() == "true")?;
         Some(g)
     }
 
+    fn layout(&self) -> Option<Layout> {
+        SETUP
+            .get()
+            .filter(|s| s.read_files)
+            .and_then(|_| Layout::find(&self.dir))
+    }
+
+    /// The git dir of this worktree; `None` outside git.
+    pub fn git_dir(&self) -> Option<PathBuf> {
+        if let Some(l) = self.layout() {
+            return Some(l.git_dir);
+        }
+        let out = self.run(&["rev-parse", "--absolute-git-dir"]).ok()?;
+        Some(PathBuf::from(out.trim_end_matches(['\n', '\r'])))
+    }
+
     fn command(&self) -> Command {
-        let mut c = Command::new("git");
+        let mut c = Command::new(SETUP.get().map_or(Path::new("git"), |s| &s.program));
         c.current_dir(&self.dir)
             .env("GIT_OPTIONAL_LOCKS", "0")
             .args(["-c", "core.quotepath=false"]);
@@ -70,11 +109,17 @@ impl Git {
     }
 
     pub fn toplevel(&self) -> Result<PathBuf> {
+        if let Some(l) = self.layout() {
+            return Ok(l.top);
+        }
         Ok(PathBuf::from(self.run(&["rev-parse", "--show-toplevel"])?.trim()))
     }
 
     /// The current branch; `None` when HEAD is detached.
     pub fn branch(&self) -> Option<String> {
+        if let Some(said) = self.layout().and_then(|l| l.branch()) {
+            return said;
+        }
         self.run(&["symbolic-ref", "--quiet", "--short", "HEAD"])
             .ok()
             .map(|s| s.trim().to_string())
@@ -83,25 +128,31 @@ impl Git {
     /// The main line: the configured one, origin/main in a spruce repository, origin's
     /// HEAD, else the first of origin/main, main, origin/master, master that exists.
     pub fn main_ref(&self, configured: Option<&str>) -> Option<String> {
+        let layout = self.layout();
         if let Some(c) = configured {
-            return self.has(c).then(|| c.to_string());
+            // It can also be a tag or a commit.
+            let there = layout.is_some_and(|l| l.has_branch(c)) || self.has(c);
+            return there.then(|| c.to_string());
         }
-        let spruce = self
-            .toplevel()
-            .map(|t| t.join(".spruce/config.toml").exists())
-            .unwrap_or(false);
-        if spruce && self.has("origin/main") {
+        let has = |r: &str| layout.as_ref().map_or_else(|| self.has(r), |l| l.has_branch(r));
+        let top = layout.as_ref().map_or_else(|| self.toplevel(), |l| Ok(l.top.clone()));
+        let spruce = top.is_ok_and(|t| t.join(".spruce/config.toml").exists());
+        if spruce && has("origin/main") {
             return Some("origin/main".into());
         }
-        if let Ok(h) = self.run(&["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]) {
-            let h = h.trim().to_string();
-            if self.has(&h) {
-                return Some(h);
-            }
+        let head = match &layout {
+            Some(l) => l.origin_head(),
+            None => self
+                .run(&["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"])
+                .ok()
+                .map(|h| h.trim().to_string()),
+        };
+        if let Some(h) = head.filter(|h| has(h)) {
+            return Some(h);
         }
         ["origin/main", "main", "origin/master", "master"]
             .into_iter()
-            .find(|r| self.has(r))
+            .find(|r| has(r))
             .map(String::from)
     }
 
@@ -262,6 +313,8 @@ pub struct Checkout {
     /// The commits where a shallow clone ends.
     pub(crate) shallow: BTreeSet<String>,
     calls: AtomicUsize,
+    /// See [`Checkout::as_seen`].
+    pub(crate) as_seen: bool,
 }
 
 /// The files of a checkout now.
@@ -285,9 +338,13 @@ pub(crate) struct Raw {
 }
 
 /// What changed in the checkout: its commit, and files added or removed since.
-pub(crate) struct Changes {
-    pub mark: String,
+#[derive(Debug)]
+pub struct Changes {
+    pub(crate) mark: String,
     removed: BTreeSet<String>,
+    /// Every file that is not as in HEAD, relative to the project: first those git knows, then
+    /// new ones. Empty outside git.
+    pub touched: Vec<String>,
 }
 
 /// More sources times targets than this squared, and git does not compare contents.
@@ -314,8 +371,19 @@ impl Checkout {
             prefix: String::new(),
             shallow: BTreeSet::new(),
             calls: AtomicUsize::new(0),
+            as_seen: false,
         };
         let git = Git { dir: dir.to_path_buf() };
+        let shallow = |common: &Path| -> BTreeSet<String> {
+            let text = std::fs::read_to_string(common.join("shallow")).unwrap_or_default();
+            text.lines().map(String::from).collect()
+        };
+        if let Some(l) = git.layout() {
+            c.shallow = shallow(&l.common);
+            c.prefix = l.prefix;
+            c.git = Some(git);
+            return c;
+        }
         c.calls.fetch_add(1, Ordering::Relaxed);
         let Ok(out) = git.run(&[
             "rev-parse",
@@ -331,13 +399,19 @@ impl Checkout {
             return c;
         }
         c.prefix = lines.next().unwrap_or("").to_string();
-        if let Some(common) = lines.next()
-            && let Ok(t) = std::fs::read_to_string(Path::new(common).join("shallow"))
-        {
-            c.shallow = t.lines().map(String::from).collect();
+        if let Some(common) = lines.next() {
+            c.shallow = shallow(Path::new(common));
         }
         c.git = Some(git);
         c
+    }
+
+    /// The same checkout for somebody who cannot wait for git: links are as the last
+    /// [`Store::refresh_links`](crate::Store::refresh_links) left them, and new ones as they are
+    /// written. A file that was renamed since then is not followed.
+    pub fn as_seen(mut self) -> Checkout {
+        self.as_seen = true;
+        self
     }
 
     pub fn in_git(&self) -> bool {
@@ -410,11 +484,12 @@ impl Checkout {
     }
 
     /// The commit of the checkout and what was added or removed since, in one git call.
-    /// Files changed in place do not count: they move no link.
-    pub(crate) fn changes(&self) -> Result<Changes> {
+    /// Files changed in place move no link; they are only in [`Changes::touched`].
+    pub fn changes(&self) -> Result<Changes> {
         let mut c = Changes {
             mark: format!("{}\n{:?}\n", self.export.as_deref().unwrap_or(""), self.shallow),
             removed: BTreeSet::new(),
+            touched: Vec::new(),
         };
         if self.git.is_none() {
             for f in self.walk()? {
@@ -455,6 +530,7 @@ impl Checkout {
             else {
                 continue;
             };
+            c.touched.push(path.to_string());
             if fields != 9 || xy.contains(['A', 'D']) {
                 c.mark += &format!("{} {path}\n", if fields == 2 { "?" } else { xy });
             }

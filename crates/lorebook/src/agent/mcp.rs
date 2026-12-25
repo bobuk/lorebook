@@ -17,7 +17,7 @@ use lorebook_core::{
 use serde_json::{Map, Value, json};
 
 use crate::cmd;
-use crate::ctx::{Ctx, included, locate, missing_notes, open, repo_relative, start, with_includes};
+use crate::ctx::{Ctx, in_project, included, locate, missing_notes, open, start, with_includes};
 use crate::fail::{self, Fail};
 use crate::out::hit_list;
 
@@ -315,7 +315,7 @@ fn call(dir: Option<&Path>, name: &str, tool: &Value, mut a: Args, notes: &mut V
             let outside = |p: &String| Fail::new(2, format!("{p} is outside {}", c.repo.display()));
             let paths = paths
                 .iter()
-                .map(|p| repo_relative(&c.repo, &cwd, Path::new(p)).ok_or_else(|| outside(p)))
+                .map(|p| in_project(&c.repo, &cwd, Path::new(p)).ok_or_else(|| outside(p)))
                 .collect::<std::result::Result<_, _>>()?;
             let ask = Ask {
                 paths,
@@ -330,7 +330,7 @@ fn call(dir: Option<&Path>, name: &str, tool: &Value, mut a: Args, notes: &mut V
                 .iter()
                 .filter_map(|v| Some((v.name.as_deref()?, &v.store)))
                 .collect();
-            let folder = repo_relative(&c.repo, &cwd, Path::new(".")).unwrap_or_default();
+            let folder = in_project(&c.repo, &cwd, Path::new(".")).unwrap_or_default();
             let co = Checkout::open(&c.repo, &c.cfg);
             let ctx = c.store.context_from(&ask, &others, Some(&co), &folder)?;
             Ok((json!(ctx), ctx.render()))

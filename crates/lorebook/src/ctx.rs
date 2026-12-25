@@ -1,11 +1,10 @@
 //! Where the memory is: lorebook.toml found by walking up (decision 26), the export root,
 //! and the store file.
 
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::{Component, Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
-use lorebook_core::{Config, Reader, Store, Volume};
+use lorebook_core::{Config, Git, GitSetup, Reader, Store, Volume};
 use sha2::{Digest, Sha256};
 
 pub const CONFIG: &str = "lorebook.toml";
@@ -36,18 +35,59 @@ pub fn find(from: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
+/// Says how this process uses git, from its environment.
+pub fn set_up_git() {
+    // What sends git to another repository or changes how it looks for one.
+    const ELSEWHERE: [&str; 6] = [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_COMMON_DIR",
+        "GIT_NAMESPACE",
+        "GIT_CEILING_DIRECTORIES",
+        "GIT_CONFIG_COUNT",
+    ];
+    lorebook_core::set_up_git(GitSetup {
+        program: git_program(),
+        read_files: ELSEWHERE.iter().all(|v| std::env::var_os(v).is_none()),
+    });
+}
+
+/// The git to start: the first in PATH. On macOS /usr/bin/git is no git: it looks for the
+/// developer tools each time, which takes from 30 ms to a second, and starts the git there. When
+/// it is the first, that git is taken at once.
+fn git_program() -> PathBuf {
+    #[cfg(target_os = "macos")]
+    {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let first = std::env::split_paths(&path)
+            .map(|d| d.join("git"))
+            .find(|g| g.is_file());
+        if first.as_deref() == Some(Path::new("/usr/bin/git")) {
+            // The order of xcode-select(1).
+            let tools: Vec<PathBuf> = match std::env::var_os("DEVELOPER_DIR").filter(|d| !d.is_empty()) {
+                Some(d) => vec![PathBuf::from(&d), Path::new(&d).join("Contents/Developer")],
+                None if Path::new("/var/db/xcode_select_link").exists() => vec!["/var/db/xcode_select_link".into()],
+                None => vec![
+                    "/Applications/Xcode.app/Contents/Developer".into(),
+                    "/Library/Developer/CommandLineTools".into(),
+                ],
+            };
+            if let Some(g) = tools.iter().map(|d| d.join("usr/bin/git")).find(|g| g.is_file()) {
+                return g;
+            }
+        }
+    }
+    "git".into()
+}
+
 /// The store of a memory. In a git checkout it lives in the git dir of the worktree (until
 /// branches are carriers, stage 3 of the roadmap); outside git in the user's data folder.
 pub fn store_path(repo: &Path) -> Result<PathBuf> {
-    let out = Command::new("git")
-        .args(["rev-parse", "--absolute-git-dir"])
-        .current_dir(repo)
-        .output();
-    if let Ok(out) = out
-        && out.status.success()
-    {
-        let dir = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        return Ok(PathBuf::from(dir).join("lorebook").join("store.db"));
+    let git = Git {
+        dir: repo.to_path_buf(),
+    };
+    if let Some(dir) = git.git_dir() {
+        return Ok(dir.join("lorebook").join("store.db"));
     }
     let data = dirs::data_dir().context("no data folder for the store")?;
     let id = hex::encode(&Sha256::digest(repo.to_string_lossy().as_bytes())[..8]);
@@ -90,8 +130,7 @@ pub fn open(dir: Option<&Path>) -> Result<Ctx> {
 
 /// A path given on the command line, relative to the folder of lorebook.toml, with `.`
 /// and `..` resolved by their names (the file need not exist yet).
-pub fn repo_relative(repo: &Path, cwd: &Path, p: &Path) -> Option<String> {
-    use std::path::Component;
+fn repo_relative(repo: &Path, cwd: &Path, p: &Path) -> Option<String> {
     let abs = if p.is_absolute() { p.to_path_buf() } else { cwd.join(p) };
     let mut parts: Vec<std::ffi::OsString> = Vec::new();
     for c in abs.components() {
@@ -111,6 +150,32 @@ pub fn repo_relative(repo: &Path, cwd: &Path, p: &Path) -> Option<String> {
     norm.strip_prefix(&repo_parts)
         .ok()
         .map(|r| r.to_string_lossy().replace('\\', "/"))
+}
+
+/// A path without its links, also when its last parts are not there yet.
+fn resolved(p: &Path) -> PathBuf {
+    for a in p.ancestors() {
+        if let Ok(real) = a.canonicalize() {
+            return match p.strip_prefix(a) {
+                Ok(rest) if rest.as_os_str().is_empty() => real,
+                Ok(rest) => real.join(rest),
+                Err(_) => real,
+            };
+        }
+    }
+    p.to_path_buf()
+}
+
+/// A path somebody gave, as the memory names it: relative to the folder of lorebook.toml,
+/// empty for that folder; `None` outside the project. It is taken by its names first; when they
+/// lead outside, also by where its links lead, since a client may name the project through
+/// another path than the one it was started in (/tmp and /private/tmp on macOS).
+pub fn in_project(repo: &Path, cwd: &Path, p: &Path) -> Option<String> {
+    repo_relative(repo, cwd, p).or_else(|| {
+        let real = resolved(&cwd.join(p));
+        let plain = !real.components().any(|c| c == Component::ParentDir);
+        repo_relative(&resolved(repo), cwd, &real).filter(|_| plain)
+    })
 }
 
 /// The memories this one includes (decision 27), synced, and the names of those that are not
@@ -177,4 +242,31 @@ pub fn with_includes(c: Ctx, included: Vec<Volume>) -> Reader {
         dir: c.repo,
     };
     Reader::new(this, included)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_is_in_the_project_by_its_names_or_by_its_links() {
+        let t = tempfile::tempdir().unwrap();
+        let real = t.path().canonicalize().unwrap().join("real");
+        let link = t.path().join("link");
+        std::fs::create_dir_all(real.join("src")).unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        std::os::unix::fs::symlink(t.path(), real.join("out")).unwrap();
+        let of = |repo: &Path, p: &Path| in_project(repo, repo, p);
+        for (repo, other) in [(&real, &link), (&link, &real)] {
+            for name in ["src/a.rs", "src", "new/folder/a.rs", ""] {
+                assert_eq!(of(repo, &other.join(name)).as_deref(), Some(name));
+                assert_eq!(of(repo, Path::new(name)).as_deref(), Some(name));
+            }
+            // A link in the project is a name in the project, wherever it leads.
+            assert_eq!(of(repo, Path::new("out/x")).as_deref(), Some("out/x"));
+            assert_eq!(of(repo, Path::new("../x")), None);
+            assert_eq!(of(repo, &other.join("../x")), None);
+            assert_eq!(of(repo, &t.path().join("realm/x")), None);
+        }
+    }
 }

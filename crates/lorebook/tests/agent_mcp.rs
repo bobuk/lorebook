@@ -228,6 +228,18 @@ fn a_session_starts_names_its_tools_and_ends_with_its_input() {
         let children = std::fs::read_to_string(of.join(format!("task/{}/children", s.child.id())));
         assert_eq!(children.unwrap_or_default(), "");
     }
+    #[cfg(target_os = "macos")]
+    {
+        let id = s.child.id().to_string();
+        // Each lists what there is and says nothing when there is none.
+        for (program, args) in [
+            ("/usr/sbin/lsof", vec!["-nP", "-a", "-i", "-p", &id]),
+            ("/usr/bin/pgrep", vec!["-P", &id]),
+        ] {
+            let said = Command::new(program).args(args).output().unwrap();
+            assert_eq!(String::from_utf8_lossy(&said.stdout), "", "{program}");
+        }
+    }
     let (out, err, took) = s.end();
     assert_eq!((out.as_str(), err.as_str()), ("", ""));
     assert!(took < Duration::from_secs(5), "{took:?}");
@@ -302,6 +314,24 @@ fn reading_says_what_the_commands_say() {
         json!({ "paths": [p.join("src/seats/hold.rs")], "query": "pay" }),
     );
     assert_eq!(whole, value, "an absolute path");
+    #[cfg(unix)]
+    {
+        // Through a link, as /tmp is one on macOS: the project and the file by either name.
+        let away = tempfile::tempdir().unwrap();
+        let link = away.path().join("link");
+        std::os::unix::fs::symlink(p, &link).unwrap();
+        let by_link = json!({ "paths": [link.join("src/seats/hold.rs")], "query": "pay" });
+        assert_eq!(s.good("context", by_link.clone()).1, value);
+        let mut other = Server::with(away.path(), &["-C", "link", "mcp"]);
+        for paths in [
+            by_link,
+            json!({ "paths": [p.canonicalize().unwrap().join("src/seats/hold.rs")], "query": "pay" }),
+        ] {
+            let (text, _) = other.good("context", paths);
+            assert!(text.contains("Ten minutes are enough to pay."), "{text}");
+        }
+        s.bad("context", json!({ "paths": [away.path().join("elsewhere.rs")] }), 2);
+    }
 
     let (text, value) = s.good("search", json!({ "query": "ten minutes", "limit": 1 }));
     assert_eq!(value["hits"][0]["key"], "d-0001");

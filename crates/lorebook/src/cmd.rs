@@ -11,7 +11,7 @@ use lorebook_core::{
 };
 use serde_json::json;
 
-use crate::ctx::{CONFIG, Ctx, find, includes, open, reader, repo_relative, start};
+use crate::ctx::{CONFIG, Ctx, find, in_project, includes, open, reader, start};
 use crate::diagnostics::{audit_json, audit_text, cue_counts, written_json, written_text};
 use crate::fail::{Fail, WARNED};
 use crate::git_cmd;
@@ -291,7 +291,7 @@ pub fn run(cli: Cli) -> Result<()> {
             let cwd = start(dir)?;
             let mut rel = Vec::new();
             for p in &paths {
-                let r = repo_relative(&c.repo, &cwd, p)
+                let r = in_project(&c.repo, &cwd, p)
                     .ok_or_else(|| Fail::new(2, format!("{} is outside {}", p.display(), c.repo.display())))?;
                 rel.push(r);
             }
@@ -299,7 +299,7 @@ pub fn run(cli: Cli) -> Result<()> {
             let others: Vec<(&str, &Store)> = inc.iter().map(|(n, s)| (n.as_str(), s)).collect();
             let co = Checkout::open(&c.repo, &c.cfg);
             // The commands in the answer are for the folder this one runs in.
-            let folder = repo_relative(&c.repo, &cwd, Path::new(".")).unwrap_or_default();
+            let folder = in_project(&c.repo, &cwd, Path::new(".")).unwrap_or_default();
             let ctx = c.store.context_from(
                 &Ask {
                     paths: rel,

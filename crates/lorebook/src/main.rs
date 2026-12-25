@@ -478,6 +478,7 @@ pub struct EditArgs {
 
 fn main() {
     let cli = Cli::parse();
+    ctx::set_up_git();
     let json = cli.json;
     if let Err(e) = cmd::run(cli) {
         let code = fail::code(&e);

@@ -11,6 +11,18 @@
   before the first edit in an area, Cursor at the start. That first edit is refused once, with the memory as the reason,
   so that the model reads it before the change. A text has at most 2000 tokens and comes once in a session; a hook ends
   within 200 ms and says nothing when it fails. In a project with `owner = "cm"` hooks are silent.
+- Hooks keep their 200 ms on macOS. They find the checkout, its branch and main without git, ask git the rest beside the
+  work and answer also when it is slow: links then lead where any command last saw them. The clock no longer waits on
+  timers that macOS puts off by up to 150 ms for background work, and sessions that ask at the same moment do not wait
+  for each other on such timers. The time counts from the start of the process on macOS. No answer is given after 110 ms
+  (before: 155).
+- lb starts the git of the selected developer tools directly when /usr/bin/git is the first in PATH on macOS: Apple's
+  /usr/bin/git looks for it anew each time.
+- `lb context`, `lb refs` and the MCP tool `context` take an absolute path that leads to the project through a link, as
+  /tmp does on macOS.
+- lorebook-core: `set_up_git` with `GitSetup` says which git to start and whether files of a plain checkout may answer in
+  its place, `Git::git_dir`, `Checkout::as_seen`, `Checkout::changes` and `Store::refresh_links_from`. Without `set_up_git`
+  everything is as before.
 - `lb mcp` offers `context`, `search`, `show`, `add` and `edit` to an MCP client for the time of its session. Install adds
   it for Codex and Cursor.
 - `lb agent uninstall` takes back what install added, with `--agent` and `--dry-run`. Both change all files or none, leave

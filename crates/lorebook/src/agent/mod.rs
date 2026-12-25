@@ -2,6 +2,7 @@
 //! hooks that bring memory by themselves ([`hooks`]), the MCP server ([`mcp`]), and the tasks lb
 //! prints for an agent (import of existing documents, cleaning). lb calls no model.
 
+mod clock;
 mod current;
 mod hooks;
 mod install;

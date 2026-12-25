@@ -1493,3 +1493,42 @@ fn index_scale_and_query_cost() {
         println!("{l}");
     }
 }
+
+#[test]
+fn links_as_seen_need_no_git_and_do_not_follow_a_new_move() {
+    let mut r = Repo::new();
+    r.files(&["a.txt", "b.txt", "src/c.txt"]);
+    r.add(new("", "One", "One is kept.", &["a.txt"]));
+    r.commit("one");
+    r.mv("a.txt", "a2.txt");
+    r.commit("moved");
+    let of = |r: &Repo, co: &Checkout, path: &str| -> Vec<String> {
+        let ask = Ask {
+            paths: vec![path.into()],
+            ..Ask::default()
+        };
+        // Nothing linked is an error there.
+        let c = r.store.context_from(&ask, &[], Some(co), "");
+        c.map_or_else(|_| Vec::new(), |c| c.pieces.into_iter().map(|p| p.key).collect())
+    };
+    let seen = r.co().as_seen();
+    let calls = seen.git_calls();
+    // Nobody looked yet: a link has the name that is written.
+    assert!(of(&r, &seen, "a2.txt").is_empty());
+    assert_eq!(of(&r, &r.co(), "a2.txt"), ["d-0001"]);
+    assert_eq!(of(&r, &seen, "a2.txt"), ["d-0001"]);
+    r.add(new("", "Two", "Two is kept.", &["b.txt"]));
+    assert_eq!(of(&r, &seen, "b.txt"), ["d-0002"]);
+    assert_eq!(seen.git_calls(), calls);
+
+    // One look gives the changed files and is enough for the links.
+    r.commit("two");
+    r.write("src/c.txt", "changed\n");
+    r.write("src/new file.txt", "new\n");
+    r.mv("b.txt", "b2.txt");
+    let co = r.co();
+    let now = co.changes().unwrap();
+    assert_eq!(now.touched, ["b.txt", "b2.txt", "src/c.txt", "src/new file.txt"]);
+    r.store.refresh_links_from(&co, &now).unwrap();
+    assert_eq!(of(&r, &seen, "a2.txt"), ["d-0001"]);
+}

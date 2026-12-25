@@ -7,10 +7,11 @@
 //! need the clients on this machine, so they are ignored:
 //! `cargo test -p lorebook --test agent_hooks -- --ignored --nocapture --test-threads=1`.
 
+use std::fs::File;
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Child, Command, Output, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -53,6 +54,24 @@ impl Client {
 fn path_with_lb() -> String {
     let dir = Path::new(env!("CARGO_BIN_EXE_lb")).parent().unwrap();
     format!("{}:{}", dir.display(), std::env::var("PATH").unwrap())
+}
+
+/// The lock of the tests that run hooks, those of agent_deadline.rs too, also when every test is
+/// a process of its own. A hook has 200 ms: `alone` it does not share them with the setup of the
+/// other tests.
+fn quiet(alone: bool) -> File {
+    let f = File::create(Path::new(env!("CARGO_TARGET_TMPDIR")).join("hooks.lock")).unwrap();
+    if alone { f.lock() } else { f.lock_shared() }.unwrap();
+    f
+}
+
+/// Starts one process at a time. macOS makes a pipe and only then closes it for other programs,
+/// so a process that starts in between, from another thread, holds it too: a hook then looks as
+/// slow as whoever got its pipe.
+fn launch(c: &mut Command) -> Child {
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    c.spawn().unwrap()
 }
 
 /// A ferry line: every name in it is invented.
@@ -105,12 +124,12 @@ impl Project {
     }
 
     fn git(&self, args: &[&str]) {
-        let s = Command::new("git")
-            .args(["-c", "user.name=Ann", "-c", "user.email=ann@example.com"])
+        let _shared = quiet(false);
+        let mut c = Command::new("git");
+        c.args(["-c", "user.name=Ann", "-c", "user.email=ann@example.com"])
             .args(args)
-            .current_dir(self.path())
-            .status();
-        assert!(s.unwrap().success());
+            .current_dir(self.path());
+        assert!(launch(&mut c).wait().unwrap().success());
     }
 
     fn commit(&self) {
@@ -119,13 +138,11 @@ impl Project {
     }
 
     fn ok(&self, args: &[&str]) -> String {
+        let _shared = quiet(false);
         let mut c = Command::new(env!("CARGO_BIN_EXE_lb"));
-        let out = c
-            .args(args)
-            .current_dir(self.path())
-            .env("HOME", self.home.path())
-            .output()
-            .unwrap();
+        c.args(args).current_dir(self.path()).env("HOME", self.home.path());
+        c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        let out = launch(&mut c).wait_with_output().unwrap();
         assert!(
             out.status.success(),
             "lb {args:?}: {}",
@@ -158,32 +175,39 @@ impl Project {
         }
     }
 
-    /// Runs a command of a hook in a shell, as every client does. A run that came to its
-    /// deadline on a busy machine says nothing; the same event is then given again, after the
-    /// claim of that run is over.
+    /// Runs a command of a hook in a shell, as every client does. A run that came to a deadline
+    /// on a busy machine, its own or that of its git, says nothing and takes 80 ms or more; the
+    /// same event is then given again, after the claim of that run is over. Silence each time is
+    /// the answer: a test that waits for memory fails on it.
     fn shell(&self, command: &str, event: &Value) -> Output {
-        for _ in 0..12 {
-            let begin = Instant::now();
-            let mut child = Command::new("sh")
-                .args(["-c", command])
+        self.shell_with(command, event, || Some(quiet(true)))
+    }
+
+    fn shell_with(&self, command: &str, event: &Value, lock: impl Fn() -> Option<File>) -> Output {
+        const TRIES: usize = 8;
+        for n in 1.. {
+            let held = lock();
+            let mut c = Command::new("sh");
+            c.args(["-c", command])
                 .current_dir(self.path())
                 .env("PATH", path_with_lb())
                 .env("HOME", self.home.path())
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()
-                .unwrap();
+                .stderr(Stdio::piped());
+            let begin = Instant::now();
+            let mut child = launch(&mut c);
             // A run that needs no event may be over before it is written.
             child.stdin.take().unwrap().write_all(event.to_string().as_bytes()).ok();
             let out = child.wait_with_output().unwrap();
             let said = out.stdout.iter().filter(|b| !b.is_ascii_whitespace()).count() > 2;
-            if said || begin.elapsed() < Duration::from_millis(145) {
+            if said || begin.elapsed() < Duration::from_millis(80) || n == TRIES {
                 return out;
             }
+            drop(held);
             std::thread::sleep(Duration::from_millis(1100));
         }
-        panic!("this machine is too busy: every run came to its deadline");
+        unreachable!()
     }
 }
 
@@ -452,6 +476,37 @@ fn nothing_is_said_without_a_reason() {
 }
 
 #[test]
+fn a_file_that_moved_keeps_its_decisions_also_without_git() {
+    let p = Project::with(Claude);
+    let text = "Notes are kept for a year.";
+    p.ok(&["add", "--title", "Keep notes", "--text", text, "--ref", "notes.txt"]);
+    p.commit();
+    p.git(&["mv", "notes.txt", "list.txt"]);
+    p.commit();
+    // Any command that asks for a file looks where the links went.
+    p.ok(&["context", "list.txt"]);
+    let mut s = p.session(Claude, "one");
+    assert!(!s.change(&["list.txt"]));
+    assert!(s.read()[0].contains(text), "{:?}", s.model);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        // The hook has the same when git does not answer.
+        let bin = tempfile::tempdir().unwrap();
+        let git = bin.path().join("git");
+        std::fs::write(&git, "#!/bin/sh\nexit 1\n").unwrap();
+        std::fs::set_permissions(&git, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let s = p.session(Claude, "two");
+        let command = &s.commands("PreToolUse", Some("Write"))[0];
+        let mut e = s.base("PreToolUse");
+        e["tool_name"] = "Write".into();
+        e["tool_input"] = json!({ "file_path": p.path().join("list.txt"), "content": "" });
+        let out = p.shell(&format!("PATH='{}':\"$PATH\"; {command}", bin.path().display()), &e);
+        assert!(says(&String::from_utf8_lossy(&out.stdout), &[text]), "{out:?}");
+    }
+}
+
+#[test]
 fn a_change_of_the_memory_is_told_and_the_rest_is_not_repeated() {
     let p = Project::with(Claude);
     let mut s = p.session(Claude, "one");
@@ -506,8 +561,10 @@ fn events_at_once_bring_the_memory_once() {
     let mut e = s.base("PreToolUse");
     e["tool_name"] = "Edit".into();
     e["tool_input"] = json!({ "file_path": p.path().join("src/seats/hold.rs"), "old_string": "a", "new_string": "b" });
+    let _alone = quiet(true);
     let given: usize = std::thread::scope(|t| {
-        let runs: Vec<_> = (0..6).map(|_| t.spawn(|| p.shell(command, &e))).collect();
+        let one = || p.shell_with(command, &e, || None);
+        let runs: Vec<_> = (0..6).map(|_| t.spawn(one)).collect();
         let all = runs.into_iter().map(|r| r.join().unwrap());
         all.filter(|o| !o.stdout.is_empty()).count()
     });
@@ -521,13 +578,9 @@ fn a_text_nobody_took_comes_again() {
     let mut e = s.base("PreToolUse");
     e["tool_name"] = "Write".into();
     e["tool_input"] = json!({ "file_path": p.path().join("src/seats/hold.rs"), "content": "" });
-    let mut child = Command::new(env!("CARGO_BIN_EXE_lb"))
-        .args(["agent", "hook", "claude"])
-        .current_dir(p.path())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
+    let mut c = Command::new(env!("CARGO_BIN_EXE_lb"));
+    c.args(["agent", "hook", "claude"]).current_dir(p.path());
+    let mut child = launch(c.stdin(Stdio::piped()).stdout(Stdio::piped()));
     drop(child.stdout.take());
     child.stdin.take().unwrap().write_all(e.to_string().as_bytes()).unwrap();
     child.wait().unwrap();
@@ -561,14 +614,10 @@ fn whatever_comes_in_the_agent_goes_on() {
     let p = Project::with(Claude);
     let s = p.session(Claude, "one");
     let run = |client: &str, input: &str| {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_lb"))
-            .args(["agent", "hook", client])
-            .current_dir(p.path())
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
+        let mut c = Command::new(env!("CARGO_BIN_EXE_lb"));
+        c.args(["agent", "hook", client]).current_dir(p.path());
+        c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        let mut child = launch(&mut c);
         child.stdin.take().unwrap().write_all(input.as_bytes()).ok();
         let out = child.wait_with_output().unwrap();
         assert_eq!(out.status.code(), Some(0), "{input}");
@@ -626,8 +675,9 @@ fn a_missing_or_old_lb_stops_no_edit() {
         c.args(["-c", command])
             .env("PATH", bin.path())
             .stdin(Stdio::null())
-            .output()
-            .unwrap()
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        launch(&mut c).wait_with_output().unwrap()
     };
     let missing = run();
     assert!(missing.status.success() && missing.stdout.is_empty() && missing.stderr.is_empty());

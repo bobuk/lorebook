@@ -9,7 +9,7 @@ use lorebook_core::{
 use serde_json::json;
 
 use crate::cmd::{export, read_input, today, writable};
-use crate::ctx::{CONFIG, Ctx, includes, open, repo_relative, start};
+use crate::ctx::{CONFIG, Ctx, in_project, includes, open, start};
 use crate::fail::Fail;
 use crate::out::Out;
 use crate::{RefsCmd, Who};
@@ -30,7 +30,7 @@ pub fn run(o: &Out, dir: Option<&Path>, cmd: RefsCmd) -> Result<()> {
 
 fn links_for(o: &Out, dir: Option<&Path>, path: &Path, all: bool) -> Result<()> {
     let c = open(dir)?;
-    let rel = repo_relative(&c.repo, &start(dir)?, path)
+    let rel = in_project(&c.repo, &start(dir)?, path)
         .ok_or_else(|| Fail::new(2, format!("{} is outside {}", path.display(), c.repo.display())))?;
     let found = c.store.refs_for(&Checkout::open(&c.repo, &c.cfg), &rel, all)?;
     let mut s = String::new();

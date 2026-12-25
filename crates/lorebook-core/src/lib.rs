@@ -51,6 +51,7 @@ mod document_import;
 mod error;
 mod export;
 mod git;
+mod gitdir;
 mod head;
 mod history;
 mod host;
@@ -103,7 +104,7 @@ pub use error::{Error, Result};
 pub use export::{
     File, Finding, Loaded, Severity, adopt, area_path, check, check_in, hash, parse, read_files, record_path,
 };
-pub use git::{Checkout, Commit, Git, blob_id};
+pub use git::{Changes, Checkout, Commit, Git, GitSetup, blob_id, set_up_git};
 pub use head::{read_area, read_record, write_area, write_record};
 pub use history::{Drift, LinkState, RenameStep, Stale, StaleLink, Step, history, stale};
 pub use import::{Imported, break_cycles, cm_files, complete_replaces, import_cm};

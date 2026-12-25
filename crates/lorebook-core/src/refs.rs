@@ -311,14 +311,21 @@ impl Store {
     /// git call), else a fixed number of git calls, however many records there are. Refs,
     /// paths and the export stay as they are.
     pub fn refresh_links(&self, co: &Checkout) -> Result<()> {
-        let changes = co.changes()?;
-        if self.fresh(&changes)? {
+        if co.as_seen {
+            return Ok(());
+        }
+        self.refresh_links_from(co, &co.changes()?)
+    }
+
+    /// [`Store::refresh_links`] for somebody who has the changes of the checkout already.
+    pub fn refresh_links_from(&self, co: &Checkout, changes: &Changes) -> Result<()> {
+        if self.fresh(changes)? {
             return Ok(());
         }
         // Git is read before the write lock is taken: the first time can be long.
-        let world = World::read(co, &changes, &self.kept(co)?)?;
+        let world = World::read(co, changes, &self.kept(co)?)?;
         let tx = self.write()?;
-        Self::settle(&tx, &world, &changes)?;
+        Self::settle(&tx, &world, changes)?;
         tx.commit()?;
         Ok(())
     }

@@ -3,15 +3,16 @@
 //! The rules: the whole run stays under 200 ms, nothing but the answer is ever printed, and
 //! whatever goes wrong the agent goes on as if there were no hook. A thread does the work and
 //! the main one only watches the clock, so nothing the work waits for can hold the agent:
-//! stdin, git, a lock or a slow disk.
+//! stdin, a lock or a slow disk. Git is asked beside the work ([`Looking`]) and waited for only a
+//! part of the time.
 //!
 //! What a hook adds to an *allowed* edit reaches the model after the change (seen with Claude
 //! Code 2.1.354 and Codex 0.171.0; Gemini CLI 0.74.1 drops it). So an edit that has unread
 //! memory is refused once with that memory as the reason, and the agent makes it again.
 
 use std::io::{Read as _, Write as _};
-use std::path::{Component, Path, PathBuf};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
@@ -19,7 +20,8 @@ use lorebook_core::{Ask, Checkout, Config, Deliveries, Git, Occasion, Scope, Sto
 use serde_json::{Value, json};
 
 use super::Client;
-use crate::ctx::{Place, included, locate, repo_relative, store_path};
+use super::clock::{Receiver, Sender, age, channel};
+use crate::ctx::{Place, in_project, included, locate, store_path};
 
 /// Tokens of a whole message, with its lead.
 pub const HOOK_BUDGET: usize = 2000;
@@ -28,9 +30,19 @@ const MAX_BYTES: usize = 9800;
 /// What a run may take, as the agent sees it.
 pub const DEADLINE_MS: u64 = 200;
 /// After this no answer is given, and after the second the run ends whatever is left to do. The
-/// rest of [`DEADLINE_MS`] is for the start and the end of the process.
-const ANSWER: Duration = Duration::from_millis(DEADLINE_MS - 45);
-const END: Duration = Duration::from_millis(DEADLINE_MS - 25);
+/// rest of [`DEADLINE_MS`] is for the start and the end of the process and for a clock that is
+/// late: on a busy Mac each takes 10 to 30 ms.
+const ANSWER: Duration = Duration::from_millis(DEADLINE_MS - 90);
+const END: Duration = Duration::from_millis(DEADLINE_MS - 70);
+/// The most of the start of the process that counts. A wrapper that becomes lb gives it its own
+/// age; without a limit such an lb would never have time for an answer.
+const START: Duration = Duration::from_millis(DEADLINE_MS - 150);
+/// How long the choice waits for git to say what moved. When nothing did, the links are right
+/// without it; after a move they are as any command last saw them.
+const LINKS: Duration = Duration::from_millis(DEADLINE_MS - 160);
+/// How long a start waits for git to say what the work is: without it there is little to choose
+/// by. The choice itself takes 10 to 20 ms.
+const SIGNALS: Duration = Duration::from_millis(DEADLINE_MS - 115);
 /// A claim outlives the run that made it, and not much more.
 const HOLD_MS: i64 = 1000;
 /// Sessions this old are over.
@@ -142,58 +154,77 @@ fn answer(client: Client, moment: &Moment, text: &str) -> Value {
     }
 }
 
-/// A path without its links, also when its last parts are not there yet.
-fn resolved(p: &Path) -> PathBuf {
-    for a in p.ancestors() {
-        if let Ok(real) = a.canonicalize() {
-            return match p.strip_prefix(a) {
-                Ok(rest) if rest.as_os_str().is_empty() => real,
-                Ok(rest) => real.join(rest),
-                Err(_) => real,
-            };
-        }
-    }
-    p.to_path_buf()
+/// What git says about the checkout, as far as it said it in time.
+#[derive(Default)]
+struct Look {
+    /// Files that are not as in the last commit.
+    changed: Vec<String>,
+    /// Files that the branch changed since it left main.
+    landed: Vec<String>,
 }
 
-/// A file as the memory names it; `None` outside the project.
-fn in_project(repo: &Path, cwd: &Path, file: &str) -> Option<String> {
-    let inside = |r: &String| !r.is_empty();
-    repo_relative(repo, cwd, Path::new(file)).filter(inside).or_else(|| {
-        let real = resolved(&cwd.join(file));
-        let plain = !real.components().any(|c| c == Component::ParentDir);
-        repo_relative(&resolved(repo), cwd, &real).filter(|r| plain && inside(r))
-    })
+/// Asks git beside the work, so that a slow one costs what it knows and not the memory: links
+/// then lead where they led when any command last looked.
+struct Looking {
+    changed: Receiver<Vec<String>>,
+    landed: Receiver<Vec<String>>,
+    links: Receiver<()>,
+}
+
+impl Looking {
+    /// `start`: also what the work is about. The store is opened anew: this can take longer
+    /// than the answer.
+    fn begin(repo: &Path, cfg: &Config, store: &Path, start: bool) -> Result<Looking> {
+        let (tell_changed, changed) = channel()?;
+        let (tell_landed, landed) = channel()?;
+        let (tell_links, links) = channel()?;
+        let (dir, config, store) = (repo.to_path_buf(), cfg.clone(), store.to_path_buf());
+        std::thread::spawn(move || -> Result<()> {
+            let co = Checkout::open(&dir, &config);
+            let mut now = co.changes()?;
+            tell_changed.send(std::mem::take(&mut now.touched));
+            // Of a clone that nobody has asked yet the memory itself comes first.
+            if store.is_file() {
+                Store::open(&store, &config)?.refresh_links_from(&co, &now)?;
+            }
+            tell_links.send(());
+            Ok(())
+        });
+        if start {
+            let (git, main) = (Git { dir: repo.into() }, cfg.git.main.clone());
+            std::thread::spawn(move || {
+                let main = git.main_ref(main.as_deref())?;
+                if git.branch().as_ref() == Some(&main) {
+                    return None;
+                }
+                let since = format!("{main}...HEAD");
+                let out = git.run(&["diff", "--name-only", "-z", "--relative", &since]).ok()?;
+                tell_landed.send(out.split('\0').filter(|s| !s.is_empty()).map(String::from).collect());
+                Some(())
+            });
+        }
+        Ok(Looking { changed, landed, links })
+    }
+
+    fn files(&self, end: Instant) -> Look {
+        Look {
+            changed: self.changed.until(end).unwrap_or_default(),
+            landed: self.landed.until(end).unwrap_or_default(),
+        }
+    }
 }
 
 /// What the checkout says about the work: the files that changed and the name of the branch.
-fn signals(repo: &Path, cwd: &Path, cfg: &Config) -> Ask {
-    let git = Git {
-        dir: repo.to_path_buf(),
-    };
-    let files = |args: &[&str]| -> Vec<String> {
-        let out = git.run(args).unwrap_or_default();
-        out.split('\0').filter(|s| !s.is_empty()).map(String::from).collect()
-    };
-    let (changed, new, landed, branch) = std::thread::scope(|s| {
-        let changed = s.spawn(|| files(&["diff", "--name-only", "-z", "--relative", "HEAD"]));
-        let new = s.spawn(|| files(&["ls-files", "-o", "--exclude-standard", "-z"]));
-        let landed = s.spawn(|| match git.main_ref(cfg.git.main.as_deref()) {
-            Some(main) => files(&["diff", "--name-only", "-z", "--relative", &format!("{main}...HEAD")]),
-            None => Vec::new(),
-        });
-        let branch = git.branch();
-        let of = |t: std::thread::ScopedJoinHandle<Vec<String>>| t.join().unwrap_or_default();
-        (of(changed), of(new), of(landed), branch)
-    });
+fn signals(repo: &Path, cwd: &Path, cfg: &Config, look: Look) -> Ask {
     let export = format!("{}/", cfg.root.trim_start_matches("./").trim_end_matches('/'));
     let mut paths: Vec<String> = Vec::new();
-    let here = repo_relative(repo, cwd, Path::new(".")).filter(|p| !p.is_empty());
-    for p in here.into_iter().chain(changed).chain(new).chain(landed) {
+    let here = in_project(repo, cwd, Path::new(".")).filter(|p| !p.is_empty());
+    for p in here.into_iter().chain(look.changed).chain(look.landed) {
         if paths.len() < FILES && !format!("{p}/").starts_with(&export) && !paths.contains(&p) {
             paths.push(p);
         }
     }
+    let branch = Git { dir: repo.into() }.branch();
     Ask {
         paths,
         query: branch.as_deref().and_then(topic),
@@ -215,7 +246,13 @@ fn now_ms() -> i64 {
 }
 
 /// Does the work: sends the answer, waits to hear that it was given, and remembers it.
-fn work(client: Client, dir: Option<&Path>, say: &Sender<Value>, given: &Receiver<bool>) -> Result<()> {
+fn work(
+    client: Client,
+    dir: Option<&Path>,
+    begin: Instant,
+    say: &Sender<Value>,
+    given: &mpsc::Receiver<bool>,
+) -> Result<()> {
     let mut raw = Vec::new();
     std::io::stdin().lock().read_to_end(&mut raw)?;
     let Some(e) = event(client, &serde_json::from_slice(&raw)?) else {
@@ -231,21 +268,30 @@ fn work(client: Client, dir: Option<&Path>, say: &Sender<Value>, given: &Receive
     if cfg.owner.as_deref() == Some("cm") {
         return Ok(());
     }
-    let (ask, lead) = match &e.moment {
-        Moment::Start { .. } => (signals(&repo, &cwd, &cfg), START_LEAD),
-        Moment::Edit(files) => {
-            let mut paths: Vec<String> = Vec::new();
-            for p in files.iter().filter_map(|f| in_project(&repo, &cwd, f)) {
-                if !paths.contains(&p) {
-                    paths.push(p);
-                }
+    let mut paths: Vec<String> = Vec::new();
+    if let Moment::Edit(files) = &e.moment {
+        for p in files.iter().filter_map(|f| in_project(&repo, &cwd, Path::new(f))) {
+            if !p.is_empty() && !paths.contains(&p) {
+                paths.push(p);
             }
-            let ask = Ask {
-                paths,
-                ..Ask::default()
-            };
-            (ask, EDIT_LEAD)
         }
+        if paths.is_empty() {
+            return Ok(());
+        }
+    }
+    let start = matches!(e.moment, Moment::Start { .. });
+    let file = store_path(&repo)?;
+    let looking = Looking::begin(&repo, &cfg, &file, start)?;
+    // The tokenizer takes the longest to load: by the time a text is chosen it is there.
+    std::thread::spawn(|| count("lorebook"));
+    let (ask, lead) = if start {
+        (signals(&repo, &cwd, &cfg, looking.files(begin + SIGNALS)), START_LEAD)
+    } else {
+        let ask = Ask {
+            paths,
+            ..Ask::default()
+        };
+        (ask, EDIT_LEAD)
     };
     if ask.paths.is_empty() && ask.query.is_none() {
         return Ok(());
@@ -254,9 +300,6 @@ fn work(client: Client, dir: Option<&Path>, say: &Sender<Value>, given: &Receive
         budget: HOOK_BUDGET,
         ..ask
     };
-    // The tokenizer takes the longest to load: by the time a text is chosen it is there.
-    std::thread::spawn(|| count("lorebook"));
-    let file = store_path(&repo)?;
     let mut store = Store::open(&file, &cfg)?;
     store.sync(&cfg, &root)?;
     // Only a query reads the included memories.
@@ -268,8 +311,8 @@ fn work(client: Client, dir: Option<&Path>, say: &Sender<Value>, given: &Receive
         .iter()
         .filter_map(|v| Some((v.name.as_deref()?, &v.store)))
         .collect();
-    let co = Checkout::open(&repo, &cfg);
-    let folder = repo_relative(&repo, &cwd, Path::new(".")).unwrap_or_default();
+    let co = Checkout::open(&repo, &cfg).as_seen();
+    let folder = in_project(&repo, &cwd, Path::new(".")).unwrap_or_default();
 
     let mut state = Deliveries::open(&file.with_file_name("sessions.db"), ANSWER)?;
     let scope = Scope {
@@ -280,6 +323,7 @@ fn work(client: Client, dir: Option<&Path>, say: &Sender<Value>, given: &Receive
     if e.moment == (Moment::Start { anew: true }) {
         state.forget(&scope)?;
     }
+    looking.links.until(begin + LINKS);
     let now = now_ms();
     let occasion = Occasion {
         scope: &scope,
@@ -292,12 +336,12 @@ fn work(client: Client, dir: Option<&Path>, say: &Sender<Value>, given: &Receive
     let Some(d) = store.deliver(&mut state, &occasion, &others, Some(&co), &folder)? else {
         return Ok(());
     };
-    say.send(answer(client, &e.moment, &d.text))?;
+    say.send(answer(client, &e.moment, &d.text));
     match given.recv() {
         Ok(true) => state.confirm(&d)?,
         _ => state.release(&d)?,
     }
-    if matches!(e.moment, Moment::Start { .. }) {
+    if start {
         state.prune(now - KEEP_MS)?;
     }
     Ok(())
@@ -310,38 +354,36 @@ fn give(v: &Value) -> bool {
 }
 
 pub fn run(client: &str, dir: Option<&Path>) -> ! {
-    let begin = Instant::now();
-    let left = |end: Duration| end.saturating_sub(begin.elapsed());
+    let now = Instant::now();
+    let begin = age(START).and_then(|a| now.checked_sub(a)).unwrap_or(now);
     // Nothing of a failure may be seen, not even that of a bug.
     std::panic::set_hook(Box::new(|_| {}));
     let client = Client::parse(client);
-    let (say, said) = channel();
-    let (tell, given) = channel();
-    let (over, done) = channel::<()>();
-    if let Some(client) = client {
-        let dir = dir.map(Path::to_path_buf);
-        std::thread::spawn(move || {
-            work(client, dir.as_deref(), &say, &given).ok();
-            // First the sender of the answer, so that no answer is known at once.
-            drop(say);
-            drop(over);
-        });
-    } else {
-        drop((say, over));
-    }
-    match said.recv_timeout(left(ANSWER)) {
-        // A clock that jumped, or a machine that slept, is as late as slow work.
-        Ok(v) if begin.elapsed() <= END => {
-            tell.send(give(&v)).ok();
-            done.recv_timeout(left(END)).ok();
-        }
+    if speak(client, dir, begin).is_none() && client == Some(Client::Cursor) {
         // Cursor wants JSON also when there is nothing to say.
-        _ if client == Some(Client::Cursor) => {
-            give(&json!({}));
-        }
-        _ => {}
+        give(&json!({}));
     }
     std::process::exit(0)
+}
+
+/// Gives the answer that the work has in time; `None` when there is none.
+fn speak(client: Option<Client>, dir: Option<&Path>, begin: Instant) -> Option<()> {
+    let client = client?;
+    let (say, said) = channel().ok()?;
+    let (over, done) = channel::<()>().ok()?;
+    let (tell, given) = mpsc::channel();
+    let dir = dir.map(Path::to_path_buf);
+    std::thread::spawn(move || {
+        work(client, dir.as_deref(), begin, &say, &given).ok();
+        // First the sender of the answer, so that no answer is known at once.
+        drop(say);
+        drop(over);
+    });
+    // A clock that jumped, or a machine that slept, is as late as slow work.
+    let v = said.until(begin + ANSWER).filter(|_| begin.elapsed() <= END)?;
+    tell.send(give(&v)).ok();
+    done.until(begin + END);
+    Some(())
 }
 
 #[cfg(test)]

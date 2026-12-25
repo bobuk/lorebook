@@ -114,7 +114,8 @@ lb agent uninstall                  # takes lb's part back; it has --agent and -
   subagents have their own count.
 - **It never stands in the way.** A hook ends within 200 ms, whatever happens. When it fails, comes too late or does not
   know the event, it says nothing and the edit goes on; the next event tries again. So silence does not mean that the
-  memory has nothing: `lb context` answers always, and says what is wrong. In a fresh clone the first run may be too
+  memory has nothing: `lb context` answers always, and says what is wrong. It does not wait for a slow git: a file that
+  moved since any `lb` command last looked may come without the records linked to its old name. In a fresh clone the first run may be too
   late; any `lb` command makes the store ready. Mandatory rules of more than 2000 tokens never fit: use `lb context`.
 - **What it does not see.** Files that a shell command writes. In Cursor, every edit: it has no way to give the model a
   text before a change that `lb` could confirm.
