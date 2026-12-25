@@ -3,14 +3,14 @@ key = "spec-index"
 kind = "spec"
 area = "index"
 state = "active"
-version = "v-3fcb2074fa474f17"
-seq = 27
-base = "v-b58a0c915c8512e7"
+version = "v-1039601de826b781"
+seq = 29
+base = "v-3fcb2074fa474f17"
 author = "worker:fix"
 human = false
 adr = false
 title = "index spec"
-at = 2026-12-24T23:24:23Z
+at = 2026-12-25T00:03:23Z
 ```
 
 # Index and search
@@ -39,4 +39,5 @@ at = 2026-12-24T23:24:23Z
 - A folder has every link with a file in it, also through a mask that starts above it; what a commit did is kept with its parents and read again when they differ. (decision "The link index is a cache of the records and git")
 - A link follows its files through confirmed renames; a copy moves nothing, an unclear history is said and not guessed. (decision "Links follow files through confirmed renames")
 - `Reader` reads this memory and its includes for `lb show`, `lb search` and `lb view`: a record is named by its memory and its key, history comes from the git of its own memory. (new-one-reader)
+- Active records are compared by their words, on a write and in an audit of all; a similarity from 50 of 100 is a warning, nothing is merged or refused. A pair that a conflict links is not reported. A frozen set holds the quality: 42 of 50 found, 6 of 100 wrong; the goal of 3 is not met. (decision "Similar records are found by words, warned about and never merged")
 

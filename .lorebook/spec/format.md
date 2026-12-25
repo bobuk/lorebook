@@ -3,14 +3,14 @@ key = "spec-format"
 kind = "spec"
 area = "format"
 state = "active"
-version = "v-cb1d4cdff13420b6"
-seq = 12
-base = "v-fcbcfb0ede22674c"
-author = "worker:work"
+version = "v-00f5f33b6f4748bb"
+seq = 14
+base = "v-cb1d4cdff13420b6"
+author = "worker:fix"
 human = false
 adr = false
 title = "format spec"
-at = 2026-12-24T21:23:40Z
+at = 2026-12-25T00:03:23Z
 ```
 
 # Record format
@@ -30,4 +30,5 @@ at = 2026-12-24T21:23:40Z
 - One conflict written differently on two branches stays ambiguous until somebody decides; renumber keeps its id and moves its sides. (new-conflict-merge)
 - Refs and area paths name files, folders and globset masks relative to the project root; :line and #anchor stay in the text and do not match. (decision "What a ref and an area path can name")
 - What git and the index know about links stays outside the export; refs and paths are never rewritten for a rename. (decision "Links follow files through confirmed renames")
+- A lesson in the form Cue/Lesson/Evidence can be changed by one field; a free-text lesson only as a whole. The host's description of its tasks and the warnings are never stored or exported. (decision "The host describes its tasks; a lesson no task fits is reported")
 
