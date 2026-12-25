@@ -229,6 +229,50 @@ fn mandatory_rules_of_an_area_and_those_above_are_always_there() {
 }
 
 #[test]
+fn a_repeated_area_counts_once() {
+    let mut s = port();
+    let body = "## Mandatory rules\n\n- The horn is blown every two minutes.\n\n# Fog\n\n- One horn.";
+    put(&mut s, "spec", "fog", "fog spec", body, &[]);
+    let ask = |areas: &[&str], budget| Ask {
+        areas: areas.iter().map(|a| a.to_string()).collect(),
+        budget,
+        ..Ask::default()
+    };
+    for (once, repeated) in [
+        (&["crane"][..], &["crane", "crane"][..]),
+        (&["crane", "fog"], &["crane", "fog", "crane"]),
+        (&["fog", "crane"], &["fog", "fog", "crane", "fog"]),
+    ] {
+        let least = minimum(&s, &ask(once, 0), &[]);
+        assert_eq!(minimum(&s, &ask(repeated, 0), &[]), least);
+        for budget in [least, least + 100, 600, 4000] {
+            let one = s.context(&ask(once, budget)).unwrap();
+            let two = s.context(&ask(repeated, budget)).unwrap();
+            sound(&one);
+            sound(&two);
+            assert_eq!(two.areas, once);
+            // The pieces, omissions, tokens, request and all the rest.
+            let json = |c: &Context| serde_json::to_value(c).unwrap();
+            assert_eq!(json(&two), json(&one));
+            assert_eq!(two.render(), one.render());
+            for a in once {
+                assert_eq!(
+                    two.request.matches(&format!("--area {a}")).count(),
+                    1,
+                    "{}",
+                    two.request
+                );
+            }
+            for p in &two.pieces {
+                assert!(!p.same_as.contains(&format!("{}#{}", p.key, p.n)), "{p:?}");
+            }
+        }
+    }
+    let unknown = s.context(&ask(&["crane", "crane", "no-area"], 0));
+    assert!(matches!(unknown, Err(Error::NotFound(a)) if a == "no-area"));
+}
+
+#[test]
 fn a_heading_that_only_resembles_the_convention_is_not_mandatory() {
     let mut s = memory(&[("a", None, "a/**"), ("b", None, "b/**")]);
     put(

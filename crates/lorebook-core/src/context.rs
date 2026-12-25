@@ -340,8 +340,8 @@ fn seen_from(folder: &str, path: &str) -> String {
     }
 }
 
-/// The `lb context` command of an ask, for somebody in a folder of the project.
-fn request(ask: &Ask, budget: usize, decisions: usize, folder: &str) -> String {
+/// The `lb context` command of an ask with these areas, for somebody in a folder of the project.
+fn request(ask: &Ask, areas: &[String], budget: usize, decisions: usize, folder: &str) -> String {
     let mut s = String::from("lb context");
     for p in &ask.paths {
         s += &format!(" {}", shell_word(&seen_from(folder, p)));
@@ -351,7 +351,7 @@ fn request(ask: &Ask, budget: usize, decisions: usize, folder: &str) -> String {
         let join = if value.starts_with('-') { '=' } else { ' ' };
         s += &format!(" --{name}{join}{}", shell_word(value));
     };
-    for a in &ask.areas {
+    for a in areas {
         option("area", a);
     }
     if let Some(q) = &ask.query {
@@ -1153,7 +1153,14 @@ impl Store {
             ask.decisions
         };
         let all_areas = self.areas()?;
-        let mut areas = ask.areas.clone();
+        // A repeated area says nothing new: each counts once, where it is named first.
+        let mut areas: Vec<String> = Vec::new();
+        for a in &ask.areas {
+            if !areas.contains(a) {
+                areas.push(a.clone());
+            }
+        }
+        let request = request(ask, &areas, budget, max_decisions, folder);
         for a in &areas {
             if !all_areas.iter().any(|x| &x.key == a) {
                 return Err(Error::NotFound(a.clone()));
@@ -1448,7 +1455,7 @@ impl Store {
                 .iter()
                 .map(|c| c.forms.iter().map(|_| OnceCell::new()).collect())
                 .collect(),
-            request: request(ask, budget, max_decisions, folder),
+            request,
             decisions: max_decisions,
             lessons: if ask.lesson_places == 0 {
                 DEFAULT_LESSONS

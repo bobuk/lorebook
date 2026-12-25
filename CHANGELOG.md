@@ -45,7 +45,7 @@
 - "Did not fit" has a line with `lb show KEY#n` for each chunk that is left out, the closest first, or their number and
   the `lb context … --json` command that lists them all. `--decisions` now limits every decision of this memory, also those
   found by `--query`.
-- `lb context --json`: `omissions` (address, title, heading, tokens, cause, command) replaces `left_out`; `listed` and
+- `lb context --json`: `omissions` (address, title, heading, tokens, cause, show) replaces `left_out`; `listed` and
   `request` are new, and a piece has `kind`, `mandatory` and `same_as`.
 - lorebook-core: `Error::Budget`, `Omission`, `LeftOut`, `DEFAULT_BUDGET`, `DEFAULT_DECISIONS` and `Store::context_from`;
   `Context` and `Piece` have the fields above, so code that builds them or matches every `Error` changes.
