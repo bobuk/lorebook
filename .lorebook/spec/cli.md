@@ -3,14 +3,14 @@ key = "spec-cli"
 kind = "spec"
 area = "cli"
 state = "active"
-version = "v-cbb53b9b95b5c8fe"
-seq = 17
-base = "v-16f018f5c357ecdc"
-author = "worker:fix"
+version = "v-88ce811ee2442657"
+seq = 19
+base = "v-cbb53b9b95b5c8fe"
+author = "worker:work"
 human = false
 adr = false
 title = "cli spec"
-at = 2026-12-25T00:03:23Z
+at = 2026-12-25T00:16:34Z
 ```
 
 # lb command
@@ -31,4 +31,7 @@ at = 2026-12-25T00:03:23Z
 - `lb view` serves the memory to the browser of this computer, read only, until Ctrl+C, also when its starter ignores Ctrl+C: 127.0.0.1 alone, a key for each session, a one-time ticket for the opened browser. `--json` prints one line and opens nothing. (new-view-session)
 - After `lb add` and `lb edit` code 8 means saved: never repeat the command. `--json` has `saved`, `new_warnings`, `cue_status` and `diagnostics`; every older field stays. (decision "Exit code 8: done, with new warnings")
 - `lb add` and `lb edit` take the fields of a lesson: `--cue-area`, `--cue-stack`, `--cue-role`, `--cue-failure`, `--lesson`, `--evidence`; `--cues FILE` on add, edit and check is the host's description of its tasks. (decision "The host describes its tasks; a lesson no task fits is reported")
+- `lb agent install`, `lb agent uninstall`: `--agent`, `--dry-run`; `--json` lists `changed`, `deleted`, `conflicts` and, for install, the mode and limitations of each client. (new-agent-install)
+- `lb agent hook CLIENT` reads one event from stdin and prints the answer of the client's protocol or nothing (`{}` for Cursor); always exit 0. (new-hook-deadline)
+- `lb mcp` speaks JSON-RPC over stdin and stdout until stdin ends; tools answer as the commands, errors carry their exit code. (new-session-mcp)
 
