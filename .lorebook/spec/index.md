@@ -3,14 +3,14 @@ key = "spec-index"
 kind = "spec"
 area = "index"
 state = "active"
-version = "v-08d6835c0757f9b5"
-seq = 31
-base = "v-1039601de826b781"
+version = "v-e51c0883be4828d1"
+seq = 33
+base = "v-08d6835c0757f9b5"
 author = "worker:work"
 human = false
 adr = false
 title = "index spec"
-at = 2026-12-25T00:16:34Z
+at = 2026-12-25T01:13:16Z
 ```
 
 # Index and search
@@ -42,4 +42,5 @@ at = 2026-12-25T00:16:34Z
 - Active records are compared by their words, on a write and in an audit of all; a similarity from 50 of 100 is a warning, nothing is merged or refused. A pair that a conflict links is not reported. A frozen set holds the quality: 42 of 50 found, 6 of 100 wrong; the goal of 3 is not met. (decision "Similar records are found by words, warned about and never merged")
 - `Store::deliver` gives a session only what it has not read, by the choice of the context; `sessions.db` keeps what was given, outside the store and the export. A text is claimed, then confirmed; an unconfirmed one comes again. (new-session-delivery)
 - Tokens are counted with a table of o200k_base made by the build script: nothing to load, the counts of tiktoken-rs. (new-token-table)
+- While a store observes use, a closer area goes first and use orders inside one area; the kept place goes to the new record with the fewest deliveries that can really be taken. Ask::kinds holds for decisions that only the query finds. (new-usage-after-closeness)
 
