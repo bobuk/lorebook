@@ -16,7 +16,7 @@
 - lorebook-core: `Store::deliver` with `Deliveries`, `Occasion`, `Scope`, `Delivery` and `DeliveredItem` gives a session only
   what it has not read. The state is a file of its own, not in the store and not in the export.
 - `lb add`, `lb edit` and `lb check` warn about active records that seem to say the same, with the similarity, the words
-  that meet and an advice. `--cues FILE` describes the tasks a host program can have; a lesson whose cue fits none of them
+  that meet and an advice, which names both cases: the same is said again, or the two contradict each other. `--cues FILE` describes the tasks a host program can have; a lesson whose cue fits none of them
   is reported with the reason. Nothing is merged and no write is stopped. A pair that a conflict links, open or explained,
   is not reported again.
 - **New exit code 8**: done, with new warnings. After a write the record is saved: do not repeat the command. `lb check`

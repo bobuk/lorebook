@@ -1,14 +1,16 @@
-//! Whether two records say the same. Words are met as search meets them: by stem, through
-//! the bundled Russian word list and by near meaning ([`crate::search::meanings`]). A word
-//! that stands in many records of the memory says little ([`Usual`]).
+//! Whether two records speak of one decision: they say the same, or the opposite of each other.
+//! Words are met as search meets them: by stem, through the bundled Russian word list and by
+//! near meaning ([`crate::search::meanings`]). A word that stands in many records, of this
+//! memory or of any, says little ([`Usual`]).
 //!
-//! Shared words alone are not enough: two decisions about one thing share many. So the
-//! number is made of several signs, weighed together ([`Signs::sum`]). Most of them look at
-//! the head of a record, its title and short part, because there it says what was decided.
-//! The weights were fitted on invented pairs (tests/fixtures/similarity_tuning.json) and
-//! judged on others (tests/fixtures/similarity.json): docs/similarity-evaluation.md.
+//! Shared words alone are not enough: two decisions about one thing share many, and two long
+//! texts share more than two short ones. So the number is made of several signs, weighed
+//! together ([`Signs::sum`]). The weights were fitted on invented records
+//! (tests/fixtures/similarity_tuning.json, fixtures/search_eval.json) and judged on others (tests/fixtures/similarity.json):
+//! docs/similarity-evaluation.md.
 
 use std::collections::{BTreeSet, HashMap};
+use std::sync::OnceLock;
 
 use crate::lessons::instruction;
 use crate::lexicon::is_stop;
@@ -25,53 +27,58 @@ const ONE_ROOT: f64 = 0.75;
 /// Two Russian words with one translation.
 const ONE_ENGLISH: f64 = 0.85;
 /// Words of near meaning.
-const NEAR: f64 = 0.45;
+const NEAR: f64 = 0.6;
 /// From here a word is the same one and not only near.
 const EXACT: f64 = 0.8;
 
 /// What a word that fits every decision weighs.
 const COMMON: f64 = 0.3;
 /// How fast a word loses weight with the part of the memory that has it.
-const USUAL: f64 = 10.0;
-/// Records counted on top of those a memory has, so a small memory has no usual words.
-const FEW: usize = 8;
-/// So many shared words are enough: more of them say that the texts are long.
+const USUAL: f64 = 20.0;
+/// Records of [`BACKGROUND`] counted on top of those a memory has: a small memory does not know
+/// yet which words are usual.
+const FEW: f64 = 100.0;
+/// Usual stems of records in general, a line each with how many records of a thousand have it:
+/// counted in the invented records the weights were fitted on.
+const BACKGROUND: &str = include_str!("usual.txt");
+/// So much shared by the heads is enough: more says that the heads are long.
 const ENOUGH: f64 = 6.0;
-const ENOUGH_ELSEWHERE: f64 = 12.0;
-/// Heads that share less than two full words are never alike.
-const LEAST: f64 = 2.0;
-/// Records with so much the same words, nothing denied and no word exchanged in the title,
-/// are copies, however usual their words are: a thing written down ten times makes its own
-/// words usual.
+/// Heads that share less, by weight, are never alike.
+const LEAST: f64 = 1.0;
+/// Records with so much the same words, and no word exchanged in the title, are reported
+/// however usual their words are.
 const COPY: f64 = 0.75;
 /// Two records with one title are at least so much alike.
 const ONE_TITLE: u8 = 90;
-/// A body with fewer words than this has nothing of its own to compare.
-const BODY: usize = 3;
-/// Records with more words than this meet by chance more often.
-const SHORT: usize = 30;
+/// So many words open a lesson: see [`opening`].
+const OPENING: usize = 15;
 
 // What each sign adds, see `Signs`.
-const NOTHING: f64 = -15.22;
-const HEADS: f64 = 7.89;
-const BODIES: f64 = 7.47;
-const ELSEWHERE: f64 = 1.07;
-const NUMBERS_MEET: f64 = 3.55;
-const TWO_LESSONS: f64 = 3.61;
-const CONTRAST: f64 = 1.95;
-const DENSE: f64 = -2.48;
-const DENIED: f64 = -1.9;
-const FRONT: f64 = -0.64;
-const ONE_PLACE: f64 = -5.63;
-const LONG: f64 = -1.87;
+const NOTHING: f64 = -0.91;
+const HEADS: f64 = 0.75;
+const SHARED: f64 = 12.32;
+const FACT: f64 = 1.23;
+const NUMBERS_MEET: f64 = 1.91;
+const NUMBERS_DIFFER: f64 = -2.23;
+const NO_NUMBER_MEETS: f64 = -0.97;
+const ONE_PLACE: f64 = -18.12;
+const FRONT: f64 = -1.41;
+const LENGTH: f64 = -1.62;
+const LONGER: f64 = -3.61;
 
 /// Words that say little about what was decided.
 const LITTLE: &str = "use make get need want work thing way time new every each all only always again other another \
     many much more most less very same own just also still now set put let take give go come first then one \
+    only after before until till while during since such per once yet even both either already back next last \
+    because therefore however whatever whenever wherever everything something anything someone anyone everybody \
+    everyone somebody whole keep happen \
     использовать делать сделать нужный работать новый каждый все всё весь только всегда снова другой другие \
-    много больше меньше очень тот самый свой также ещё теперь сначала потом один раз";
+    много больше меньше очень тот самый свой также ещё теперь сначала потом один раз после пока тоже лишь сразу \
+    уже даже оба иначе поэтому потому затем любой любое каждое такой такая сама себя стать остаться оставаться \
+    получить получать весь целый хватать приходить прийти идти пойти";
 
-/// Words that turn their clause around.
+/// Words that deny. They are no sign: a decision and its opposite are both worth a look, and
+/// one decision is often told as what is done and as what is not.
 const AGAINST: &str = "not no never without nobody none nothing neither nor cannot don doesn didn won isn aren \
     shouldn mustn instead off forbid forbidden ban banned prohibit prohibited disallow deny denied refuse refused \
     disable disabled stop avoid \
@@ -79,44 +86,14 @@ const AGAINST: &str = "not no never without nobody none nothing neither nor cann
     запрет выключить выключать выключен выключена выключено выключены отключить отключать отключён отключена отключено \
     отключены отказаться";
 
-/// After a negation these set a limit.
-const LIMITS: &str =
-    "more less later earlier longer fewer only just больше более меньше менее позже раньше дольше только";
-
-/// Pairs of words that say the opposite of each other. Two bodies that name the two ends of
-/// one contrast ("automatically", "not by hand") often explain one decision.
-const OPPOSITE: &str = "allow forbid|allow ban|allow deny|allow block|allow refuse|accept reject|accept refuse|\
-    permit forbid|enable disable|on off|before after|manual automatic|manually automatically|hand automatic|\
-    hand automatically|keep delete|keep remove|keep drop|keep discard|store discard|store delete|add remove|\
-    open close|open shut|public private|public internal|public secret|sync async|synchronous asynchronous|\
-    optional required|optional mandatory|start stop|start end|first last|show hide|visible hidden|\
-    internal external|local remote|local central|merge split|together separate|together separately|\
-    shared separate|one several|single several|single multiple|single many|early late|earlier later|\
-    sooner later|increase decrease|raise lower|grow shrink|fast slow|cheap expensive|strict loose|\
-    strict lenient|strict relaxed|fail succeed|fail pass|lock unlock|encrypt decrypt|encrypted plain|\
-    push pull|read write|import export|upload download|include exclude|in out|ascending descending|\
-    newest oldest|new old|always never|everyone nobody|all none|temporary permanent|static dynamic|\
-    server client|day night|weekday weekend|morning evening|full partial|full empty|short long|wait immediately|\
-    lazy eager|warn fail|warning error|ignore fail|skip run|minimum maximum|min max|least most|more less|\
-    more fewer|high low|higher lower|begin end|top bottom|left right|online offline|free paid|human machine|\
-    разрешить запретить|разрешать запрещать|можно нельзя|включить выключить|включать выключать|\
-    включить отключить|включать отключать|принимать отклонять|принять отклонить|до после|перед после|\
-    вручную автоматически|ручной автоматический|рука автоматически|хранить удалять|сохранять удалять|\
-    оставлять удалять|оставить удалить|добавлять удалять|добавить удалить|открыть закрыть|открывать закрывать|\
-    публичный приватный|публичный закрытый|открытый закрытый|общий отдельный|общий свой|вместе отдельно|\
-    синхронно асинхронно|синхронный асинхронный|обязательный необязательный|обязательно необязательно|\
-    начало конец|первый последний|показывать скрывать|показать скрыть|внутренний внешний|локальный удалённый|\
-    локально централизованно|рано поздно|раньше позже|увеличить уменьшить|повысить понизить|быстрый медленный|\
-    строгий мягкий|новый старый|всегда никогда|все никто|временный постоянный|день ночь|днём ночью|\
-    утро вечер|утром вечером|полный частичный|короткий длинный|сразу потом|больше меньше|верхний нижний|\
-    вверху внизу|сверху снизу|слева справа|левый правый|бесплатный платный|один несколько|включён выключен|\
-    включён отключён|включено выключено|минимум максимум|предупреждение ошибка|онлайн офлайн";
-
 /// Numbers written as words, to digits.
-const NUMBERS: &str = "two 2|three 3|four 4|five 5|six 6|seven 7|eight 8|nine 9|ten 10|eleven 11|twelve 12|fifteen 15|\
-    twenty 20|thirty 30|forty 40|fifty 50|sixty 60|ninety 90|hundred 100|thousand 1000|\
+const NUMBERS: &str = "two 2|three 3|four 4|five 5|six 6|seven 7|eight 8|nine 9|ten 10|eleven 11|twelve 12|thirteen 13|\
+    fourteen 14|fifteen 15|sixteen 16|seventeen 17|eighteen 18|nineteen 19|twenty 20|thirty 30|forty 40|\
+    fifty 50|sixty 60|seventy 70|eighty 80|ninety 90|hundred 100|thousand 1000|\
     два 2|две 2|двух 2|двумя 2|три 3|трёх 3|четыре 4|четырёх 4|пять 5|пяти 5|шесть 6|шести 6|семь 7|семи 7|восемь 8|\
-    восьми 8|девять 9|девяти 9|десять 10|десяти 10|двенадцать 12|пятнадцать 15|пятнадцати 15|двадцать 20|двадцати 20|\
+    восьми 8|девять 9|девяти 9|десять 10|десяти 10|одиннадцать 11|\
+    двенадцать 12|двенадцати 12|тринадцать 13|четырнадцать 14|четырнадцати 14|шестнадцать 16|восемнадцать 18|\
+    семьдесят 70|восемьдесят 80|девяносто 90|пятнадцать 15|пятнадцати 15|двадцать 20|двадцати 20|\
     тридцать 30|тридцати 30|сорок 40|сорока 40|пятьдесят 50|пятидесяти 50|шестьдесят 60|сто 100|тысяча 1000";
 
 /// How many active records have each stem.
@@ -124,6 +101,18 @@ const NUMBERS: &str = "two 2|three 3|four 4|five 5|six 6|seven 7|eight 8|nine 9|
 pub(crate) struct Usual {
     records: usize,
     having: HashMap<String, usize>,
+}
+
+/// The part of records in general that has a stem.
+fn background(stem: &str) -> f64 {
+    static OF: OnceLock<HashMap<&'static str, f64>> = OnceLock::new();
+    let of = OF.get_or_init(|| {
+        let lines = BACKGROUND.lines().filter_map(|l| l.split_once(' '));
+        lines
+            .map(|(s, n)| (s, n.parse::<f64>().unwrap_or(0.0) / 1000.0))
+            .collect()
+    });
+    of.get(stem).copied().unwrap_or(0.0)
 }
 
 impl Usual {
@@ -147,17 +136,15 @@ impl Usual {
 
     /// What is left of the weight of a word. The two records compared do not count.
     fn weight(&self, stem: &str) -> f64 {
-        let others = self.having.get(stem).copied().unwrap_or(0).saturating_sub(2);
-        1.0 / (1.0 + USUAL * others as f64 / (self.records + FEW) as f64)
+        let others = self.having.get(stem).copied().unwrap_or(0).saturating_sub(2) as f64;
+        1.0 / (1.0 + USUAL * (others + FEW * background(stem)) / (self.records as f64 + FEW))
     }
 }
 
 struct Lists {
     little: BTreeSet<String>,
     against: BTreeSet<String>,
-    limits: BTreeSet<&'static str>,
     numbers: HashMap<String, &'static str>,
-    opposite: HashMap<String, Vec<String>>,
 }
 
 /// The word lists above, by stem, and the stemmers to read a record with.
@@ -173,17 +160,13 @@ struct Term {
     stem: String,
     /// Stems of the same or a near meaning, with how well they meet.
     means: Vec<(String, f64)>,
-    /// Stems that say the opposite.
-    opposite: Vec<String>,
     weight: f64,
     in_title: bool,
     in_head: bool,
     /// A name (Redis, XML): it has no near meanings.
     is_name: bool,
-    /// Whether it stands in a plain clause, and in a negated one: of the title, else of the
-    /// short part.
-    said: bool,
-    denied: bool,
+    /// The sentences it stands in, by their numbers in the record.
+    places: Vec<usize>,
 }
 
 /// A record made ready to be compared.
@@ -192,14 +175,15 @@ pub(crate) struct Side {
     pub title: String,
     is_lesson: bool,
     terms: Vec<Term>,
-    /// How many of them are in the head.
-    head: usize,
     /// Where each stem is in `terms`.
     at: HashMap<String, usize>,
     /// The words of the title that mean something, in order, as places in `terms`.
     line: Vec<usize>,
-    /// Numbers of the title and the short part.
+    /// Numbers of the head, and of the whole record.
     numbers: BTreeSet<String>,
+    all_numbers: BTreeSet<String>,
+    /// How many sentences were read.
+    sentences: usize,
 }
 
 /// How alike two records are.
@@ -228,26 +212,14 @@ impl Reader {
     pub fn new(lang: Option<&str>) -> Reader {
         let stems = Stems::new(lang);
         let set = |list: &str| list.split_whitespace().map(|w| stems.of(&plain(w))).collect();
-        let mut opposite: HashMap<String, Vec<String>> = HashMap::new();
-        for (x, y) in OPPOSITE.split('|').filter_map(|l| l.trim().split_once(' ')) {
-            let (x, y) = (stems.of(&plain(x)), stems.of(&plain(y)));
-            for (x, y) in [(&x, &y), (&y, &x)] {
-                let all = opposite.entry(x.clone()).or_default();
-                if x != y && !all.contains(y) {
-                    all.push(y.clone());
-                }
-            }
-        }
         let lists = Lists {
             little: set(LITTLE),
             against: set(AGAINST),
-            limits: LIMITS.split(' ').collect(),
             numbers: NUMBERS
                 .split('|')
                 .filter_map(|l| l.trim().split_once(' '))
                 .map(|(w, n)| (plain(w), n))
                 .collect(),
-            opposite,
         };
         Reader { stems, lists }
     }
@@ -259,67 +231,59 @@ impl Reader {
             title: r.title.clone(),
             is_lesson: told.is_some(),
             terms: Vec::new(),
-            head: 0,
             at: HashMap::new(),
             line: Vec::new(),
             numbers: BTreeSet::new(),
+            all_numbers: BTreeSet::new(),
+            sentences: 0,
         };
         match told {
-            Some(text) => self.read(&mut s, &text, Part::Title, usual),
+            Some(text) => {
+                let (head, rest) = opening(&text);
+                self.read(&mut s, head, Part::Short, usual);
+                self.read(&mut s, rest, Part::Body, usual);
+            }
             None => {
                 let short = r.short_text();
                 self.read(&mut s, &r.title, Part::Title, usual);
                 self.read(&mut s, &short, Part::Short, usual);
-                self.read(&mut s, &r.body, Part::Body, usual);
+                // A whole line in brackets says where a record comes from ("(Request 12: …)"): the
+                // records of one source share it word for word.
+                let remark = |l: &str| l.trim().starts_with('(') && l.trim().ends_with(')');
+                for line in r.body.lines().filter(|l| !remark(l)) {
+                    self.read(&mut s, line, Part::Body, usual);
+                }
             }
         }
-        s.head = s.terms.iter().filter(|t| t.in_head).count();
         s
     }
 
     fn read(&self, s: &mut Side, text: &str, part: Part, usual: &Usual) {
         let in_russian = is_cyrillic(text);
         for sentence in text.split(['.', '!', '?', '\n']) {
-            let mut first = true;
-            for clause in sentence.split([',', ';', ':', '(', ')', '—', '–']) {
-                let all: Vec<(&str, String)> = words(clause).map(|w| (w, plain(w))).collect();
-                let mut denied = self.denies(&all);
-                for (written, p) in &all {
-                    let starts = std::mem::replace(&mut first, false);
-                    denied |= turns_the_rest(p);
-                    if !self.is_against(p) {
-                        let is_name = is_name(written, starts, in_russian);
-                        self.word(s, written, p, (part, denied, is_name), usual);
-                    }
+            s.sentences += 1;
+            for (at, written) in words(sentence).enumerate() {
+                let p = plain(written);
+                if !self.lists.against.contains(&self.stems.of(&p)) {
+                    let is_name = is_name(written, at == 0, in_russian);
+                    self.word(s, written, &p, (part, is_name), usual);
                 }
             }
         }
     }
 
-    fn is_against(&self, plain: &str) -> bool {
-        self.lists.against.contains(&self.stems.of(plain))
-    }
-
-    /// Whether a clause is negated as a whole. "Not more than five" sets a limit and denies
-    /// nothing.
-    fn denies(&self, clause: &[(&str, String)]) -> bool {
-        clause.iter().enumerate().any(|(at, (_, p))| {
-            let limit = clause
-                .get(at + 1)
-                .is_some_and(|(_, n)| self.lists.limits.contains(n.as_str()));
-            self.is_against(p) && !turns_the_rest(p) && !limit
-        })
-    }
-
-    fn word(&self, s: &mut Side, written: &str, p: &str, (part, denied, is_name): (Part, bool, bool), usual: &Usual) {
+    fn word(&self, s: &mut Side, written: &str, p: &str, (part, is_name): (Part, bool), usual: &Usual) {
         let p = self.lists.numbers.get(p).copied().unwrap_or(p);
         let is_number = p.chars().all(|c| c.is_ascii_digit());
         if is_stop(p) || (p.chars().count() == 1 && !is_number) {
             return;
         }
         let stem = self.stems.of(p);
-        if part != Part::Body && is_number {
-            s.numbers.insert(p.to_string());
+        if is_number {
+            s.all_numbers.insert(p.to_string());
+            if part != Part::Body {
+                s.numbers.insert(p.to_string());
+            }
         }
         let i = match s.at.get(&stem) {
             Some(&i) => i,
@@ -329,13 +293,11 @@ impl Reader {
                 s.terms.push(Term {
                     written: written.to_string(),
                     means,
-                    opposite: self.lists.opposite.get(&stem).cloned().unwrap_or_default(),
                     weight: usual.weight(&stem) * if little { COMMON } else { 1.0 },
                     in_title: part == Part::Title,
                     in_head: part != Part::Body,
                     is_name,
-                    said: false,
-                    denied: false,
+                    places: Vec::new(),
                     stem: stem.clone(),
                 });
                 s.at.insert(stem, s.terms.len() - 1);
@@ -344,9 +306,8 @@ impl Reader {
         };
         let t = &mut s.terms[i];
         t.is_name |= is_name;
-        if part == Part::Title || (part == Part::Short && !t.in_title) {
-            t.said |= !denied;
-            t.denied |= denied;
+        if t.places.last() != Some(&s.sentences) {
+            t.places.push(s.sentences);
         }
         if part == Part::Title {
             s.line.push(i);
@@ -357,6 +318,9 @@ impl Reader {
     fn means(&self, p: &str, stem: &str) -> Vec<(String, f64)> {
         let mut out = vec![(stem.to_string(), 1.0)];
         for (way, how) in meanings(&self.stems, p, stem, false).0 {
+            if how < 0.5 && is_cyrillic(p) {
+                continue; // Near meanings of a translation are too far.
+            }
             let how = if how < 0.5 { NEAR } else { how };
             for w in way.split(' ') {
                 match out.iter_mut().find(|(m, _)| m == w) {
@@ -369,9 +333,18 @@ impl Reader {
     }
 }
 
-/// "Without" and "instead" turn around what comes after them, not the whole clause.
-fn turns_the_rest(plain: &str) -> bool {
-    matches!(plain, "without" | "instead" | "без" | "вместо")
+/// A lesson has no title: what it opens with is its head, whole sentences of at least
+/// [`OPENING`] words, and the rest is its body.
+fn opening(text: &str) -> (&str, &str) {
+    let mut from = 0;
+    for part in text.split_inclusive(['.', '!', '?', '\n']) {
+        from += part.len();
+        let ends = text[from..].starts_with(char::is_whitespace) || part.ends_with('\n');
+        if ends && words(&text[..from]).count() >= OPENING {
+            break;
+        }
+    }
+    text.split_at(from)
 }
 
 /// A Latin word in a Russian text, or one with a capital letter that no sentence asks for.
@@ -395,9 +368,14 @@ fn one_root(a: &str, b: &str) -> bool {
 }
 
 impl Side {
-    /// The words of the head, to search for whoever shares one.
+    /// Whether the head of another record is looked up in this word: see `signs`.
+    fn can_meet_a_head(&self, t: &Term) -> bool {
+        t.in_head || self.is_lesson
+    }
+
+    /// The words to search for, to find whoever shares one.
     pub fn searched(&self) -> String {
-        let mut all: Vec<&Term> = self.terms.iter().filter(|t| t.in_head).collect();
+        let mut all: Vec<&Term> = self.terms.iter().filter(|t| self.can_meet_a_head(t)).collect();
         all.sort_by(|a, b| b.weight.total_cmp(&a.weight));
         all.truncate(SEARCHED);
         let words: Vec<&str> = all.iter().map(|t| t.written.as_str()).collect();
@@ -439,6 +417,8 @@ fn meet(a: &Side, b: &Side) -> (Met, Met) {
                     (true, true) => note(i, k, ONE_ENGLISH),
                     // Near meanings of a near meaning are too far.
                     (false, false) => {}
+                    // For two Russian words that is a near meaning of a translation: too far.
+                    _ if is_cyrillic(&t.stem) && is_cyrillic(&b.terms[k].stem) => {}
                     _ => note(i, k, NEAR * ONE_ENGLISH),
                 }
             }
@@ -457,41 +437,30 @@ fn both(a: f64, b: f64) -> f64 {
     if a + b == 0.0 { 0.0 } else { 2.0 * a * b / (a + b) }
 }
 
-/// The part of the words of both that is met, by weight, of the terms that `of` takes.
-fn shared_part(a: &Side, b: &Side, (of_a, of_b): (&Met, &Met), of: impl Fn(&Term) -> bool, least: f64) -> f64 {
-    let part = |s: &Side, met: &Met| {
-        let (mut sum, mut all) = (0.0, 0.0);
-        for (t, m) in s.terms.iter().zip(met).filter(|(t, _)| of(t)) {
-            all += t.weight;
-            sum += m.filter(|(_, how)| *how > least).map_or(0.0, |(_, how)| t.weight * how);
-        }
-        if all == 0.0 { 0.0 } else { sum / all }
-    };
-    both(part(a, of_a), part(b, of_b))
-}
-
-/// The part of the shared words, of the title and the short part, that one record says and
-/// the other denies.
-fn against(a: &Side, b: &Side, met: &Met) -> f64 {
+/// The part of the words of a record that meets better than `least`, by weight.
+fn met_part(s: &Side, met: &Met, least: f64) -> f64 {
     let (mut sum, mut all) = (0.0, 0.0);
-    for (t, m) in a.terms.iter().zip(met) {
-        let Some((k, how)) = m else { continue };
-        let o = &b.terms[*k];
-        if *how <= 0.5 || !t.in_head || !o.in_head {
-            continue;
-        }
-        all += how * t.weight;
-        if t.said != t.denied && o.said != o.denied && t.said != o.said {
-            sum += how * t.weight;
-        }
+    for (t, m) in s.terms.iter().zip(met) {
+        all += t.weight;
+        sum += m.filter(|(_, how)| *how > least).map_or(0.0, |(_, how)| t.weight * how);
     }
     if all == 0.0 { 0.0 } else { sum / all }
 }
 
-/// The part of the longer title that both have in the same order around one place with
-/// different words: "The API returns XML", "The API returns JSON". One title that only has
-/// more words than the other is no such pair.
-fn one_place(a: &Side, b: &Side) -> f64 {
+/// The part of these words of a title that meets, by weight.
+fn part_met(s: &Side, met: &Met, line: &[usize]) -> f64 {
+    let (mut sum, mut all) = (0.0, 0.0);
+    for &i in line {
+        all += s.terms[i].weight;
+        sum += met[i].map_or(0.0, |(_, how)| s.terms[i].weight * how);
+    }
+    if all == 0.0 { 0.0 } else { sum / all }
+}
+
+/// The part of the longer title that both have in the same order around one place with other
+/// words: "The API returns XML", "The API returns JSON". Less when the words of that place meet
+/// ("hourly", "each hour"). One title that only has more words than the other is no such pair.
+fn one_place(a: &Side, b: &Side, of_a: &Met, of_b: &Met) -> f64 {
     let x: Vec<&str> = a.line.iter().map(|i| a.terms[*i].stem.as_str()).collect();
     let y: Vec<&str> = b.line.iter().map(|i| b.terms[*i].stem.as_str()).collect();
     let least = x.len().min(y.len());
@@ -501,7 +470,9 @@ fn one_place(a: &Side, b: &Side) -> f64 {
     if same >= least {
         return 0.0;
     }
-    same as f64 / x.len().max(y.len()) as f64
+    let end = same - start;
+    let meet = |s: &Side, met: &Met| part_met(s, met, &s.line[start..s.line.len() - end]);
+    same as f64 / x.len().max(y.len()) as f64 * (1.0 - both(meet(a, of_a), meet(b, of_b)))
 }
 
 fn part_shared(a: &BTreeSet<String>, b: &BTreeSet<String>) -> f64 {
@@ -518,82 +489,73 @@ fn part_shared(a: &BTreeSet<String>, b: &BTreeSet<String>) -> f64 {
 fn front(a: &Side, b: &Side, of_a: &Met, of_b: &Met) -> f64 {
     let half = |s: &Side, met: &Met, second: bool| {
         let (start, end) = s.line.split_at(s.line.len() / 2);
-        let (mut sum, mut all) = (0.0, 0.0);
-        for &i in if second { end } else { start } {
-            all += s.terms[i].weight;
-            sum += met[i].map_or(0.0, |(_, how)| s.terms[i].weight * how);
-        }
-        if all == 0.0 { 0.0 } else { sum / all }
+        part_met(s, met, if second { end } else { start })
     };
     both(half(a, of_a, false), half(b, of_b, false)) - both(half(a, of_a, true), half(b, of_b, true))
 }
 
-/// What speaks for two records saying the same, and against it. Parts are from 0 to 1.
-#[derive(Default)]
+/// What speaks for two records being about one decision, and against it. Parts are from 0 to 1.
+#[derive(Debug, Default)]
 struct Signs {
-    /// Words the heads share, by weight, and words shared only elsewhere.
+    /// How many words of either record meet one of the other.
+    words: usize,
+    /// Words the heads share, by weight.
     heads: f64,
-    elsewhere: f64,
-    /// The part of the heads that is shared. Much of two short heads is less than the same
-    /// part of two long ones.
-    dense: f64,
-    /// The part of the words of both bodies that meet; of the heads when a body says no more.
-    bodies: f64,
-    /// The part of all words that is the same, without near meanings.
+    /// The part of all words that meet; of the record that has less.
+    shared: f64,
+    /// The most, by weight, that one sentence of each record share beyond what both heads
+    /// speak of: one fact told twice.
+    fact: f64,
+    /// The part of the words that is the same, without near meanings.
     same: f64,
     /// The part of the numbers of both heads that is the same.
     numbers: f64,
-    /// Two lessons: they are one or two sentences and share fewer words.
-    lessons: bool,
-    /// Pairs of opposite words, one in each record, not both in the heads.
-    contrast: f64,
-    /// The part of the shared words of the heads that one says and the other denies.
-    denied: f64,
-    /// Only one head denies something.
-    denied_once: bool,
-    front: f64,
+    /// Both heads have numbers, all different; the same of the whole records.
+    numbers_differ: bool,
+    no_number_meets: bool,
     one_place: f64,
-    /// The words of the shorter record beyond [`SHORT`].
-    long: f64,
+    front: f64,
+    /// How many different words the shorter record has, and how many times more the longer.
+    length: f64,
+    longer: f64,
 }
 
 impl Signs {
     fn sum(&self) -> f64 {
-        let heads = self.heads.min(ENOUGH).ln_1p();
         let yes = |x: bool| f64::from(u8::from(x));
         NOTHING
-            + HEADS * heads
-            + DENSE * self.dense * heads
-            + ELSEWHERE * self.elsewhere.min(ENOUGH_ELSEWHERE).ln_1p()
-            + BODIES * self.bodies
-            + NUMBERS_MEET * self.numbers * self.dense.min(1.0)
-            + TWO_LESSONS * yes(self.lessons)
-            + CONTRAST * self.contrast
-            + DENIED * self.denied * yes(self.denied_once)
-            + FRONT * self.front
+            + HEADS * self.heads.min(ENOUGH)
+            + SHARED * self.shared
+            + FACT * self.fact
+            + NUMBERS_MEET * self.numbers
+            + NUMBERS_DIFFER * yes(self.numbers_differ)
+            + NO_NUMBER_MEETS * yes(self.no_number_meets)
             + ONE_PLACE * self.one_place
-            + LONG * self.long.ln_1p()
+            + FRONT * self.front
+            + LENGTH * self.length.max(1.0).ln()
+            + LONGER * self.longer.max(1.0).ln()
     }
 
     fn percent(&self) -> u8 {
-        let copy = match self.same >= COPY && self.denied == 0.0 && self.one_place == 0.0 {
+        let copy = match self.same >= COPY && self.one_place == 0.0 {
             true => (100.0 * self.same) as u8,
             false => 0,
         };
-        if self.heads < LEAST {
+        // One word that meets is too little to go by.
+        if self.heads < LEAST || self.words < 2 {
             return copy;
         }
         copy.max((100.0 / (1.0 + (-self.sum()).exp())).round() as u8)
     }
 }
 
-/// The pairs that can be alike, by their places: their heads share [`LEAST`], a
-/// whole title or half of all their words.
+/// The pairs that can be alike, by their places: their heads (all their words, for lessons)
+/// share [`LEAST`], a whole title or half of a head.
 pub(crate) fn near_pairs(sides: &[Side]) -> Vec<(usize, usize)> {
-    // Each way to say a word gets a number, and each head the numbers of its words.
+    // Which records say a word, in each way to say it.
     let mut ways: HashMap<String, Vec<usize>> = HashMap::new();
     for (i, s) in sides.iter().enumerate() {
-        for t in s.terms.iter().filter(|t| t.in_head) {
+        for t in s.terms.iter().filter(|t| s.can_meet_a_head(t)) {
             let own = t.means.iter().map(|(m, _)| m.clone());
             for way in own.chain(beginning(&t.stem)) {
                 let having = ways.entry(way).or_default();
@@ -609,8 +571,10 @@ pub(crate) fn near_pairs(sides: &[Side]) -> Vec<(usize, usize)> {
     for (i, s) in sides.iter().enumerate() {
         let mut touched = Vec::new();
         let (mut title, mut head) = (0.0, 0.0);
-        for (n, t) in s.terms.iter().enumerate().filter(|(_, t)| t.in_head) {
-            head += t.weight;
+        for (n, t) in s.terms.iter().enumerate().filter(|(_, t)| s.can_meet_a_head(t)) {
+            if t.in_head {
+                head += t.weight;
+            }
             if t.in_title {
                 title += t.weight;
             }
@@ -641,48 +605,73 @@ pub(crate) fn near_pairs(sides: &[Side]) -> Vec<(usize, usize)> {
     out
 }
 
-fn signs(a: &Side, b: &Side, of_a: &Met, of_b: &Met) -> Signs {
-    let (mut shared, mut heads) = (0.0, 0.0);
-    for (t, m) in a.terms.iter().zip(of_a) {
-        let Some((k, how)) = m else { continue };
-        shared += t.weight * how;
-        if t.in_head && b.terms[*k].in_head {
-            heads += t.weight * how;
+/// See [`Signs::fact`].
+fn fact(a: &Side, b: &Side, of_a: &Met, of_b: &Met) -> f64 {
+    // Which words meet, whoever found whom.
+    let mut links: Vec<Vec<(usize, f64)>> = vec![Vec::new(); a.terms.len()];
+    let found = of_a
+        .iter()
+        .enumerate()
+        .filter_map(|(i, m)| m.map(|(k, how)| (i, k, how)));
+    let back = of_b
+        .iter()
+        .enumerate()
+        .filter_map(|(k, m)| m.map(|(i, how)| (i, k, how)));
+    for (i, k, how) in found.chain(back) {
+        let (t, o) = (&a.terms[i], &b.terms[k]);
+        if !(t.in_head && o.in_head) {
+            links[i].push((k, how * t.weight.min(o.weight)));
         }
     }
-    let denies = |s: &Side| s.terms.iter().any(|t| t.in_head && t.denied);
-    let rest = (a.terms.len() - a.head).min(b.terms.len() - b.head);
-    let met = (of_a, of_b);
-    Signs {
-        same: shared_part(a, b, met, |_| true, EXACT),
-        bodies: shared_part(a, b, met, |t| t.in_head == (rest < BODY), 0.0),
-        heads,
-        elsewhere: (shared - heads).max(0.0),
-        dense: 2.0 * heads / ((a.head + b.head).max(1)) as f64,
-        denied: against(a, b, of_a),
-        denied_once: denies(a) != denies(b),
-        numbers: part_shared(&a.numbers, &b.numbers),
-        lessons: a.is_lesson && b.is_lesson,
-        contrast: contrast(a, b),
-        front: front(a, b, of_a, of_b),
-        one_place: one_place(a, b),
-        long: a.terms.len().min(b.terms.len()).saturating_sub(SHORT) as f64,
-    }
-}
-
-/// Pairs of opposite words, one in each record and the other one missing there: at most two,
-/// without those in both heads.
-fn contrast(a: &Side, b: &Side) -> f64 {
-    let (mut all, mut heads) = (0, 0);
-    for t in &a.terms {
-        for o in t.opposite.iter().filter(|o| !a.at.contains_key(*o)) {
-            if let Some(&k) = b.at.get(o).filter(|_| !b.at.contains_key(&t.stem)) {
-                all += 1;
-                heads += usize::from(t.in_head && b.terms[k].in_head);
+    let mut sums = vec![0.0; (a.sentences + 1) * (b.sentences + 1)];
+    let mut best = vec![0.0; b.sentences + 1];
+    for (t, links) in a.terms.iter().zip(&links).filter(|(_, l)| !l.is_empty()) {
+        // A word counts once for a sentence: by its best word there.
+        best.fill(0.0);
+        for (k, much) in links {
+            for &y in &b.terms[*k].places {
+                best[y] = much.max(best[y]);
+            }
+        }
+        for &x in &t.places {
+            for (y, much) in best.iter().enumerate() {
+                sums[x * (b.sentences + 1) + y] += much;
             }
         }
     }
-    all.min(2) as f64 - heads.min(2) as f64
+    sums.into_iter().fold(0.0, f64::max)
+}
+
+fn signs(a: &Side, b: &Side, of_a: &Met, of_b: &Met) -> Signs {
+    // One head is looked up in the other head; the opening of a lesson anywhere in the other
+    // lesson: one advice may begin with what to do, another with why.
+    let anywhere = a.is_lesson && b.is_lesson;
+    let head = |s: &Side, o: &Side, met: &Met| -> f64 {
+        let all = s.terms.iter().zip(met).filter(|(t, _)| t.in_head);
+        all.filter_map(|(t, m)| {
+            m.filter(|(k, _)| anywhere || o.terms[*k].in_head)
+                .map(|(_, how)| t.weight * how)
+        })
+        .sum()
+    };
+    let heads = (head(a, b, of_a) + head(b, a, of_b)) / 2.0;
+    let differ = |x: &BTreeSet<String>, y: &BTreeSet<String>| !x.is_empty() && !y.is_empty() && x.is_disjoint(y);
+    let (shorter, longer) = (a.terms.len().min(b.terms.len()), a.terms.len().max(b.terms.len()));
+    let met = |m: &Met| m.iter().flatten().count();
+    Signs {
+        words: met(of_a).min(met(of_b)),
+        heads,
+        shared: met_part(a, of_a, 0.0).min(met_part(b, of_b, 0.0)),
+        fact: fact(a, b, of_a, of_b),
+        same: both(met_part(a, of_a, EXACT), met_part(b, of_b, EXACT)),
+        numbers: part_shared(&a.numbers, &b.numbers),
+        numbers_differ: differ(&a.numbers, &b.numbers),
+        no_number_meets: differ(&a.all_numbers, &b.all_numbers),
+        one_place: one_place(a, b, of_a, of_b),
+        front: front(a, b, of_a, of_b),
+        length: shorter as f64,
+        longer: longer as f64 / shorter.max(1) as f64,
+    }
 }
 
 /// Whether two titles have the same words in the same order, at least two.
@@ -706,7 +695,7 @@ pub(crate) fn compare(a: &Side, b: &Side) -> Likeness {
     }
     met.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));
     Likeness {
-        percent: match one_title(a, b) && signs.denied == 0.0 {
+        percent: match one_title(a, b) {
             true => signs.percent().max(ONE_TITLE),
             false => signs.percent(),
         },
@@ -760,24 +749,63 @@ mod tests {
         assert!(of("The API returns XML", "The API returns JSON") >= 0.5);
         assert_eq!(of("The API returns XML", "The API returns XML to old clients"), 0.0);
         assert_eq!(of("Redis keeps the sessions", "The sessions live in Redis"), 0.0);
+        let near = of("Copy the order database hourly", "Copy the order database each hour");
+        assert!(near < of("Copy the order database hourly", "Copy the order database by hand"));
     }
 
     #[test]
-    fn one_side_denies_what_the_other_says() {
-        for (a, b, denied) in [
-            ("Send receipts by email", "Never send receipts by email", true),
-            ("Чеки отправляем по почте", "Чеки не отправляем по почте", true),
-            ("Keep five backups", "Keep not more than five backups", false),
-            ("Send receipts by email", "Email the receipts", false),
+    fn one_rule_for_two_things_is_no_repetition() {
+        let rule = "has one owner in the team";
+        let of = |x: &str| {
+            (
+                format!("{x} {rule}"),
+                format!("{x} {rule}. Questions go to that owner first."),
+            )
+        };
+        let (a, b) = (of("The refund form"), of("The passenger list"));
+        assert!(signs_of((&a.0, &a.1), (&b.0, &b.1)).1 < THRESHOLD);
+    }
+
+    #[test]
+    fn the_opening_of_a_lesson_is_looked_up_in_the_whole_other_lesson() {
+        let lesson = |key: &str, text: &str| Record {
+            kind: "lesson".into(),
+            ..record(key, "role: fix", text)
+        };
+        let advice = "Remove the stale lock file of the package cache before you start the build again.";
+        let why = "A killed worker leaves its files behind, and the next one waits for them until its time is over.";
+        let texts = [format!("{advice} {why}"), format!("{why} {advice}")];
+        let (r, usual) = (Reader::new(None), Usual::default());
+        let sides = [
+            r.side(&lesson("lesson-1", &texts[0]), &usual),
+            r.side(&lesson("lesson-2", &texts[1]), &usual),
+        ];
+        assert!(compare(&sides[0], &sides[1]).percent >= THRESHOLD);
+        assert_eq!(near_pairs(&sides), [(0, 1)]);
+        assert!(sides[0].searched().contains("worker"));
+    }
+
+    #[test]
+    fn a_decision_and_its_denial_are_both_worth_a_look() {
+        for (a, b) in [
+            ("Send receipts by email", "Never send receipts by email"),
+            ("Чеки отправляем по почте", "Чеки не отправляем по почте"),
         ] {
-            let (s, _) = signs_of((a, ""), (b, ""));
-            assert_eq!(
-                (s.denied > 0.5, s.denied_once),
-                (denied, denied),
-                "{a} / {b}: {}",
-                s.denied
-            );
+            assert_eq!(signs_of((a, ""), (b, "")).1, 100, "{a} / {b}");
         }
+    }
+
+    #[test]
+    fn a_lesson_opens_with_whole_sentences() {
+        let long = "Run the slow test alone first. Its log names the port 8.5 that was taken, and the \
+                    machine that took it. Then free the port.";
+        let (head, rest) = opening(long);
+        assert!(
+            head.ends_with("took it.") && rest == " Then free the port.",
+            "{head:?} {rest:?}"
+        );
+        assert_eq!(opening("Free the port"), ("Free the port", ""));
+        assert_eq!(opening(""), ("", ""));
     }
 
     #[test]
@@ -791,7 +819,6 @@ mod tests {
     #[test]
     fn copies_are_alike_however_short_and_usual_their_words_are() {
         assert_eq!(signs_of(("Use Redis", ""), ("Use Redis.", "")).1, 100);
-        assert_eq!(signs_of(("Use Redis", ""), ("Do not use Redis", "")).1, 0);
         let of = |a, b| signs_of((a, "Main only."), (b, "Again.")).1;
         assert!(of("Deploy only from main", "Deploy only from main") >= ONE_TITLE);
         assert!(of("Deploy", "Deploy") < THRESHOLD, "one word is no title to go by");

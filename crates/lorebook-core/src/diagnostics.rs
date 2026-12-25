@@ -1,5 +1,5 @@
 //! What a writer should look at after a write, and an auditor in a whole memory: records
-//! that say the same, and lessons whose cue never comes. Neither refuses a write, changes a
+//! that say the same or the opposite, and lessons whose cue never comes. Neither refuses a write, changes a
 //! record or merges anything.
 //!
 //! Which conditions exist is the host's business: it describes them ([`CueSpace`]) and the
@@ -344,7 +344,7 @@ fn cue_report(r: &Record, cues: Option<&CueSpace>) -> Option<CueReport> {
 
 // ---- similar records ----
 
-/// An active record that seems to say what the written one says.
+/// An active record that seems to say what the written one says, or the opposite.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SimilarRecord {
     pub key: String,
@@ -356,7 +356,7 @@ pub struct SimilarRecord {
     pub advice: String,
 }
 
-/// Two active records that seem to say the same.
+/// Two active records that seem to say the same, or to contradict each other.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SimilarPair {
     /// In the order of the keys.
@@ -367,8 +367,15 @@ pub struct SimilarPair {
     pub advice: String,
 }
 
-/// The end of every advice: what to do with two records that do not say the same.
-const CONTRADICTION: &str = "if they contradict each other, decide which one holds or link them as a conflict";
+/// What to do with two similar records. Words do not tell a repetition from a contradiction, so
+/// the advice names both; `keep_one` says how to end a repetition.
+fn advice(keep_one: &str) -> String {
+    format!(
+        "either the same is said again, or the two contradict each other. The same: keep one, {keep_one}. A \
+         contradiction: settle which one holds and let it replace the other, or link them as a conflict. Neither: \
+         leave both"
+    )
+}
 
 /// Two records alike enough to say so. The order of the two does not matter.
 fn alike(a: &Side, b: &Side) -> Option<Likeness> {
@@ -421,10 +428,7 @@ fn pairs(records: &[Record], lang: Option<&str>) -> Vec<SimilarPair> {
             continue;
         }
         out.push(SimilarPair {
-            advice: format!(
-                "if they say the same, keep one: amend {} or let {} replace it; {CONTRADICTION}",
-                a.key, b.key
-            ),
+            advice: advice(&format!("amend {} or let {} replace it", a.key, b.key)),
             keys,
             titles: [a.title.clone(), b.title.clone()],
             similarity: l.percent,
@@ -658,10 +662,7 @@ impl Store {
             }
             if let Some(l) = alike(&side, &reader.side(&other, &usual)) {
                 similar.push(SimilarRecord {
-                    advice: format!(
-                        "if they say the same, keep one: amend {key} and retire {}, or let {} replace {key}; {CONTRADICTION}",
-                        r.key, r.key
-                    ),
+                    advice: advice(&format!("amend {key} and retire {0}, or let {0} replace {key}", r.key)),
                     key,
                     title: other.title,
                     similarity: l.percent,

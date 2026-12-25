@@ -229,11 +229,12 @@ kind is renamed. An lb older than this one cannot load an export that has confli
 
 `lb add`, `lb edit` and `lb check` warn about two things. A warning never stops a write and never merges anything.
 
-- **Similar records.** Two active records seem to say the same, in one language or in English and Russian. The warning
-  names the other record, the similarity (50 to 100), the words that meet and what to do: amend the earlier record, or
-  replace it with `--replaces`. Of two lessons only the instruction is compared, not the cue. It is an estimate made
-  from words, without a model: read both records before you act. Two opposite decisions in nearly the same words are
-  reported too; one of them may replace or contradict the other. A pair linked with `lb conflict add` is not reported
+- **Similar records.** Two active records seem to speak of one decision, in one language or in English and Russian:
+  either the same is said again, or the two contradict each other. The warning names the other record, the similarity
+  (50 to 100), the words that meet and what to do in both cases. The same: amend the earlier record, or replace it with
+  `--replaces`. A contradiction: let the one that holds replace the other, or link the two. Of two lessons only the
+  instruction is compared, not the cue. It is an estimate made from words, without a model, and in a large memory many
+  of these pairs only speak of one subject: read both records before you act, and leave both when it is neither. A pair linked with `lb conflict add` is not reported
   again: an open conflict is a warning of its own, and an explained one says nothing.
 - **A lesson that never applies.** `--cues FILE` tells `lb` which tasks your host program can have. A lesson is
   `unreachable` when no such task fits its cue; the reason names the field, its value and the values allowed.

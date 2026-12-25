@@ -30,7 +30,7 @@ const SKILL_FILE: &str = ".claude/skills/lorebook/SKILL.md";
 const POINTER: &str = "@AGENTS.md\n";
 
 /// The skill as earlier versions of lb wrote it (SHA-256): such a file is lb's own.
-const OLD_SKILLS: [&str; 8] = [
+const OLD_SKILLS: [&str; 9] = [
     "9e87140e7ffdeaba74c0871bef797e5233c0bfcdedb08128b334e316cbf76197",
     "505dd4dfb935a57c5ed2e8ceadc1277d6ec6812fcf3740594a4ff1c49c4eff5e",
     "6e109f92bb2295d538ad94962916b5490367484460493b44e5b138626f010794",
@@ -39,6 +39,7 @@ const OLD_SKILLS: [&str; 8] = [
     "6d62e987bb7ca4cb72b3b372863926f303f1b44390fad662a7b0036fff927337",
     "8cbb7079731bac4802bb48640528fd21f50a080141b2ab5e1af24da89113ee80",
     "bcfbe3966e7802c0aa558b5fae48633ae65edcfc89bd0ae5d1228c2e8e5f6a4a",
+    "57a6999143d9c5c1e0de8e54198e0074303223b6e067b1e4f6d8fbbee509f2df",
 ];
 
 fn sha(text: &str) -> String {

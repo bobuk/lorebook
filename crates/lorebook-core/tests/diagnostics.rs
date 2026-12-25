@@ -129,9 +129,11 @@ fn a_write_names_the_similar_record_and_is_saved_once() {
     assert_eq!(x.title, BACKUP.0);
     assert!((SIMILAR_FROM..=100).contains(&x.similarity), "{x:?}");
     assert!(x.matches.iter().any(|m| m == "database"), "{x:?}");
-    assert!(
-        x.advice.contains("amend d-0001") && x.advice.contains("replace d-0001"),
-        "{x:?}"
+    assert_eq!(
+        x.advice,
+        "either the same is said again, or the two contradict each other. The same: keep one, amend d-0001 and retire \
+         d-0003, or let d-0003 replace d-0001. A contradiction: settle which one holds and let it replace the other, or \
+         link them as a conflict. Neither: leave both"
     );
     assert_eq!(s.records(&Filter::default()).unwrap().len(), 3);
     assert_eq!(s.versions("d-0003").unwrap().len(), 1);

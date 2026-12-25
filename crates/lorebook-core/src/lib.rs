@@ -25,7 +25,7 @@
 //! [`check`] reports each as a finding of [`Severity::Warning`].
 //!
 //! [`Store::add_diagnosed`] and its siblings write as [`Store::add`] does and say what to look
-//! at: active records that seem to say the same, and a lesson whose cue the host never
+//! at: active records that seem to say the same or to contradict each other, and a lesson whose cue the host never
 //! creates ([`CueSpace`]). [`Store::audit`] and [`check_diagnosed`] look through a whole memory.
 //!
 //! Documents a project has already (instruction files of agents, decision records) become
