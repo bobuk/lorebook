@@ -127,6 +127,7 @@ impl Project {
         let _shared = quiet(false);
         let mut c = Command::new("git");
         c.args(["-c", "user.name=Ann", "-c", "user.email=ann@example.com"])
+            .args(["-c", "commit.gpgsign=false"])
             .args(args)
             .current_dir(self.path());
         assert!(launch(&mut c).wait().unwrap().success());

@@ -148,7 +148,12 @@ mod tests {
     use crate::Git;
 
     fn git(dir: &Path, args: &[&str]) {
-        let who = ["user.name=Ann", "user.email=ann@example.com", "init.defaultBranch=main"];
+        let who = [
+            "user.name=Ann",
+            "user.email=ann@example.com",
+            "init.defaultBranch=main",
+            "commit.gpgsign=false",
+        ];
         let g = Git { dir: dir.to_path_buf() };
         let args = who.iter().flat_map(|w| ["-c", w]).chain(args.iter().copied());
         g.run(&args.collect::<Vec<_>>()).unwrap();

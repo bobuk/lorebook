@@ -137,6 +137,7 @@ impl Project {
         let who = ["-c", "user.name=Ann", "-c", "user.email=ann@example.com"];
         let s = Command::new("git")
             .args(who)
+            .args(["-c", "commit.gpgsign=false"])
             .args(args)
             .current_dir(self.path())
             .status();
