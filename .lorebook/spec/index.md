@@ -3,14 +3,14 @@ key = "spec-index"
 kind = "spec"
 area = "index"
 state = "active"
-version = "v-dfecfd24ba60db7d"
-seq = 35
-base = "v-e51c0883be4828d1"
+version = "v-d99a18f84f5137bd"
+seq = 37
+base = "v-dfecfd24ba60db7d"
 author = "worker:work"
 human = false
 adr = false
 title = "index spec"
-at = 2026-12-25T02:10:13Z
+at = 2026-12-25T03:47:43Z
 ```
 
 # Index and search
@@ -40,6 +40,7 @@ at = 2026-12-25T02:10:13Z
 - A link follows its files through confirmed renames; a copy moves nothing, an unclear history is said and not guessed. (decision "Links follow files through confirmed renames")
 - `Reader` reads this memory and its includes for `lb show`, `lb search` and `lb view`: a record is named by its memory and its key, history comes from the git of its own memory. (new-one-reader)
 - Active records are compared by their words, on a write and in an audit of all; a similarity from 50 of 100 is a warning, nothing is merged or refused. A pair that a conflict links is not reported. The warning names both cases: the same is said again, or a contradiction to settle. A frozen set holds the quality: in one memory 40 of 50 found, 3 of 75 wrong and 15 of 25 opposites shown; each pair alone 45, 4 and 20, one wrong pair over the goal of 3. (decision "Similar records are found by words, warned about and never merged")
+- The audit compares the pairs that a filter lets through: either side reaches its own limit, by the heads or, for copies, by all words. The filter loses no pair that the comparison reports. (new-near-pairs-from-either-side)
 - `Store::deliver` gives a session only what it has not read, by the choice of the context; `sessions.db` keeps what was given, outside the store and the export. A text is claimed, then confirmed; an unconfirmed one comes again. (new-session-delivery)
 - Tokens are counted with a table of o200k_base made by the build script: nothing to load, the counts of tiktoken-rs. (new-token-table)
 - While a store observes use, a closer area goes first and use orders inside one area; the kept place goes to the new record with the fewest deliveries that can really be taken. Ask::kinds holds for decisions that only the query finds. (new-usage-after-closeness)
