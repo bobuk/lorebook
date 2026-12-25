@@ -142,8 +142,8 @@ and the state. Adding the pair again changes nothing: the first link and its rea
   (`lb add --replaces`), retiring it, or an explanation (`lb conflict resolve`) closes it. The link does not move to
   the replacement. An edit of a side does not close it. When a retired side is active again (its retirement is undone in
   git, or a host calls `Store::bring_back`), the conflict opens again, unless it has an explanation.
-- **Check.** `lb check` gives one warning for each open conflict. Warnings alone say "memory ok" and exit 0; an error
-  exits 4, with or without warnings. With `--json` each finding has `"severity": "error"` or `"severity": "warning"`,
+- **Check.** `lb check` gives one warning for each open conflict. Such warnings alone say "memory ok" and exit 0; an
+  error exits 4, with or without warnings. With `--json` each finding has `"severity": "error"` or `"severity": "warning"`,
   next to the counts `errors` and `warnings`.
 - **Context.** `lb context` shows a record only together with its open conflicts: the other key, a short reason and the
   `lb show` commands. They count toward `--budget`; when a record and its conflicts do not fit together, the record is
@@ -159,6 +159,55 @@ and the state. Adding the pair again changes nothing: the first link and its rea
 
 A project with its own kind named `conflict`, or with the folder `conflicts`, keeps it and has no conflicts until that
 kind is renamed. An lb older than this one cannot load an export that has conflicts.
+
+## Warnings after a write
+
+`lb add`, `lb edit` and `lb check` warn about two things. A warning never stops a write and never merges anything.
+
+- **Similar records.** Two active records seem to say the same, in one language or in English and Russian. The warning
+  names the other record, the similarity (50 to 100), the words that meet and what to do: amend the earlier record, or
+  replace it with `--replaces`. Of two lessons only the instruction is compared, not the cue. It is an estimate made
+  from words, without a model: read both records before you act. Two opposite decisions in nearly the same words are
+  reported too; one of them may replace or contradict the other. A pair linked with `lb conflict add` is not reported
+  again: an open conflict is a warning of its own, and an explained one says nothing.
+- **A lesson that never applies.** `--cues FILE` tells `lb` which tasks your host program can have. A lesson is
+  `unreachable` when no such task fits its cue; the reason names the field, its value and the values allowed.
+
+```sh
+lb add --kind lesson --cue-role fix --cue-failure test.failed --lesson "Run the failing test alone first." \
+  --evidence "build 12" --cues cues.json
+lb edit lesson-1 --base <version> --cue-role build --cues cues.json   # the other fields stay
+lb check --cues cues.json
+```
+
+`cues.json` lists the combinations that occur; a lesson has to fit one of them as a whole:
+
+```json
+{"combinations": [
+  {"role": ["fix", "build"], "failure": ["test.failed"]},
+  {"role": ["review"], "failure": ["review.blocked"], "areas": ["shop"], "stacks": []}
+]}
+```
+
+A field that is left out may have any value; `[]` says that the host never gives one. The file is read before anything
+is written: exit 2 when it is missing or wrong. Without `--cues` the cue of a lesson is `unchecked`, and a lesson
+written as free text is `legacy_text`; both are notes and not warnings.
+
+**exit 8** means: done, and there is something to look at. After `lb add` and `lb edit` the record **is saved**, so
+never repeat the command; look at the record the warning names. `lb check` exits 8 when the memory is ok and has such
+warnings, and 4 when it has problems, with the warnings still shown. A CI job that should not stop for warnings
+accepts 8:
+
+```sh
+lb check || [ $? -eq 8 ]
+```
+
+With `--json` a write adds `saved`, `new_warnings`, `cue_status` and `diagnostics` to its answer, and `lb check` adds
+`new_warnings`, `cues` (how many lessons have each status) and `diagnostics`. Each diagnostic has a `kind`
+(`similar_record`, `cue`), a `severity` (`warning`, `note`) and the `keys`. The number `warnings` of `lb check` counts
+what it counted before.
+
+How often the warnings are right: [docs/similarity-evaluation.md](docs/similarity-evaluation.md).
 
 ## Import documents
 
@@ -249,6 +298,16 @@ let reader = Reader::new(volume, included);              // included: volumes wi
 let hits = reader.search("held seat", &Selection::default(), 8)?;     // each with its memory and its key there
 let page = reader.page(hits[0].memory.as_deref(), &hits[0].id)?;      // the record, its links and replacement chain
 let past = reader.trail(None, "d-0001")?.read(20);       // commits, not committed yet, never exported, or no git
+```
+
+Every write has a variant that also says what `lb` warns about. It saves once, in the same transaction, and returns the
+key and the version together with the warnings:
+
+```rust
+let cues = CueSpace::parse(&description)?;              // the tasks this host can have; None leaves cues unchecked
+let w = store.write_lesson_diagnosed(&cfg, &lesson, Some(&cues))?;  // also add_, edit_ and rewrite_lesson_diagnosed
+for s in &w.diagnostics.similar { println!("{} is like {}: {}", w.key, s.key, s.similarity); }
+let audit = store.audit(Some(&cues))?;                  // every active record, also those never exported; read only
 ```
 
 A host can note what its agents did with the records. The notes stay in the store: no export has them and a rebuild keeps

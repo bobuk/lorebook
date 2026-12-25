@@ -387,6 +387,17 @@ pub fn check(cfg: &Config, root: &Path, repo: &Path) -> Result<Vec<Finding>> {
 pub fn check_in(cfg: &Config, root: &Path, co: &Checkout, store: Option<&Store>) -> Result<Vec<Finding>> {
     let files = read_files(root)?;
     let l = parse(cfg, &files);
+    check_loaded(cfg, &files, &l, co, store)
+}
+
+/// [`check_in`] of files that are read already.
+pub(crate) fn check_loaded(
+    cfg: &Config,
+    files: &BTreeMap<String, String>,
+    l: &Loaded,
+    co: &Checkout,
+    store: Option<&Store>,
+) -> Result<Vec<Finding>> {
     let mut out = l.bad.clone();
     let path_of = |key: &str| l.paths.get(key).cloned();
     // The owner of a memory (cm) writes and seals it its own way (decision 22).
@@ -434,7 +445,7 @@ pub fn check_in(cfg: &Config, root: &Path, co: &Checkout, store: Option<&Store>)
             });
         }
     }
-    out.extend(lost_links(co, &l, store)?);
+    out.extend(lost_links(co, l, store)?);
     for p in validate(cfg, &l.areas, &l.records) {
         out.push(Finding {
             path: path_of(&p.key).or_else(|| path_of(&format!("area:{}", p.key))),

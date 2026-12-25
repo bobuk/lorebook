@@ -105,7 +105,7 @@ const FTS_VERSION: &str = "3";
 
 /// The searchable title of a record: its title and the text of the fields of its kind
 /// (a lesson's cue, for one).
-fn search_title(r: &Record) -> String {
+pub(crate) fn search_title(r: &Record) -> String {
     fn text(v: &toml::Value, out: &mut Vec<String>) {
         match v {
             toml::Value::String(s) => out.push(s.clone()),

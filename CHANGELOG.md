@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- `lb add`, `lb edit` and `lb check` warn about active records that seem to say the same, with the similarity, the words
+  that meet and an advice. `--cues FILE` describes the tasks a host program can have; a lesson whose cue fits none of them
+  is reported with the reason. Nothing is merged and no write is stopped. A pair that a conflict links, open or explained,
+  is not reported again.
+- **New exit code 8**: done, with new warnings. After a write the record is saved: do not repeat the command. `lb check`
+  exits 8 when the memory is ok and has similar records or lessons that never apply; a CI job that should not stop for
+  them runs `lb check || [ $? -eq 8 ]`. Codes 0 to 7 mean what they meant.
+- `lb add --kind lesson` and `lb edit` take the fields of a lesson: `--cue-area`, `--cue-stack`, `--cue-role`,
+  `--cue-failure`, `--lesson`, `--evidence`. The general form with `--title` and `--text` works as before.
+- `--json`: writes add `saved`, `new_warnings`, `cue_status` and `diagnostics`; `lb check` adds `new_warnings`, `cues` and
+  `diagnostics`. Every earlier field stays, and `warnings` counts what it counted.
+- lorebook-core: `Store::add_diagnosed`, `edit_diagnosed`, `write_lesson_diagnosed`, `rewrite_lesson_diagnosed`,
+  `Store::audit`, `check_diagnosed`, `CueSpace`, `Store::lesson_record`, `Store::lesson_edit`, `NewLesson::of`. They change
+  no earlier function and nothing in the store or the export.
 - `lb view` shows the memory in the browser, to read: areas and specs, records by area, kind and state, the search of
   `lb search` in English and Russian, the whole text, the reason, code, links in both directions, replacement chains and
   commits, also of included memories. It listens on 127.0.0.1 only, with a key for each session, and ends with Ctrl+C.

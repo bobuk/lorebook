@@ -3,6 +3,7 @@
 mod agent;
 mod cmd;
 mod ctx;
+mod diagnostics;
 mod fail;
 mod git_cmd;
 mod import_cmd;
@@ -72,9 +73,11 @@ pub enum Cmd {
         #[command(subcommand)]
         cmd: Option<AreaCmd>,
     },
-    /// Add a record. A decision gets its number at once.
+    /// Add a record. A decision gets its number at once. Exit 8: it is saved, and there is
+    /// something to look at (a similar record, a lesson that never applies). Do not repeat it.
     Add(AddArgs),
-    /// Change a record on its current version (--base, from lb show).
+    /// Change a record on its current version (--base, from lb show). Exit 8: done, with
+    /// something to look at, as for add.
     Edit(EditArgs),
     /// Retire a record on its current version: it is no longer active and nothing replaces
     /// it. Its open conflicts close.
@@ -164,8 +167,12 @@ pub enum Cmd {
     /// line and opens no browser.
     View,
     /// Check the export: readable, in place, written by lb, links and limits. Exit 4 on
-    /// problems; an open conflict is a warning and does not change the exit code.
-    Check,
+    /// problems; an open conflict is a warning and does not change the exit code. Pairs of
+    /// similar records and lessons that never apply: exit 8 when there is no problem.
+    Check {
+        #[command(flatten)]
+        cues: CuesArg,
+    },
     /// Load the export into the store when git changed it (every command does this first).
     Sync,
     /// The memory of this branch against main: pending records, conflicts, numbers to move.
@@ -329,6 +336,52 @@ pub struct Who {
     pub human: bool,
 }
 
+/// The host's description of the conditions it creates.
+#[derive(Args)]
+pub struct CuesArg {
+    /// Which conditions of lessons occur, as JSON: {"combinations": [{"role": [..],
+    /// "failure": [..], "areas": [..], "stacks": [..]}]}. A field that is left out allows every
+    /// value; `-` reads stdin.
+    #[arg(long, value_name = "FILE")]
+    pub cues: Option<PathBuf>,
+}
+
+/// A lesson by its fields (--kind lesson): when it applies, what to do, what showed it. Its
+/// title, short part and body are made from them.
+#[derive(Args)]
+pub struct LessonArgs {
+    /// An area the lesson applies to; repeat for several, any of them fits.
+    #[arg(long = "cue-area", value_name = "AREA")]
+    pub areas: Vec<String>,
+    /// A stack the lesson applies to; repeat for several, any of them fits.
+    #[arg(long = "cue-stack", value_name = "STACK")]
+    pub stacks: Vec<String>,
+    /// The role the lesson applies to.
+    #[arg(long = "cue-role", value_name = "ROLE")]
+    pub role: Option<String>,
+    /// The kind of failure the lesson applies to.
+    #[arg(long = "cue-failure", value_name = "FAILURE")]
+    pub failure: Option<String>,
+    /// What to do.
+    #[arg(long, value_name = "TEXT", allow_hyphen_values = true)]
+    pub lesson: Option<String>,
+    /// What showed it.
+    #[arg(long, value_name = "TEXT", allow_hyphen_values = true)]
+    pub evidence: Option<String>,
+}
+
+impl LessonArgs {
+    /// Whether any of the fields is given.
+    pub fn given(&self) -> bool {
+        !self.areas.is_empty()
+            || !self.stacks.is_empty()
+            || self.role.is_some()
+            || self.failure.is_some()
+            || self.lesson.is_some()
+            || self.evidence.is_some()
+    }
+}
+
 #[derive(Args)]
 pub struct AddArgs {
     /// decision (default), spec, logic, map, plan, doc or a kind of lorebook.toml.
@@ -336,8 +389,9 @@ pub struct AddArgs {
     pub kind: String,
     #[arg(long)]
     pub area: Option<String>,
-    #[arg(long)]
-    pub title: String,
+    /// What was decided; only a lesson given by its fields has none.
+    #[arg(long, required_unless_present_any = ["areas", "stacks", "role", "failure", "lesson", "evidence"])]
+    pub title: Option<String>,
     /// The short part; the first paragraph of the body when missing.
     #[arg(long, default_value = "", allow_hyphen_values = true)]
     pub short: String,
@@ -356,6 +410,10 @@ pub struct AddArgs {
     pub refs: Vec<String>,
     #[arg(long)]
     pub adr: bool,
+    #[command(flatten)]
+    pub lesson: LessonArgs,
+    #[command(flatten)]
+    pub cues: CuesArg,
     #[command(flatten)]
     pub who: Who,
 }
@@ -388,6 +446,11 @@ pub struct EditArgs {
     pub adr: bool,
     #[arg(long)]
     pub no_adr: bool,
+    /// The fields of a lesson that change; the others stay. An empty value clears a cue field.
+    #[command(flatten)]
+    pub lesson: LessonArgs,
+    #[command(flatten)]
+    pub cues: CuesArg,
     #[command(flatten)]
     pub who: Who,
 }

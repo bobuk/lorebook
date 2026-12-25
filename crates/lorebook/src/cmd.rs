@@ -5,18 +5,20 @@ use std::path::Path;
 
 use anyhow::{Result, bail};
 use lorebook_core::{
-    Area, Ask, CONFLICT, Checkout, ConflictChange, Edit, Filter, INIT_TEXT, New, NewConflict, Query, Resolution,
-    Selection, Severity, States, Store, adopt, check_in, date_of_unix, split_key,
+    Area, Ask, CONFLICT, Checkout, ConflictChange, Cue, CueSpace, Edit, Error, Filter, INIT_TEXT, LESSON, New,
+    NewConflict, NewLesson, Query, Record, Resolution, Selection, Severity, States, Store, adopt, check_diagnosed,
+    date_of_unix, split_key,
 };
 use serde_json::json;
 
 use crate::ctx::{CONFIG, Ctx, find, includes, open, reader, repo_relative, start};
-use crate::fail::Fail;
+use crate::diagnostics::{audit_json, audit_text, cue_counts, written_json, written_text};
+use crate::fail::{Fail, WARNED};
 use crate::git_cmd;
 use crate::out::{
     Out, area_list, area_show, chunk_one, conflict_list, conflict_one, findings, hit_list, record_list, record_show,
 };
-use crate::{AreaArgs, AreaCmd, Cli, Cmd, ConflictCmd, Text};
+use crate::{AddArgs, AreaArgs, AreaCmd, Cli, Cmd, ConflictCmd, CuesArg, EditArgs, LessonArgs, Text};
 
 pub fn today() -> String {
     let secs = std::time::SystemTime::now()
@@ -108,71 +110,8 @@ pub fn run(cli: Cli) -> Result<()> {
             cmd: crate::AgentCmd::Install { agents, dry_run },
         } => crate::agent::install(&o, dir, &agents, dry_run),
         Cmd::Area { cmd } => area(&o, dir, cmd),
-        Cmd::Add(a) => {
-            let mut c = open(dir)?;
-            writable(&c)?;
-            let new = New {
-                extra: toml::Table::new(),
-                kind: a.kind,
-                area: a.area,
-                title: a.title,
-                short: a.short,
-                body: body(&a.text)?.unwrap_or_default(),
-                slug: a.slug,
-                replaces: a.replaces,
-                why: a.why,
-                refs: a.refs,
-                adr: a.adr,
-                author: a.who.author,
-                human: a.who.human,
-                at: today(),
-            };
-            let ch = c.store.add(&c.cfg, new)?;
-            let written = export(&mut c, &ch.touched)?;
-            let warn = git_cmd::same_topic(dir, &ch.record.kind, ch.record.area.as_deref(), &ch.record.title);
-            for w in &warn {
-                if !o.json {
-                    eprintln!("lb: note: {w}");
-                }
-            }
-            o.done(
-                &json!({ "key": ch.record.key, "version": ch.record.version, "touched": ch.touched, "written": written, "same_topic_pending": warn }),
-                &format!("{} {} ({})", ch.record.key, ch.record.title, ch.record.version),
-            );
-            Ok(())
-        }
-        Cmd::Edit(e) => {
-            let mut c = open(dir)?;
-            writable(&c)?;
-            let list = |items: Vec<String>, clear: bool| (clear || !items.is_empty()).then_some(items);
-            let edit = Edit {
-                extra: None,
-                title: e.title,
-                short: e.short,
-                body: body(&e.text)?,
-                area: e.area,
-                why: list(e.why, e.no_why),
-                refs: list(e.refs, e.no_refs),
-                adr: if e.adr {
-                    Some(true)
-                } else if e.no_adr {
-                    Some(false)
-                } else {
-                    None
-                },
-                author: e.who.author,
-                human: e.who.human,
-                at: today(),
-            };
-            let ch = c.store.edit(&c.cfg, &e.key, &e.base, edit)?;
-            let written = export(&mut c, &ch.touched)?;
-            let what = if ch.touched.is_empty() { "unchanged" } else { "changed" };
-            o.done(
-                &json!({ "key": ch.record.key, "version": ch.record.version, "changed": !ch.touched.is_empty(), "written": written }),
-                &format!("{} {what} ({})", ch.record.key, ch.record.version),
-            );
-            Ok(())
-        }
+        Cmd::Add(a) => add(&o, dir, a),
+        Cmd::Edit(e) => edit(&o, dir, e),
         Cmd::Retire { key, base } => {
             let mut c = open(dir)?;
             writable(&c)?;
@@ -338,16 +277,18 @@ pub fn run(cli: Cli) -> Result<()> {
             Ok(())
         }
         Cmd::View => crate::view::run(&o, dir),
-        Cmd::Check => {
+        Cmd::Check { cues } => {
             let from = start(dir)?;
             let repo = find(&from).ok_or_else(|| Fail::new(3, format!("no {CONFIG} here or above")))?;
             let cfg = lorebook_core::Config::parse(&std::fs::read_to_string(repo.join(CONFIG))?)?;
+            let cues = conditions(dir, &cues)?;
             // The store may not load the export; what it keeps of git's history still serves.
             let store = crate::ctx::store_path(&repo)
                 .and_then(|p| Ok(Store::open(&p, &cfg)?))
                 .ok();
             let co = Checkout::open(&repo, &cfg);
-            let mut found = check_in(&cfg, &repo.join(&cfg.root), &co, store.as_ref())?;
+            let checked = check_diagnosed(&cfg, &repo.join(&cfg.root), &co, store.as_ref(), cues.as_ref())?;
+            let (mut found, audit) = (checked.findings, checked.audit);
             let c = open(dir).ok();
             // The export does not carry conflicts with records that are never exported.
             for w in c.iter().flat_map(|c| c.store.conflict_warnings().unwrap_or_default()) {
@@ -363,12 +304,20 @@ pub fn run(cli: Cli) -> Result<()> {
             if let Some((_, n)) = &note {
                 text = format!("{}\n{n}", text.trim_end());
             }
+            let more = audit_text(&audit);
+            if !more.is_empty() {
+                text = format!("{}\n{more}", text.trim_end());
+            }
             o.print(
-                &json!({ "findings": found, "errors": errors, "warnings": found.len() - errors, "cleaning_hints": note.map(|n| n.0).unwrap_or(0) }),
+                &json!({ "findings": found, "errors": errors, "warnings": found.len() - errors, "cleaning_hints": note.map(|n| n.0).unwrap_or(0),
+                    "diagnostics": audit_json(&audit), "new_warnings": audit.warnings(), "cues": cue_counts(&audit) }),
                 &text,
             );
             if errors > 0 {
                 std::process::exit(4);
+            }
+            if audit.warnings() > 0 {
+                std::process::exit(WARNED);
             }
             Ok(())
         }
@@ -414,6 +363,208 @@ pub fn run(cli: Cli) -> Result<()> {
             Ok(())
         }
     }
+}
+
+/// The host's description of conditions, read and checked before anything is written.
+fn conditions(dir: Option<&Path>, a: &CuesArg) -> Result<Option<CueSpace>> {
+    let Some(file) = &a.cues else { return Ok(None) };
+    let text = read_input(dir, file)?;
+    let cues = CueSpace::parse(&text).map_err(|e| Fail::new(2, format!("{}: {e}", file.display())))?;
+    Ok(Some(cues))
+}
+
+fn one_stdin(t: &Text, c: &CuesArg) -> Result<()> {
+    let stdin = |p: &Option<std::path::PathBuf>| p.as_ref().is_some_and(|p| p.as_os_str() == "-");
+    if stdin(&t.file) && stdin(&c.cues) {
+        bail!(Fail::new(2, "--file and --cues cannot both read stdin"));
+    }
+    Ok(())
+}
+
+/// A lesson has its text from its fields: other texts given with them would be lost.
+fn only_fields(taken: &[(&str, bool)]) -> Result<()> {
+    let extra: Vec<&str> = taken.iter().filter(|(_, given)| *given).map(|(n, _)| *n).collect();
+    if !extra.is_empty() {
+        bail!(Fail::new(
+            2,
+            format!(
+                "leave out {}: a lesson given by its fields has its area, title, short part and body from --cue-area, \
+                 the other --cue options, --lesson and --evidence",
+                extra.join(", ")
+            )
+        ));
+    }
+    Ok(())
+}
+
+/// The lesson with the given fields put in.
+fn with_fields(mut l: NewLesson, a: LessonArgs) -> NewLesson {
+    if !a.areas.is_empty() {
+        l.cue.areas = a.areas;
+    }
+    if !a.stacks.is_empty() {
+        l.cue.stacks = a.stacks;
+    }
+    if a.role.is_some() {
+        l.cue.role = a.role;
+    }
+    l.cue.failure = a.failure.unwrap_or(l.cue.failure);
+    l.lesson = a.lesson.unwrap_or(l.lesson);
+    l.evidence = a.evidence.unwrap_or(l.evidence);
+    l
+}
+
+fn add(o: &Out, dir: Option<&Path>, a: AddArgs) -> Result<()> {
+    let mut c = open(dir)?;
+    writable(&c)?;
+    one_stdin(&a.text, &a.cues)?;
+    let cues = conditions(dir, &a.cues)?;
+    let mut new = if a.lesson.given() {
+        if a.kind != LESSON {
+            bail!(Fail::new(
+                2,
+                "--cue options, --lesson and --evidence need --kind lesson"
+            ));
+        }
+        only_fields(&[
+            ("--area", a.area.is_some()),
+            ("--title", a.title.is_some()),
+            ("--short", !a.short.is_empty()),
+            ("--text", a.text.text.is_some()),
+            ("--file", a.text.file.is_some()),
+            ("--slug", a.slug.is_some()),
+        ])?;
+        c.cfg.kind(LESSON)?;
+        let l = NewLesson {
+            author: a.who.author,
+            human: a.who.human,
+            at: today(),
+            ..NewLesson::default()
+        };
+        c.store.lesson_record(&with_fields(l, a.lesson))?
+    } else {
+        New {
+            kind: a.kind,
+            area: a.area,
+            title: a.title.unwrap_or_default(),
+            short: a.short,
+            body: body(&a.text)?.unwrap_or_default(),
+            slug: a.slug,
+            author: a.who.author,
+            human: a.who.human,
+            at: today(),
+            ..New::default()
+        }
+    };
+    (new.replaces, new.why, new.refs, new.adr) = (a.replaces, a.why, a.refs, a.adr);
+    let w = c.store.add_diagnosed(&c.cfg, new, cues.as_ref())?;
+    let written = export(&mut c, &w.change.touched)?;
+    let r = &w.change.record;
+    let pending = git_cmd::same_topic(dir, &r.kind, r.area.as_deref(), &r.title);
+    if !o.json {
+        for p in &pending {
+            eprintln!("lb: note: {p}");
+        }
+    }
+    let mut out = json!({ "key": w.key, "version": w.version, "touched": w.change.touched, "written": written, "same_topic_pending": pending });
+    written_json(&mut out, &w);
+    let text = format!("{} {} ({}){}", w.key, r.title, w.version, written_text(&w));
+    o.done(&out, &text);
+    finish(c, w.diagnostics.warnings())
+}
+
+fn edit(o: &Out, dir: Option<&Path>, e: EditArgs) -> Result<()> {
+    let mut c = open(dir)?;
+    writable(&c)?;
+    one_stdin(&e.text, &e.cues)?;
+    let cues = conditions(dir, &e.cues)?;
+    let mut edit = if e.lesson.given() {
+        only_fields(&[
+            ("--area", e.area.is_some()),
+            ("--title", e.title.is_some()),
+            ("--short", e.short.is_some()),
+            ("--text", e.text.text.is_some()),
+            ("--file", e.text.file.is_some()),
+        ])?;
+        let cur = c.store.record(&e.key)?;
+        if cur.version != e.base {
+            bail!(Error::Stale {
+                key: e.key,
+                base: e.base,
+                current: cur.version,
+            });
+        }
+        let l = NewLesson {
+            author: e.who.author,
+            human: e.who.human,
+            at: today(),
+            ..lesson_of(&cur, &e.lesson)?
+        };
+        c.store.lesson_edit(&e.key, &with_fields(l, e.lesson))?
+    } else {
+        Edit {
+            title: e.title,
+            short: e.short,
+            body: body(&e.text)?,
+            area: e.area,
+            author: e.who.author,
+            human: e.who.human,
+            at: today(),
+            ..Edit::default()
+        }
+    };
+    let list = |items: Vec<String>, clear: bool| (clear || !items.is_empty()).then_some(items);
+    edit.why = list(e.why, e.no_why);
+    edit.refs = list(e.refs, e.no_refs);
+    edit.adr = (e.adr || e.no_adr).then_some(e.adr);
+    let w = c.store.edit_diagnosed(&c.cfg, &e.key, &e.base, edit, cues.as_ref())?;
+    let written = export(&mut c, &w.change.touched)?;
+    let what = if w.saved { "changed" } else { "unchanged" };
+    let mut out = json!({ "key": w.key, "version": w.version, "changed": w.saved, "written": written });
+    written_json(&mut out, &w);
+    o.done(&out, &format!("{} {what} ({}){}", w.key, w.version, written_text(&w)));
+    finish(c, w.diagnostics.warnings())
+}
+
+/// The lesson an edit starts from. One written by hand has no fields to keep, so the edit
+/// gives the whole text: a part of it is never lost silently.
+fn lesson_of(r: &Record, a: &LessonArgs) -> Result<NewLesson> {
+    if r.kind != LESSON {
+        bail!(Fail::new(
+            2,
+            format!(
+                "{} is a {}: --cue options, --lesson and --evidence are for lessons",
+                r.key, r.kind
+            )
+        ));
+    }
+    match NewLesson::of(r) {
+        Some(l) => Ok(l),
+        None if a.lesson.is_some() && a.evidence.is_some() => Ok(NewLesson {
+            // The free text of the old cue goes with the old title.
+            cue: Cue {
+                text: String::new(),
+                ..Cue::of(r)
+            },
+            ..NewLesson::default()
+        }),
+        None => bail!(Fail::new(
+            6,
+            format!(
+                "{} was written as free text: read it with lb show {} --full and give both --lesson and --evidence",
+                r.key, r.key
+            )
+        )),
+    }
+}
+
+/// Ends a write: 8 when there is something to look at. The store is closed before that.
+fn finish(c: Ctx, warnings: usize) -> Result<()> {
+    drop(c);
+    if warnings > 0 {
+        std::process::exit(WARNED);
+    }
+    Ok(())
 }
 
 fn conflict(o: &Out, dir: Option<&Path>, cmd: ConflictCmd) -> Result<()> {

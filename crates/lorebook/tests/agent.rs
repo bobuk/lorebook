@@ -164,7 +164,8 @@ fn cleaning_hints_reach_check_and_the_task() {
             "Main only.",
         ],
     );
-    ok(
+    // Saved, and like the first one: exit 8.
+    let again = lb(
         p,
         &[
             "add",
@@ -176,6 +177,7 @@ fn cleaning_hints_reach_check_and_the_task() {
             "Again.",
         ],
     );
+    assert_eq!(again.status.code(), Some(8));
     ok(
         p,
         &[

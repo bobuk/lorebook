@@ -33,7 +33,8 @@ jobs:
       - run: cargo test --release -p lorebook --test search_eval
         env:
           GIT_CONFIG_GLOBAL: /dev/null
-      - run: cargo run -q -p lorebook -- check
+      # Exit 8: the memory is ok and has similar records to look at.
+      - run: cargo run -q -p lorebook -- check || [ $? -eq 8 ]
 
   msrv:
     runs-on: ubuntu-latest

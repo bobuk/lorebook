@@ -1,0 +1,2960 @@
+{
+  "about": "Invented pairs of project records, each labelled by whether both say the same. The set is frozen: use it to measure a matcher, not to tune it.",
+  "pairs": [
+    {
+      "id": "s01",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "Orders for next-day pickup close at 18:00",
+        "short": "The bakery app stops taking orders for tomorrow at six in the evening.",
+        "body": "The ovens are planned right after the cut-off, so a later order cannot be baked. After 18:00 the calendar offers the day after tomorrow as the first pickup date."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Six in the evening is the cut-off for tomorrow's bread",
+        "short": "A customer who wants to collect bread tomorrow must order before 18:00 today.",
+        "body": "Bakers count the dough in the evening and do not look at the list again.\n\nWhen the cut-off has passed, the app moves the earliest pickup date one day forward instead of showing an error."
+      }
+    },
+    {
+      "id": "s02",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "Store stop times as seconds from the start of the service day",
+        "short": "",
+        "body": "Every departure in the tram timetable is an integer: seconds after the start of the service day. The value may be larger than 86400.\n\nA tram that leaves at 00:40 still belongs to the previous day, and clock times made the sorting wrong for night lines."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Tram departures are second counts, not clock times",
+        "short": "We keep a departure as a number of seconds counted from the beginning of the service day, and it can go past 24 hours.",
+        "body": "Night trams run after midnight but are part of yesterday's timetable. With plain clock times they jumped to the top of the list. A count that simply keeps growing sorts correctly."
+      }
+    },
+    {
+      "id": "s03",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "Original photos are never modified",
+        "short": "The archive treats an uploaded original as read-only; every edit goes into a separate sidecar file.",
+        "body": "Crops, rotation and colour changes are written as instructions next to the photo. The viewer applies them when it renders. This way we can always return to the scan as it was delivered."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Keep photo edits in sidecar files and leave the original alone",
+        "short": "",
+        "body": "When someone rotates or crops a picture, we save the operation in a sidecar and do not touch the uploaded file.\n\nTwo years ago a bad batch rotation damaged scans that could not be made again. An archive must be able to give back the exact bytes it received."
+      }
+    },
+    {
+      "id": "s04",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "The game server simulates at a fixed 30 ticks per second",
+        "short": "",
+        "body": "World state advances in equal steps, thirty times a second, whatever the load is.\n\nA variable step made physics differ between a busy and a quiet server, and replays drifted. Thirty ticks are enough for our slow vehicles and leave CPU time for more rooms on one machine."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Fixed simulation step: 30 Hz",
+        "short": "",
+        "body": "The server loop runs the simulation with a constant step of 1/30 second. If it falls behind, it does several steps in a row.\n\nReplays only match when every step has the same length. We tried 60 Hz, but players saw no difference and the CPU cost doubled."
+      }
+    },
+    {
+      "id": "s05",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "The compiler stops after 20 errors",
+        "short": "Once twenty errors have been reported, compilation ends and a note says that more may exist.",
+        "body": "Most errors after the first few are consequences of one missing bracket. A long list hides the real cause. People who want everything can pass a flag with another limit."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Limit the error output of one compile run to twenty messages",
+        "short": "",
+        "body": "We print at most 20 errors, then give up with a short remark that the list is cut.\n\nNew users scrolled through hundreds of follow-up messages and never saw the first one. The limit can be raised on the command line."
+      }
+    },
+    {
+      "id": "s06",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "The waiting room screen shows ticket numbers, never names",
+        "short": "Patients are called by the number on their ticket.",
+        "body": "A name on a public screen tells everyone in the room who visits which doctor. The clinic's privacy officer refused it. The screen gets only the number and the room, so a name cannot leak by mistake."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Call patients by ticket number on the public display",
+        "short": "The queue display in the clinic gets a ticket number and a room, and no personal data at all.",
+        "body": "Other visitors should not learn who is waiting for which specialist. Since the display service never receives names, a bug in its layout cannot reveal them either."
+      }
+    },
+    {
+      "id": "s07",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "Weather stations upload readings in ten-minute batches",
+        "short": "A station collects its measurements locally and sends them together every ten minutes.",
+        "body": "Switching the radio on is the most expensive thing for the battery. With one upload per measurement a station lived for five weeks; with batches it survives the winter. Nobody needs fresher data than that."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Send sensor data every 10 minutes to save battery",
+        "short": "",
+        "body": "The station wakes its radio once in ten minutes and uploads everything measured since the last time.\n\nThe radio uses far more energy than the sensors. Our users look at hourly charts, so a small delay does not matter to them."
+      }
+    },
+    {
+      "id": "s08",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "Convert every ISBN to 13 digits on import",
+        "short": "The library catalogue stores only the 13-digit form; ten-digit numbers are converted when a record comes in.",
+        "body": "Old records have ISBN-10 and new ones have ISBN-13, so the same book appeared twice. One canonical form lets the unique index do the work. Hyphens are removed at the same step."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "ISBN-13 is the only form in the catalogue",
+        "short": "Whatever a supplier sends, we save the ISBN as thirteen digits without hyphens.",
+        "body": "Duplicate books came from mixed formats: one supplier used the short number, another the long one. The importer now turns short numbers into long ones, and a unique constraint catches the rest."
+      }
+    },
+    {
+      "id": "s09",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "Normalise podcast episodes to -16 LUFS",
+        "short": "",
+        "body": "Each uploaded episode is processed to an integrated loudness of -16 LUFS before publishing.\n\nListeners complained that they had to change the volume between shows. This level is common for spoken audio and leaves room for peaks."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "All published audio gets the same loudness, -16 LUFS",
+        "short": "We bring every episode to -16 LUFS in the publishing pipeline, whatever the author delivers.",
+        "body": "Shows recorded at home were much quieter than studio ones, and people reached for the volume button on every change. Authors do not have to care about it; ffmpeg does the work after upload."
+      }
+    },
+    {
+      "id": "s10",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "Parking payments require an idempotency key",
+        "short": "Every payment request carries a key made by the client, and the server charges at most once for it.",
+        "body": "Phones lose the network in underground garages and repeat the request. Without a key some drivers paid twice. The server keeps the key with the result for a day and returns the same answer to a repeat."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "One client key, one charge",
+        "short": "The parking app sends an idempotency key with a payment, so that a repeated request does not charge the driver again.",
+        "body": "We refunded several double payments caused by retries on weak garage networks. Now a second request with a known key gets the stored result of the first one. Requests without the key are rejected."
+      }
+    },
+    {
+      "id": "s11",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "Recipe search uses PostgreSQL full-text search",
+        "short": "We search recipes with the text search built into PostgreSQL and do not run Elasticsearch.",
+        "body": "There are forty thousand recipes, which is small. A tsvector column with a GIN index answers in a few milliseconds. A second system would need syncing, monitoring and memory for no visible gain."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "No Elasticsearch for recipes, the database is enough",
+        "short": "",
+        "body": "Search over recipes stays inside PostgreSQL, on a tsvector column with an index.\n\nA separate search cluster means one more thing to keep in sync and to wake up for at night. Our collection is far too small to need it."
+      }
+    },
+    {
+      "id": "s12",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "Warehouse scanners queue scans in a local SQLite file while offline",
+        "short": "A handheld scanner writes each scan to SQLite first and sends it when the network returns.",
+        "body": "The far aisles have no Wi-Fi. Before this, workers walked back to repeat scans that had been lost. A file on the device also survives a restart or an empty battery."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Save scans on the device first, sync later",
+        "short": "",
+        "body": "The scanner app puts every barcode in a small SQLite database and a background job uploads them when there is a connection.\n\nCoverage in the warehouse is poor and in-memory queues disappeared when a device was switched off. The worker should never have to think about the network."
+      }
+    },
+    {
+      "id": "s13",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "Money is stored as integer cents",
+        "short": "Invoice amounts are whole numbers of cents in the database and in the API.",
+        "body": "Floating point sums were wrong by a cent on long invoices, and accountants noticed. Integers add exactly. Only the user interface formats them with a decimal point."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Use integers for all invoice amounts, in cents",
+        "short": "We do not use floats for money: every amount is a count of cents.",
+        "body": "The total of an invoice with many lines did not match the sum of the lines, because decimals have no exact float form. Storage and API now carry integers, and the front end does the formatting for display."
+      }
+    },
+    {
+      "id": "s14",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "Deleted chat messages stay recoverable for 30 days",
+        "short": "",
+        "body": "Deleting a message only marks it as deleted. A nightly job removes it for real after thirty days.\n\nPeople delete things by accident, and support had no way to help them. A month is long enough for a request and short enough for our privacy promise."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Soft delete for chat messages, purge after a month",
+        "short": "",
+        "body": "A message that a user removes is hidden at once and erased from the database 30 days later.\n\nSupport gets a few requests a week to restore a conversation. While the row still exists that is easy. We do not keep it longer, because we promised users that deleted means deleted."
+      }
+    },
+    {
+      "id": "s15",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "Pre-render map tiles up to zoom 12, the rest on demand",
+        "short": "Tiles for zoom levels 0 to 12 are built in advance; deeper levels are rendered when somebody first asks.",
+        "body": "Low zoom levels are few and everybody sees them, so they must be fast. From level 13 the number of tiles explodes and most are never opened. Rendered tiles are cached after the first request."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Hiking map: build tiles ahead only for zoom 0-12",
+        "short": "",
+        "body": "The nightly job renders zoom levels 0 through 12. Anything closer is drawn at the first request and then cached.\n\nRendering all levels took four days and filled the disk with tiles of empty forest. The overview levels are the ones that every visitor loads."
+      }
+    },
+    {
+      "id": "s16",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "The backup tool exits with code 2 when some files were skipped",
+        "short": "Exit code 0 means everything was saved, 1 means failure, and 2 means a partial backup.",
+        "body": "Scripts treated a backup with unreadable files as a success, because the tool returned zero. A separate code lets a script decide whether a partial result is acceptable."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Separate exit code 2 for partial backups",
+        "short": "",
+        "body": "If the backup finished but could not read some files, the process returns 2, not 0 and not 1.\n\nCron jobs only look at the exit code. With zero nobody noticed missing files, and with one people thought that there was no backup at all."
+      }
+    },
+    {
+      "id": "s17",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "A school timetable with conflicts cannot be published",
+        "short": "Publishing is blocked while any teacher or room is booked twice in the same lesson.",
+        "body": "A warning was not enough: people clicked it away, and two classes met in one room on Monday. Drafts may still contain conflicts, because planners move lessons around step by step."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Double bookings stop the publishing of a timetable",
+        "short": "The planner can save a draft with clashes, but the publish button works only when no room and no teacher is used twice at once.",
+        "body": "Last autumn a timetable went out with two groups in the same classroom, although the editor had shown a warning. Hard blocking at the last step prevents that and does not disturb work on drafts."
+      }
+    },
+    {
+      "id": "s18",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "Every feature flag needs an expiry date",
+        "short": "A flag without an expiry date does not pass CI, and an expired flag fails the build.",
+        "body": "We found 140 flags and nobody knew which were still in use. A date forces the owner to remove the flag or to extend it on purpose."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Feature flags expire",
+        "short": "",
+        "body": "Whoever adds a flag must write the date on which it should be gone. CI rejects flags with no date and flags whose date has passed.\n\nOld switches stayed in the code for years and doubled the number of paths to test. Nobody cleans them up without a reminder that hurts a little."
+      }
+    },
+    {
+      "id": "s19",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "Greenhouse vents open when the controller fails",
+        "short": "If the controller loses power or stops responding, a spring opens the roof vents.",
+        "body": "In summer a closed greenhouse kills the plants in under an hour, while a cold night with open vents only slows them down. Of the two failures we choose the one we can repair."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Fail-open vents in the greenhouse",
+        "short": "The safe position of the vents is open: without a signal from the controller they open by themselves.",
+        "body": "Overheating is much more dangerous for tomatoes than some hours of cool air. The motor therefore holds the vents closed against a spring, and a dead controller or a power cut releases them."
+      }
+    },
+    {
+      "id": "s20",
+      "similar": true,
+      "group": "paraphrase_en",
+      "a": {
+        "kind": "decision",
+        "title": "Missing translations fall back to English and are logged",
+        "short": "",
+        "body": "When a string has no translation in the user's language, we show the English text and write a log entry with the key.\n\nShowing the raw key looked broken, and an empty label was worse. The log gives translators their work list."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Show English when a translation is missing",
+        "short": "A user never sees a bare message key: the interface uses the English string and records the gap in the log.",
+        "body": "Releases go out before all languages are ready, so gaps are normal. An English button is still usable. Once a week the translators take the list of missing keys from the log."
+      }
+    },
+    {
+      "id": "s21",
+      "similar": true,
+      "group": "paraphrase_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Курьер видит точный адрес только после того, как принял заказ",
+        "short": "",
+        "body": "До принятия заказа курьеру показываем район и примерное расстояние, а полный адрес открываем потом.\n\nАдрес клиента — личные данные, и незачем раздавать его всем курьерам поблизости. Чтобы решить, брать ли заказ, района достаточно."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Полный адрес клиента открывается вместе с принятием заказа",
+        "short": "",
+        "body": "В ленте доступных заказов курьер видит только район и расстояние. Дом и квартира появляются, когда заказ закреплён за ним.\n\nРаньше адрес мог прочитать любой курьер в округе, и клиенты на это жаловались. Для выбора заказа такая точность не нужна."
+      }
+    },
+    {
+      "id": "s22",
+      "similar": true,
+      "group": "paraphrase_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Бронь мест в кинотеатре живёт 15 минут",
+        "short": "Выбранные места держим за покупателем четверть часа, потом они снова поступают в продажу.",
+        "body": "За это время успевают оплатить почти все, а зал не выглядит занятым из-за брошенных корзин. Таймер показываем прямо на странице оплаты."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Неоплаченные места освобождаются через 15 минут",
+        "short": "",
+        "body": "Если покупатель выбрал места и не оплатил билеты за пятнадцать минут, бронь снимается автоматически.\n\nПеред премьерами половина зала висела в чужих корзинах, и люди уходили. По статистике оплата занимает не больше десяти минут, так что запас есть."
+      }
+    },
+    {
+      "id": "s23",
+      "similar": true,
+      "group": "paraphrase_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Остатки аптек обновляем каждые пять минут",
+        "short": "Сервис забирает остатки лекарств из кассовых систем раз в пять минут.",
+        "body": "При обновлении раз в час люди приезжали за препаратом, которого уже нет. Чаще пяти минут кассовые системы не выдерживают: у них один сервер на всю сеть."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Синхронизация наличия лекарств — раз в 5 минут",
+        "short": "Данные о наличии в аптеках запрашиваем у касс с интервалом в пять минут.",
+        "body": "Часовая задержка приводила к пустым поездкам и жалобам. Совсем частые запросы тормозили продажи на кассах, поэтому остановились на интервале, который устраивает обе стороны."
+      }
+    },
+    {
+      "id": "s24",
+      "similar": true,
+      "group": "paraphrase_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Тесты хранилища работают с настоящей базой в контейнере",
+        "short": "",
+        "body": "Слой доступа к данным проверяем на PostgreSQL, который поднимает Testcontainers. Моки базы не пишем.\n\nМоки пропустили ошибку в запросе с блокировкой: тесты были зелёными, а продакшен падал. Контейнер стартует за три секунды, это терпимо."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Вместо моков базы данных — Testcontainers",
+        "short": "Для тестов репозиториев запускаем реальный PostgreSQL через Testcontainers и отказываемся от подделок.",
+        "body": "Подделка повторяет наши представления о базе, а не её поведение. Ошибки в блокировках и типах видны только на настоящем сервере. Несколько лишних секунд на запуск нас не смущают."
+      }
+    },
+    {
+      "id": "s25",
+      "similar": true,
+      "group": "paraphrase_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Оценку в электронном дневнике нельзя удалить, только исправить",
+        "short": "",
+        "body": "Учитель может изменить оценку, но прежнее значение остаётся в истории вместе с автором и датой.\n\nРодители спорили с учителями о пропавших отметках, и проверить что-либо было невозможно. С историей любой спор решается за минуту."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "История исправлений оценок вместо удаления",
+        "short": "",
+        "body": "Кнопки «удалить» у оценки нет: отметку исправляют, а в журнале видно, кто, когда и что поменял.\n\nИсчезнувшие отметки вызывали конфликты между школой и семьёй. Теперь предыдущие значения сохраняются навсегда, и администрация может восстановить ход событий."
+      }
+    },
+    {
+      "id": "s26",
+      "similar": true,
+      "group": "paraphrase_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Замок велосипеда открывается по Bluetooth, если нет сети",
+        "short": "Когда у телефона нет интернета, приложение проката открывает замок напрямую через Bluetooth.",
+        "body": "В парках и у воды связь плохая, и люди стояли возле велосипеда с крутящимся индикатором. Замок проверяет подписанный токен, который приложение получило заранее."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Прокат: запасной способ открыть замок без интернета — Bluetooth",
+        "short": "",
+        "body": "Если сервер недоступен, телефон связывается с замком велосипеда по Bluetooth и передаёт заранее выданный подписанный токен.\n\nЧасть стоянок находится там, где мобильная сеть почти не ловит. Раньше поездку в таких местах просто нельзя было начать."
+      }
+    },
+    {
+      "id": "s27",
+      "similar": true,
+      "group": "paraphrase_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Повторы при импорте выписок находим по хешу операции",
+        "short": "Для каждой строки выписки считаем хеш от даты, суммы, счёта и назначения; уже известные строки пропускаем.",
+        "body": "Пользователи загружают выписки с пересекающимися периодами, и расходы задваивались. Банк не даёт номера операции, поэтому собственный хеш — единственный надёжный признак."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Импорт банковской выписки не создаёт дублей благодаря хешу",
+        "short": "",
+        "body": "Операция получает отпечаток: хеш даты, суммы, счёта и назначения платежа. Если такой уже есть в базе, строка не импортируется.\n\nЛюди часто скачивают выписку за месяц поверх недельной. Идентификаторов в файле нет, так что сравнивать больше не по чему."
+      }
+    },
+    {
+      "id": "s28",
+      "similar": true,
+      "group": "paraphrase_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Сервисы пишут логи в stdout в формате JSON",
+        "short": "",
+        "body": "Каждая запись лога — одна строка JSON в стандартном выводе, файлов на диске нет.\n\nСборщик логов сам забирает вывод контейнеров. Текстовые строки приходилось разбирать регулярными выражениями, и они ломались при каждом изменении формата."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Структурированные логи: JSON в стандартный вывод",
+        "short": "",
+        "body": "Приложение не ведёт собственных файлов логов, а печатает события в stdout по одному JSON-объекту на строку.\n\nПоля можно сразу искать и фильтровать, без хрупких регулярных выражений. Ротация и доставка — забота платформы, а не сервиса."
+      }
+    },
+    {
+      "id": "s29",
+      "similar": true,
+      "group": "paraphrase_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Аудиогид скачивает экскурсию целиком до её начала",
+        "short": "Перед стартом приложение музея загружает все аудиофайлы выбранной экскурсии на телефон.",
+        "body": "В залах с толстыми стенами сеть пропадает, и рассказ обрывался на полуслове. У входа есть хороший Wi-Fi, загрузка занимает меньше минуты."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Все записи экскурсии загружаем заранее, без потоковой передачи",
+        "short": "",
+        "body": "Посетитель выбирает экскурсию, и телефон сразу сохраняет все её аудиозаписи. Во время прогулки по музею сеть не нужна.\n\nСтены старого здания глушат сигнал, поэтому звук прерывался. У касс Wi-Fi быстрый, там и скачиваем."
+      }
+    },
+    {
+      "id": "s30",
+      "similar": true,
+      "group": "paraphrase_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Первые три сообщения новичка проходят премодерацию",
+        "short": "На форуме садоводов первые три сообщения нового участника публикуются только после проверки модератором.",
+        "body": "Почти весь спам приходит со свежих аккаунтов в первых же сообщениях. После трёх одобренных записей человек пишет свободно, и модераторы не перегружены."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Форум: новые участники пишут через модератора, пока не одобрены три сообщения",
+        "short": "",
+        "body": "Пока у аккаунта нет трёх одобренных сообщений, каждое новое попадает в очередь на проверку. Потом ограничение снимается само.\n\nСпамеры регистрируются и сразу публикуют ссылки, а постоянные участники почти никогда не нарушают правил."
+      }
+    },
+    {
+      "id": "s31",
+      "similar": true,
+      "group": "paraphrase_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Прогноз погоды кэшируем в Redis на 30 минут",
+        "short": "Ответ поставщика прогноза хранится в Redis полчаса и только потом запрашивается заново.",
+        "body": "Поставщик берёт деньги за каждый запрос, а сам обновляет данные раз в час. С кэшем счёт уменьшился в двадцать раз, и виджет открывается мгновенно."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Полчаса жизни для прогноза в кэше",
+        "short": "Виджет берёт прогноз из Redis, а к внешнему поставщику мы обращаемся не чаще раза в 30 минут на город.",
+        "body": "Запросы к поставщику платные, при этом его модель пересчитывается раз в час. Получасовая давность никому не заметна, зато экономия большая."
+      }
+    },
+    {
+      "id": "s32",
+      "similar": true,
+      "group": "paraphrase_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Отмена в редакторе схем построена на журнале команд",
+        "short": "",
+        "body": "Каждое действие пользователя — команда, которая умеет выполниться и откатиться. Отмена идёт по журналу назад.\n\nСнимки всего документа занимали сотни мегабайт на больших схемах. Команды маленькие, и их же удобно пересылать при совместной работе."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Undo через обратимые команды, а не через снимки документа",
+        "short": "Редактор схем записывает действия как обратимые команды; чтобы отменить шаг, он выполняет обратную операцию.",
+        "body": "Хранить копию схемы на каждый шаг слишком дорого по памяти. Список команд лёгкий и пригодится для совместного редактирования, где всё равно надо передавать отдельные действия."
+      }
+    },
+    {
+      "id": "s33",
+      "similar": true,
+      "group": "paraphrase_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Артикулы запчастей храним в верхнем регистре и без пробелов",
+        "short": "При сохранении артикул приводится к единому виду: заглавные буквы, никаких пробелов и дефисов.",
+        "body": "Кладовщики набирают один и тот же номер по-разному, и на складе появлялись две карточки одной детали. Единая запись делает поиск и проверку уникальности простыми."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Единый вид артикула на складе",
+        "short": "Пробелы и дефисы из артикула убираем, буквы делаем заглавными — и только потом пишем в базу.",
+        "body": "Одна деталь попадала в каталог несколько раз, потому что её номер вводили то слитно, то с дефисом. Поисковый запрос проходит такую же обработку, поэтому человек может писать как привык."
+      }
+    },
+    {
+      "id": "s34",
+      "similar": true,
+      "group": "paraphrase_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Письма отправляет фоновая очередь, а не обработчик запроса",
+        "short": "Обработчик только ставит письмо в очередь; отправкой занимается отдельный воркер.",
+        "body": "Почтовый сервер иногда отвечает по десять секунд, и всё это время пользователь смотрел на белую страницу регистрации. Воркер спокойно повторит попытку, если отправка не удалась."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Отправка почты вынесена в фон",
+        "short": "",
+        "body": "Веб-запрос не ждёт почтового сервера: письмо попадает в очередь, и его отправляет воркер.\n\nРегистрация зависала, когда почта тормозила, а при ошибке письмо терялось. Из очереди его можно отправить ещё раз без участия пользователя."
+      }
+    },
+    {
+      "id": "s35",
+      "similar": true,
+      "group": "cross_language",
+      "a": {
+        "kind": "decision",
+        "title": "Ferry tickets are signed QR codes that work offline",
+        "short": "",
+        "body": "The ticket QR code contains the trip data and a signature, so the crew can check it without a network.\n\nThere is no coverage at the island piers. The scanner app has the public key and verifies the ticket itself. Used tickets are synchronised when the ship is back in the harbour."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Билет на паром — QR-код с подписью, проверка без сети",
+        "short": "",
+        "body": "В QR-коде лежат данные рейса и цифровая подпись. Приложение контролёра проверяет её открытым ключом и не обращается к серверу.\n\nНа островных причалах нет связи, поэтому онлайн-проверка останавливала посадку. Отметки об использовании уходят на сервер позже, в порту."
+      }
+    },
+    {
+      "id": "s36",
+      "similar": true,
+      "group": "cross_language",
+      "a": {
+        "kind": "decision",
+        "title": "Версию API указываем в пути URL",
+        "short": "Версия публичного API стоит в начале пути: /v1/, /v2/ и так далее.",
+        "body": "Заголовок с версией клиенты забывали, и им молча доставалась новая. Путь виден в логах, в документации и в адресной строке, его легко направить на нужный сервис."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Public API: version goes into the URL path",
+        "short": "Clients choose the API version by the path prefix, such as /v1/ or /v2/, not by a header.",
+        "body": "Partners forgot to send the version header and were surprised by changes. A prefix is visible everywhere, including logs and examples, and the gateway can route on it without extra rules."
+      }
+    },
+    {
+      "id": "s37",
+      "similar": true,
+      "group": "cross_language",
+      "a": {
+        "kind": "decision",
+        "title": "The chess clock runs on the server",
+        "short": "Remaining time is counted by the server; the browser only draws it.",
+        "body": "A client clock can be changed by the player, and two browsers never agree. The server subtracts the time of each move and decides when a flag falls. The network delay is compensated up to half a second."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Время в шахматной партии считает сервер",
+        "short": "",
+        "body": "Часы партии идут на сервере, а браузер лишь показывает остаток. Решение о просроченном времени тоже принимает сервер.\n\nЧасам на стороне игрока верить нельзя: их легко подкрутить, да и у соперников они расходятся. Небольшую сетевую задержку, до половины секунды, возвращаем игроку."
+      }
+    },
+    {
+      "id": "s38",
+      "similar": true,
+      "group": "cross_language",
+      "a": {
+        "kind": "decision",
+        "title": "Даты заезда и выезда храним без часового пояса",
+        "short": "В бронировании гостиницы дата заезда — это календарный день, тип date, без времени и пояса.",
+        "body": "Гость из другого пояса бронировал ночь на пятое, а в базе оказывалось четвёртое. Дата относится к месту, где стоит гостиница, и пересчитывать её не нужно."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Check-in and check-out are plain calendar dates",
+        "short": "Hotel bookings use the date type for arrival and departure, with no time and no time zone.",
+        "body": "With timestamps, a guest who booked from another continent got a night that was shifted by one day. A stay belongs to the local calendar of the hotel, so there is nothing to convert."
+      }
+    },
+    {
+      "id": "s39",
+      "similar": true,
+      "group": "cross_language",
+      "a": {
+        "kind": "decision",
+        "title": "The documentation site is built with Hugo",
+        "short": "We generate the docs as static pages with Hugo and serve them from a plain web server.",
+        "body": "The previous Node-based generator took six minutes and broke with every update of its plugins. Hugo is one binary and builds all pages in two seconds. Writers can run it on their laptops."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Документацию собираем на Hugo",
+        "short": "Сайт документации — статические страницы, которые генерирует Hugo.",
+        "body": "Старый генератор на Node собирал сайт по шесть минут и постоянно ломался из-за плагинов. Hugo — один исполняемый файл, сборка занимает пару секунд, и авторам текстов легко запустить её у себя."
+      }
+    },
+    {
+      "id": "s40",
+      "similar": true,
+      "group": "cross_language",
+      "a": {
+        "kind": "decision",
+        "title": "Датчик улья обновляет прошивку через два раздела",
+        "short": "",
+        "body": "Новая прошивка записывается во второй раздел, и датчик переключается на него после проверки. Если загрузка не удалась, он возвращается к прежней.\n\nУльи стоят далеко, и ехать к каждому «кирпичу» с программатором слишком дорого."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Beehive sensors use A/B firmware partitions",
+        "short": "An update is written to the inactive partition, and the sensor goes back to the old firmware if the new one does not start.",
+        "body": "The hives are hours away from the office. One failed update in spring meant a day of driving with a programmer. Two partitions cost some flash memory, but a sensor can no longer be bricked by an update."
+      }
+    },
+    {
+      "id": "s41",
+      "similar": true,
+      "group": "cross_language",
+      "a": {
+        "kind": "decision",
+        "title": "Hash passwords with Argon2id",
+        "short": "New passwords are hashed with Argon2id; old bcrypt hashes are replaced at the next login.",
+        "body": "Argon2id needs a lot of memory for each guess, which makes attacks on graphics cards expensive. Forcing all users to reset their passwords would annoy them, so we migrate quietly when they sign in."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Пароли хешируем алгоритмом Argon2id",
+        "short": "Для паролей используем Argon2id, а старые хеши bcrypt обновляем, когда пользователь входит в систему.",
+        "body": "Подбор на видеокартах при Argon2id дорог из-за расхода памяти. Массового сброса паролей не делаем: при входе у нас есть пароль, и мы незаметно пересчитываем хеш."
+      }
+    },
+    {
+      "id": "s42",
+      "similar": true,
+      "group": "cross_language",
+      "a": {
+        "kind": "decision",
+        "title": "Видео уроков режем на сегменты HLS по 6 секунд",
+        "short": "Курсы раздаются по HLS, длина одного сегмента — шесть секунд.",
+        "body": "Сегменты по две секунды создавали слишком много запросов к CDN, а по десять — плеер долго переключал качество. Шесть секунд дают быстрый старт при разумном числе файлов."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Six-second HLS segments for course videos",
+        "short": "",
+        "body": "Lessons are delivered as HLS with segments of 6 seconds.\n\nShort segments multiplied the requests that we pay the CDN for. Long ones made the player slow to change quality on a bad connection. Six seconds was the best compromise in our tests with students."
+      }
+    },
+    {
+      "id": "s43",
+      "similar": true,
+      "group": "same_lesson_en",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "rust"
+          ],
+          "role": "fix",
+          "failure": "test.failed"
+        },
+        "lesson": "Give every test its own temporary directory. Tests that share one folder delete each other's files when they run in parallel.",
+        "evidence": "build 214"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "rust"
+          ],
+          "role": "fix",
+          "failure": "test.failed"
+        },
+        "lesson": "When tests fail only in a parallel run, look for a common folder on disk and create a fresh temp dir inside each test instead.",
+        "evidence": "nightly run 88, three tests failed at random"
+      }
+    },
+    {
+      "id": "s44",
+      "similar": true,
+      "group": "same_lesson_en",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "python"
+          ],
+          "role": "fix",
+          "failure": "timeout"
+        },
+        "lesson": "Always pass a timeout to subprocess.run. A child process that waits for input blocks the whole job forever.",
+        "evidence": "job 5120 hung for two hours"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "python",
+            "ffmpeg"
+          ],
+          "role": null,
+          "failure": ""
+        },
+        "lesson": "Never start an external program from Python without a time limit: set the timeout argument of subprocess, because the child may hang and take the worker with it.",
+        "evidence": "incident note 17"
+      }
+    },
+    {
+      "id": "s45",
+      "similar": true,
+      "group": "same_lesson_en",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "postgresql"
+          ],
+          "role": "fix",
+          "failure": "migration.failed"
+        },
+        "lesson": "Build indexes on big tables with CREATE INDEX CONCURRENTLY. The ordinary form blocks writes until it is done.",
+        "evidence": "migration 0042, orders locked for 9 minutes"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "postgresql"
+          ],
+          "role": "fix",
+          "failure": "migration.failed"
+        },
+        "lesson": "A plain CREATE INDEX stops all inserts on a large table while it runs, so migrations must add the CONCURRENTLY option.",
+        "evidence": "migration 0077 rolled back"
+      }
+    },
+    {
+      "id": "s46",
+      "similar": true,
+      "group": "same_lesson_en",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "go"
+          ],
+          "role": "fix",
+          "failure": "resource.leak"
+        },
+        "lesson": "Close the response body after every HTTP call, also when you do not read it. Otherwise connections are never reused and the process runs out of sockets.",
+        "evidence": "load test 12"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "go"
+          ],
+          "role": null,
+          "failure": ""
+        },
+        "lesson": "Put defer resp.Body.Close() right after the error check of an HTTP request; forgotten bodies keep connections open until no file descriptors are left.",
+        "evidence": "review of the tile proxy"
+      }
+    },
+    {
+      "id": "s47",
+      "similar": true,
+      "group": "same_lesson_en",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "docker"
+          ],
+          "role": "fix",
+          "failure": "build.failed"
+        },
+        "lesson": "Pin the base image by digest in the Dockerfile. A moving tag changed under us and broke the build without any commit.",
+        "evidence": "build 903"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "docker",
+            "alpine"
+          ],
+          "role": null,
+          "failure": "build.failed"
+        },
+        "lesson": "Do not rely on a tag like latest for the base image: write its digest, so that the same Dockerfile gives the same build next month.",
+        "evidence": "pipeline 1177, libc changed overnight"
+      }
+    },
+    {
+      "id": "s48",
+      "similar": true,
+      "group": "same_lesson_ru",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "node"
+          ],
+          "role": "fix",
+          "failure": "build.failed"
+        },
+        "lesson": "В CI ставь зависимости командой npm ci, а не npm install: она берёт версии строго из lock-файла и не меняет его.",
+        "evidence": "сборка 341"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "node"
+          ],
+          "role": "fix",
+          "failure": "build.failed"
+        },
+        "lesson": "Не запускай npm install на сервере сборки — он может подтянуть новые версии пакетов. Для точной установки по lock-файлу есть npm ci.",
+        "evidence": "сборка 412, внезапно обновился плагин"
+      }
+    },
+    {
+      "id": "s49",
+      "similar": true,
+      "group": "same_lesson_ru",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "typescript",
+            "playwright"
+          ],
+          "role": "fix",
+          "failure": "test.flaky"
+        },
+        "lesson": "В браузерных тестах не ставь паузы фиксированной длины. Жди конкретного условия: появления элемента или ответа сервера.",
+        "evidence": "прогон 77"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "playwright"
+          ],
+          "role": null,
+          "failure": "test.failed"
+        },
+        "lesson": "Вместо sleep в тестах интерфейса используй ожидание нужного состояния страницы, иначе на медленной машине тест будет падать через раз.",
+        "evidence": "ночной прогон 130, упало 4 теста"
+      }
+    },
+    {
+      "id": "s50",
+      "similar": true,
+      "group": "same_lesson_ru",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "python"
+          ],
+          "role": "fix",
+          "failure": "test.failed"
+        },
+        "lesson": "Передавай в код текущее время как параметр и фиксируй его в тестах. Тесты, которые смотрят на настоящие часы, ломаются около полуночи и в конце месяца.",
+        "evidence": "сборка 58, 31 января"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "java"
+          ],
+          "role": null,
+          "failure": "test.failed"
+        },
+        "lesson": "Если тест зависит от сегодняшней даты, подставь фиксированные часы: код должен получать время снаружи, а не спрашивать у системы, иначе ночью и на границе месяцев он упадёт.",
+        "evidence": "отчёт о падении 19"
+      }
+    },
+    {
+      "id": "d01",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "Shopping carts of the flower shop live in Redis for two hours",
+        "short": "A cart is a Redis key that expires two hours after the last change.",
+        "body": "Most visitors buy within twenty minutes or not at all. Carts in the main database had grown to millions of dead rows. Losing an old cart is acceptable to the shop owner."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "A shopping cart holds at most 50 flower items",
+        "short": "The flower shop refuses to put more than fifty items into one cart.",
+        "body": "Larger orders are for weddings and need a talk with a florist about delivery and price. The cart page shows the phone number when the limit is reached."
+      }
+    },
+    {
+      "id": "d02",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "Poll the bus delay feed every 20 seconds",
+        "short": "",
+        "body": "We fetch live delays from the operator three times a minute.\n\nThe operator updates the delay feed about every 15 seconds and limits us to five requests a minute. Twenty seconds keeps the departure board fresh and stays far below the limit."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Show a bus delay only from three minutes",
+        "short": "",
+        "body": "The departure board marks a bus as delayed when it is at least three minutes late. Smaller delays from the feed are ignored.\n\nNumbers that jump between one and two minutes made passengers nervous and carried no useful information."
+      }
+    },
+    {
+      "id": "d03",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "Product thumbnails are WebP",
+        "short": "The furniture store generates all product thumbnails in WebP format.",
+        "body": "WebP files are about a third smaller than our JPEG thumbnails at the same visible quality. All browsers that our customers use can show them, so there is no second format to maintain."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Product thumbnails come in three widths",
+        "short": "For each furniture photo we make thumbnails of 160, 320 and 640 pixels.",
+        "body": "The list, the grid and the detail page need different sizes. Any other width is scaled by the browser. A free choice of size had filled the storage with nearly equal thumbnails."
+      }
+    },
+    {
+      "id": "d04",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "Matchmaking prefers low ping over equal skill",
+        "short": "The matchmaker of the racing game first looks for players within 60 ms and only then compares skill.",
+        "body": "In a race, lag spoils the game for everyone, while a stronger rival is only a harder evening. Surveys after matches confirmed this order."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Matchmaking expands the skill range after 30 seconds",
+        "short": "",
+        "body": "A player who waits longer than thirty seconds gets a wider skill range, and it grows again every ten seconds.\n\nAt night there are few players in the racing game, and a strict matchmaker left people alone in the lobby."
+      }
+    },
+    {
+      "id": "d05",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "The incremental build cache is keyed by content hash",
+        "short": "A compiled module is reused when the hash of its source and flags is the same.",
+        "body": "File times change after a git checkout although the content does not, and this caused full rebuilds. Hashing all sources of the compiler takes less than 100 ms."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "The incremental build cache is limited to 2 GB",
+        "short": "When the build cache grows over two gigabytes, the least recently used modules are removed.",
+        "body": "Developers found caches of 40 GB on their laptops. A normal working set of compiled modules is below one gigabyte, so the limit rarely causes a rebuild."
+      }
+    },
+    {
+      "id": "d06",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "Dental appointment reminders go out 24 hours before the visit",
+        "short": "Patients get one SMS reminder a day before their appointment.",
+        "body": "The dentist can still offer a cancelled slot to somebody else if she learns about it a day earlier. A reminder two hours before the visit was too late for that."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Appointment reminders contain a cancel link",
+        "short": "",
+        "body": "The SMS reminder has a short link with which the patient can cancel the appointment without calling.\n\nMany people do not cancel because the phone line of the dental practice is busy. An empty chair costs more than the longer SMS."
+      }
+    },
+    {
+      "id": "d07",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "River gauges measure the water level every five minutes",
+        "short": "Each gauge takes a reading of the water level at five-minute intervals.",
+        "body": "In the narrow valley a flood wave passes within an hour, so a quarter-hour interval could miss the peak. The gauges have mains power, and frequent readings cost nothing."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "A flood alert needs three high water level readings in a row",
+        "short": "One reading above the limit does not raise an alert; three consecutive ones do.",
+        "body": "Floating branches touch the gauge and produce single wrong values. In spring this gave us eleven false flood alerts, and the fire brigade stopped trusting the system."
+      }
+    },
+    {
+      "id": "d08",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "Keep nightly database backups for 30 days",
+        "short": "The nightly PostgreSQL dump of the ticket shop is deleted after thirty days.",
+        "body": "Errors in the data are normally found within two weeks. Older backups contain personal data that we may not keep without a reason, so there is no yearly archive."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Database backups are encrypted before upload",
+        "short": "We encrypt each PostgreSQL dump with age before it leaves the server.",
+        "body": "Backups of the ticket shop are stored with an outside provider. Whoever gets access to that storage must not be able to read customer data. The private key is kept offline in two places."
+      }
+    },
+    {
+      "id": "d09",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "Lock the login for ten minutes after five wrong passwords",
+        "short": "Five failed login attempts block the account for ten minutes.",
+        "body": "This makes guessing passwords hopeless and hardly affects people who made a typing mistake. A permanent lock would let anybody shut out other members of the choir portal."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Login links by email expire after 15 minutes",
+        "short": "",
+        "body": "Members of the choir portal can log in with a link sent by email. The link works once and only for fifteen minutes.\n\nMailboxes are shared in some families and old mails stay there for years. A forgotten login link must not open an account."
+      }
+    },
+    {
+      "id": "d10",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "Retry failed webhooks up to eight times",
+        "short": "A webhook that is not answered with a 2xx status is sent again, at most eight times over one day.",
+        "body": "Receivers of our shipping events have short outages during their deployments. Growing pauses between the attempts give them time to recover. After the last attempt we send an email to the owner."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Sign webhooks with HMAC",
+        "short": "Each webhook carries an HMAC-SHA256 signature of its body in a header.",
+        "body": "The address of a receiver is not a secret, so anybody could send fake shipping events to it. With the signature the receiver can check that a webhook comes from us and was not changed."
+      }
+    },
+    {
+      "id": "d11",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "Render utility bills to PDF with headless Chromium",
+        "short": "",
+        "body": "The PDF of a utility bill is printed from an HTML page by headless Chromium.\n\nDesigners know HTML and CSS, and the preview in the browser is the same as the paper. The PDF library we used before needed code for every change of the layout."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Utility bill PDFs are created once and then frozen",
+        "short": "We store the PDF of a bill when it is issued and never render it again.",
+        "body": "A changed template must not alter bills that were already sent. Tax rules want the same document for ten years. Corrections are made with a new bill that refers to the old one."
+      }
+    },
+    {
+      "id": "d12",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "Partition the orders topic by customer id",
+        "short": "Messages in the Kafka topic for orders use the customer id as the key.",
+        "body": "All events of one customer land in the same partition and stay in order. Partitioning by order id let a cancellation of a subscription overtake its creation."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "The orders topic keeps messages for seven days",
+        "short": "Kafka deletes messages of the orders topic after a week.",
+        "body": "A consumer that is down over a long weekend can catch up. Older orders are in the data warehouse. With unlimited retention the brokers ran out of disk twice."
+      }
+    },
+    {
+      "id": "d13",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "The gym exports its member list as CSV",
+        "short": "",
+        "body": "The member export is a CSV file in UTF-8 with a header row.\n\nThe gym manager opens it in a spreadsheet and the accountant imports it into another program. Both can read CSV, and we do not need a library to write it."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Large member exports run in the background",
+        "short": "An export of the member list with more than 10,000 rows is prepared by a job, and the manager gets a link by email.",
+        "body": "Chains with many gyms waited until the request timed out. Small exports are still downloaded at once, because a link in the mail would be slower for them."
+      }
+    },
+    {
+      "id": "d14",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "Terraform state is stored in an S3 bucket with locking",
+        "short": "The Terraform state lives in one versioned bucket, and a lock prevents parallel runs.",
+        "body": "Two people applied changes at the same time from local state and one subnet disappeared. Versioning lets us return to an earlier state after a mistake."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Terraform modules are referenced by version tag",
+        "short": "Every use of a shared Terraform module names a git tag, never the main branch.",
+        "body": "A change in a network module altered three environments that nobody wanted to touch. With tags each environment moves to a new module version when its owner is ready."
+      }
+    },
+    {
+      "id": "d15",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "Limit the search endpoint to 30 requests per minute",
+        "short": "One API key may call the job board's search endpoint thirty times a minute.",
+        "body": "Two scrapers caused half of the database load. Real integrations search a few times per minute. A client above the limit gets status 429 and the time to wait."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Limit the CV upload endpoint to five requests per minute",
+        "short": "",
+        "body": "An API key of the job board may upload at most five CV files per minute.\n\nEach upload starts a virus scan and a text extraction that need ten seconds of CPU time. A burst of uploads used to delay all other candidates."
+      }
+    },
+    {
+      "id": "d16",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "Integration tests run in parallel, one schema per worker",
+        "short": "Each worker creates its own PostgreSQL schema, so integration tests do not see each other's rows.",
+        "body": "The suite of the insurance portal took 25 minutes in sequence and now needs six. A database per worker also works but takes longer to create."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Integration tests use the production version of PostgreSQL",
+        "short": "",
+        "body": "The version of PostgreSQL in the integration tests must be the one that runs in production, now 16.\n\nThe tests of the insurance portal passed on 14, and a query then failed after release because the planner behaves differently. The version is read from one shared file."
+      }
+    },
+    {
+      "id": "d17",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "A late bid extends the auction by two minutes",
+        "short": "If a bid arrives in the last two minutes, the end of the auction moves two minutes back.",
+        "body": "Bots placed their bids in the last second and real collectors of old radios left the site. With the extension everybody has time to answer."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Each bid must be at least 5% higher than the last one",
+        "short": "The auction accepts a bid only if it raises the price by five percent or more.",
+        "body": "Two bidders added one cent at a time for an hour, and the seller of the radio got forty emails. A percentage works for cheap and for expensive lots."
+      }
+    },
+    {
+      "id": "d18",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "The Android app of the bird guide needs Android 9 or newer",
+        "short": "We set the minimum Android version to 9.",
+        "body": "Only two percent of our users have older phones. Supporting them blocks the current audio library, which we need for bird calls. They can keep using the last old release."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "The Android app of the bird guide is written with Jetpack Compose",
+        "short": "New screens of the Android app are made in Compose, not in XML layouts.",
+        "body": "The lists of birds share many small elements, and in Compose they are simple functions. Old XML screens stay until somebody has to change them anyway."
+      }
+    },
+    {
+      "id": "d19",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "The image resizing service is written in Rust",
+        "short": "",
+        "body": "We write the service that resizes images for the real estate site in Rust.\n\nThe Python version needed 1.5 GB of memory with large photos and was killed often. Rust gives us control of memory, and two people in the team know it well."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "The image resizing service rejects files over 25 MB",
+        "short": "Agents of the real estate site cannot upload an image larger than 25 MB.",
+        "body": "Photos from normal cameras are below 15 MB. The bigger files were raw formats or whole brochures, and the resizing service spent minutes on them only to fail."
+      }
+    },
+    {
+      "id": "d20",
+      "similar": false,
+      "group": "shared_terms_en",
+      "a": {
+        "kind": "decision",
+        "title": "Recurring calendar events are stored as RRULE strings",
+        "short": "",
+        "body": "A recurring event is one row with a rule in the iCalendar format.\n\nOther calendars understand RRULE, so import and export are simple. A copy per occurrence made it impossible to change the whole series of band rehearsals at once."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Recurring calendar events are shown at most two years ahead",
+        "short": "The calendar expands a recurring event only for the next 24 months.",
+        "body": "Rehearsals without an end date would give an endless list. Nobody plans the band's evenings for longer than that, and the month view stays fast with a fixed upper bound."
+      }
+    },
+    {
+      "id": "d21",
+      "similar": false,
+      "group": "shared_terms_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Координаты такси передаём каждые 15 секунд",
+        "short": "Приложение водителя отправляет GPS-координаты четыре раза в минуту.",
+        "body": "При более частой отправке телефон садится за половину смены. Для карты у пассажира пятнадцати секунд хватает: между точками движение машины сглаживаем."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Треки поездок такси храним 14 дней",
+        "short": "GPS-координаты поездки удаляются через две недели после её окончания.",
+        "body": "Почти все споры о маршруте начинаются в первую неделю. Дольше держать перемещения водителей и пассажиров незачем, это лишний риск при утечке."
+      }
+    },
+    {
+      "id": "d22",
+      "similar": false,
+      "group": "shared_terms_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Билет в театр можно вернуть не позднее чем за сутки",
+        "short": "",
+        "body": "Возврат билета через сайт доступен, пока до спектакля остаётся больше 24 часов.\n\nЗа сутки касса ещё успевает продать место. Раньше билеты сдавали за десять минут до начала, и ряды оставались пустыми."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Деньги за билет возвращаем на ту же карту",
+        "short": "",
+        "body": "При возврате театрального билета сумма уходит на карту, с которой была оплата.\n\nВозврат на другую карту использовали мошенники с крадеными реквизитами. Платёжная система тоже поддерживает только обратную операцию по исходному платежу."
+      }
+    },
+    {
+      "id": "d23",
+      "similar": false,
+      "group": "shared_terms_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Поиск семян понимает латинские названия растений",
+        "short": "В магазине семян можно искать и по обычному названию, и по латинскому.",
+        "body": "Опытные садоводы вводят латынь, чтобы не путаться в местных названиях. Второе название уже есть в карточках поставщика, нужно только добавить его в индекс поиска."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Подсказки в поиске семян появляются с третьей буквы",
+        "short": "",
+        "body": "Пока введено меньше трёх букв, поиск не показывает подсказок.\n\nПо одной-двум буквам список получается случайным: половина каталога растений начинается одинаково. Заодно сервер получает в несколько раз меньше запросов."
+      }
+    },
+    {
+      "id": "d24",
+      "similar": false,
+      "group": "shared_terms_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Меню школьной столовой публикуем в пятницу",
+        "short": "Меню на следующую неделю появляется в приложении каждую пятницу до полудня.",
+        "body": "Родителям нужны выходные, чтобы решить, в какие дни ребёнок берёт еду с собой. Раньше столовая не успевает: поставщик подтверждает продукты в четверг вечером."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "В меню школьной столовой обязательно указываем аллергены",
+        "short": "",
+        "body": "Блюдо нельзя добавить в меню, пока не заполнен список аллергенов. Пустой список тоже нужно подтвердить явно.\n\nПовар однажды забыл про орехи в соусе. Теперь о составе блюда родители узнают из приложения, а не после обеда."
+      }
+    },
+    {
+      "id": "d25",
+      "similar": false,
+      "group": "shared_terms_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Тракторы отправляют телеметрию по MQTT",
+        "short": "Телеметрия с трактора идёт на брокер по протоколу MQTT.",
+        "body": "В поле связь рвётся каждые несколько минут, а MQTT сам доставляет накопленные сообщения после переподключения. HTTP-запросы на таком канале тратили больше трафика на заголовки, чем на данные."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Телеметрию тракторов храним в ClickHouse",
+        "short": "Показания с тракторов складываем в ClickHouse, а не в основную базу.",
+        "body": "За сезон набирается два миллиарда строк, и отчёты по расходу топлива в PostgreSQL считались минутами. Колоночное хранение сжимает телеметрию примерно в десять раз."
+      }
+    },
+    {
+      "id": "d26",
+      "similar": false,
+      "group": "shared_terms_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Ночью уведомления не отправляем",
+        "short": "",
+        "body": "С 22:00 до 8:00 по местному времени приложение для изучения языков не шлёт push-уведомлений.\n\nПосле ночных напоминаний люди отключали уведомления совсем. Всё, что накопилось за ночь, уходит утром одним сообщением."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Уведомление о серии занятий отправляем один раз в день",
+        "short": "Напоминание не прервать серию приходит не чаще одного раза в сутки.",
+        "body": "Три push-уведомления подряд про одну и ту же серию раздражали учеников. Время выбираем по тому часу, когда человек обычно занимается языком."
+      }
+    },
+    {
+      "id": "d27",
+      "similar": false,
+      "group": "shared_terms_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Сборка в CI прерывается через 20 минут",
+        "short": "",
+        "body": "Любая задача CI, которая работает дольше двадцати минут, останавливается и считается упавшей.\n\nОбычная сборка банка тестов занимает восемь. Зависшие задачи занимали всех исполнителей на выходных, и в понедельник очередь была на полдня."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Кэш зависимостей в CI привязан к lock-файлу",
+        "short": "CI берёт кэш зависимостей по хешу lock-файла, а при его изменении собирает заново.",
+        "body": "Общий кэш без ключа накапливал старые пакеты, и сборка проходила с версиями, которых в проекте уже нет. С хешем каждый набор зависимостей живёт отдельно."
+      }
+    },
+    {
+      "id": "d28",
+      "similar": false,
+      "group": "shared_terms_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Фотопечать принимает только JPEG и PNG",
+        "short": "",
+        "body": "Загрузить на печать можно файлы в форматах JPEG и PNG, остальные отклоняем сразу.\n\nПечатная машина понимает два формата, а автоматическая конвертация HEIC портила цвета. Понятный отказ при загрузке лучше бракованного фото."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Фотографии клиентов удаляем через 60 дней после печати",
+        "short": "",
+        "body": "Файлы заказа фотопечати хранятся два месяца, затем стираются.\n\nЗа это время приходят все просьбы перепечатать брак. Снимки личные, часто с детьми, и держать их дольше нет причин. О сроке предупреждаем при загрузке."
+      }
+    },
+    {
+      "id": "d29",
+      "similar": false,
+      "group": "shared_terms_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Авария лифта включает звук у диспетчера",
+        "short": "Сообщение о застрявшем лифте сопровождается звуковым сигналом, пока диспетчер его не подтвердит.",
+        "body": "Диспетчер следит за сорока домами и не всегда смотрит на экран. Однажды люди просидели в лифте двадцать минут, потому что красную строку никто не заметил."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Журнал аварий лифтов доступен только для чтения",
+        "short": "Записи об авариях лифтов никто не может изменить, даже администратор диспетчерской.",
+        "body": "Журнал запрашивает надзорная служба, и он должен быть доказательством. Если диспетчер ошибся, он добавляет новую запись с пояснением, а старая остаётся."
+      }
+    },
+    {
+      "id": "d30",
+      "similar": false,
+      "group": "shared_terms_ru",
+      "a": {
+        "kind": "decision",
+        "title": "В админке интернет-магазина обуви три роли",
+        "short": "Сотрудник в админке может быть оператором, кладовщиком или владельцем.",
+        "body": "Отдельные права на каждую кнопку настраивали часами и всё равно путались. Три роли покрывают всех, кто работает в магазине, а новую добавим, когда появится настоящая причина."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Вход в админку магазина обуви только со вторым фактором",
+        "short": "",
+        "body": "Для админки обязателен одноразовый код из приложения, для покупателей — нет.\n\nУ оператора украли пароль и успели изменить цены на половину обуви. Сотрудников немного, поэтому настроить второй фактор каждому несложно."
+      }
+    },
+    {
+      "id": "d31",
+      "similar": false,
+      "group": "shared_terms_cross",
+      "a": {
+        "kind": "decision",
+        "title": "Parcel locker codes have six digits",
+        "short": "The code that opens a parcel locker is a random six-digit number.",
+        "body": "Four digits could be guessed in an evening because a locker station has many doors. Letters are hard to type on the old keypads with gloves. Six digits fit in an SMS and in memory."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Посылка лежит в постамате три дня",
+        "short": "Если посылку не забрали из постамата за три дня, курьер увозит её на склад.",
+        "body": "Ячеек мало, и перед праздниками новые посылки некуда класть. Напоминание с кодом приходит в первый и в последний день, поэтому большинство успевает."
+      }
+    },
+    {
+      "id": "d32",
+      "similar": false,
+      "group": "shared_terms_cross",
+      "a": {
+        "kind": "decision",
+        "title": "Интернет-радио вещает в AAC 128 кбит/с",
+        "short": "Основной поток радиостанции кодируем в AAC с битрейтом 128 кбит/с.",
+        "body": "На слух он не хуже прежнего MP3 на 192, а трафика у мобильных слушателей на треть меньше. Второй поток с другим качеством пока не нужен."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "The radio player keeps a ten-second buffer",
+        "short": "",
+        "body": "The web player of the radio station starts when it has ten seconds of the stream and tries to keep that reserve.\n\nListeners on trains lost the stream in every tunnel. A longer buffer would make the delay to live shows too obvious."
+      }
+    },
+    {
+      "id": "d33",
+      "similar": false,
+      "group": "shared_terms_cross",
+      "a": {
+        "kind": "decision",
+        "title": "Quiz questions have a 20-second timer",
+        "short": "A player of the pub quiz has twenty seconds to answer each question.",
+        "body": "With thirty seconds people searched for the answer on their phones. Ten was too short for long questions. The timer starts when the question is fully shown."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Вопросы викторины храним в файлах YAML",
+        "short": "Каждый раунд викторины — отдельный YAML-файл с вопросами и ответами в репозитории.",
+        "body": "Редакторы присылают вопросы через обычные запросы на слияние, и правки видно построчно. Админка ради двухсот вопросов в год не окупится."
+      }
+    },
+    {
+      "id": "d34",
+      "similar": false,
+      "group": "shared_terms_cross",
+      "a": {
+        "kind": "decision",
+        "title": "Между внутренними сервисами используем gRPC",
+        "short": "Сервисы бронирования яхт общаются друг с другом по gRPC, наружу остаётся обычный HTTP.",
+        "body": "Описания в protobuf дают готовые клиенты для Go и Kotlin. До этого каждая команда писала свой клиент и по-своему понимала необязательные поля."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Every gRPC call must have a deadline",
+        "short": "",
+        "body": "A gRPC call between the yacht booking services without a deadline is rejected by an interceptor. The usual value is two seconds.\n\nOne slow price service held all threads of its callers and the whole booking went down. A deadline turns that into a quick error."
+      }
+    },
+    {
+      "id": "d35",
+      "similar": false,
+      "group": "shared_terms_cross",
+      "a": {
+        "kind": "decision",
+        "title": "Water meter readings are accepted until the 25th",
+        "short": "Residents can send their water meter readings from the 1st to the 25th of each month.",
+        "body": "The bills are calculated on the 26th. Readings that came later forced the office to correct bills by hand. A resident who misses the date is billed by the average."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "К показаниям счётчика воды нужно приложить фото",
+        "short": "Показания счётчика воды принимаем только вместе с фотографией.",
+        "body": "Жильцы путают цифры и иногда вводят номер счётчика вместо показаний. По фото бухгалтер проверяет спорные значения, и ходить по квартирам больше не приходится."
+      }
+    },
+    {
+      "id": "d36",
+      "similar": false,
+      "group": "opposite_en",
+      "a": {
+        "kind": "decision",
+        "title": "Customers may order cakes without an account",
+        "short": "Guest checkout is allowed: a name and a phone number are enough.",
+        "body": "Most people buy a birthday cake once a year. The registration form made a third of them leave. The bakery only needs a number to call when something is unclear."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "An account is required to order a cake",
+        "short": "A customer must register and log in before the cake shop accepts an order.",
+        "body": "Orders with invented phone numbers were baked and never collected. With an account we can see the history of a customer and ask for a deposit after a missed pickup."
+      }
+    },
+    {
+      "id": "d37",
+      "similar": false,
+      "group": "opposite_en",
+      "a": {
+        "kind": "decision",
+        "title": "Cancelled trains stay visible on the departure board",
+        "short": "",
+        "body": "A cancelled train keeps its row and is shown crossed out.\n\nPassengers who look for their train and do not find it think that they have the wrong platform. A crossed-out row answers the question at once."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Remove cancelled trains from the departure board",
+        "short": "",
+        "body": "When a train is cancelled, its row disappears from the board immediately.\n\nThe board has only eight rows. On a day with a storm it was full of trains that do not run, and people could not see the ones that do."
+      }
+    },
+    {
+      "id": "d38",
+      "similar": false,
+      "group": "opposite_en",
+      "a": {
+        "kind": "decision",
+        "title": "All services of the travel portal live in one repository",
+        "short": "We use a monorepo for the travel portal.",
+        "body": "A change of a shared type touches five services and can be reviewed and merged as one commit. Different versions of common code were our most frequent source of bugs."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Each service of the travel portal has its own repository",
+        "short": "The code of the travel portal is split into one repository per service.",
+        "body": "Every push started the tests of all services, and teams waited for each other. With separate repositories a team releases when it wants, and shared code is published as a versioned package."
+      }
+    },
+    {
+      "id": "d39",
+      "similar": false,
+      "group": "opposite_en",
+      "a": {
+        "kind": "decision",
+        "title": "Cross-play is on by default",
+        "short": "Console and PC players of the football game meet in the same matches unless they switch it off.",
+        "body": "Separate pools meant long waits in the evening. Most players never open the settings, so the default decides how full the matches are."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Cross-play is off until the player enables it",
+        "short": "By default console players of the football game meet only console players.",
+        "body": "Players with a controller felt helpless against a mouse and wrote bad reviews. Those who want to play with friends on a PC can turn cross-play on in the settings."
+      }
+    },
+    {
+      "id": "d40",
+      "similar": false,
+      "group": "opposite_en",
+      "a": {
+        "kind": "decision",
+        "title": "Compiler warnings break the CI build",
+        "short": "CI compiles the drone firmware with warnings treated as errors.",
+        "body": "We had 600 warnings, and a real one about an uninitialised variable was hidden among them. If a warning stops the merge, somebody looks at it on the same day."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Compiler warnings do not fail CI",
+        "short": "",
+        "body": "The CI build of the drone firmware reports warnings but stays green.\n\nEach new version of the toolchain brings new warnings and blocked urgent fixes that had nothing to do with them. We look through the list once a month instead."
+      }
+    },
+    {
+      "id": "d41",
+      "similar": false,
+      "group": "opposite_en",
+      "a": {
+        "kind": "decision",
+        "title": "Doctors may change the order of the waiting queue",
+        "short": "A doctor can move any patient up or down in the clinic queue.",
+        "body": "Only a doctor can see that somebody is getting worse. A strict order by arrival once made a child with high fever wait behind three routine checks."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Nobody can reorder the clinic queue by hand",
+        "short": "The order of patients in the queue is set by the system, and doctors have no control to change it.",
+        "body": "When staff could move patients, acquaintances were called first and the waiting room noticed. Urgent cases go to the emergency desk and do not enter this queue at all."
+      }
+    },
+    {
+      "id": "d42",
+      "similar": false,
+      "group": "opposite_en",
+      "a": {
+        "kind": "decision",
+        "title": "Drop impossible sensor values at ingestion",
+        "short": "Air quality readings outside the physical range are discarded before they are stored.",
+        "body": "A broken sensor reports minus 999 and destroys every average. If bad values never reach the database, no chart or report has to filter them again."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Store every sensor value, also the impossible ones",
+        "short": "Air quality readings are saved exactly as they arrive, and nothing is discarded at ingestion.",
+        "body": "Strange values show which sensor is about to fail. Once we threw away a real smoke peak because it looked impossible. Charts filter with a flag, and the raw data stays complete."
+      }
+    },
+    {
+      "id": "d43",
+      "similar": false,
+      "group": "opposite_en",
+      "a": {
+        "kind": "decision",
+        "title": "Access the database through an ORM",
+        "short": "",
+        "body": "The charity's donation service reads and writes its tables only through SQLAlchemy models.\n\nMost of our queries are simple, and the models save a lot of repeated mapping code. New volunteers understand them faster than SQL."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Write SQL by hand, no ORM",
+        "short": "The donation service uses plain SQL queries and no object-relational mapper.",
+        "body": "The ORM sent hundreds of small queries for one report and nobody saw it in the code. With SQL in the file, a reviewer sees exactly what the database has to do."
+      }
+    },
+    {
+      "id": "d44",
+      "similar": false,
+      "group": "opposite_en",
+      "a": {
+        "kind": "decision",
+        "title": "The partner API is GraphQL",
+        "short": "Partners of the event calendar get one GraphQL endpoint.",
+        "body": "Each partner wants other fields, and we kept adding parameters for them. With GraphQL they ask for what they need and we do not have to change the server for every request."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "The partner API is REST, not GraphQL",
+        "short": "We offer the event calendar to partners as plain REST resources with JSON.",
+        "body": "Partners are small towns with a single web developer who knows curl but not GraphQL. REST answers can also be cached by the CDN, which free queries prevent."
+      }
+    },
+    {
+      "id": "d45",
+      "similar": false,
+      "group": "opposite_en",
+      "a": {
+        "kind": "decision",
+        "title": "Code is reviewed before it is merged",
+        "short": "No change reaches the main branch without the approval of a second person.",
+        "body": "The payroll calculation has expensive mistakes. A second reader found an error in every tenth change last year. The delay of a few hours is worth it."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Merge first, review afterwards",
+        "short": "",
+        "body": "Changes go to the main branch as soon as the tests are green; a colleague reads them within two days.\n\nBranches for payroll waited for reviewers and went stale, and people made giant changes to avoid waiting. Tests catch most errors, and a review after the merge still spreads the knowledge."
+      }
+    },
+    {
+      "id": "d46",
+      "similar": false,
+      "group": "opposite_en",
+      "a": {
+        "kind": "decision",
+        "title": "Readers can comment on articles without signing in",
+        "short": "The comment form of the local newspaper is open to everybody and asks only for a nickname.",
+        "body": "A small newspaper lives from the discussion in its town. When we asked for a login, the number of comments fell to almost nothing."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Anonymous comments are forbidden",
+        "short": "Only signed-in readers may comment under newspaper articles.",
+        "body": "Under articles about the town council the open form was filled with insults, and nobody could be banned. With an account the editors can warn a person and block them if it continues."
+      }
+    },
+    {
+      "id": "d47",
+      "similar": false,
+      "group": "opposite_en",
+      "a": {
+        "kind": "decision",
+        "title": "Confirm the email address before the first purchase",
+        "short": "",
+        "body": "A new user of the ebook store must click the link in our email before paying.\n\nBooks are delivered by email. With a typing mistake in the address the buyer gets nothing and opens a payment dispute."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Confirm the email address after the first purchase",
+        "short": "A new user of the ebook store can buy at once; the confirmation link is sent together with the receipt.",
+        "body": "One buyer in six did not come back from the mailbox. The book is available on the page after payment, so a wrong address does no harm and can be corrected later."
+      }
+    },
+    {
+      "id": "d48",
+      "similar": false,
+      "group": "opposite_en",
+      "a": {
+        "kind": "decision",
+        "title": "The stargazing app starts in dark mode",
+        "short": "Dark colours are the default theme of the stargazing app.",
+        "body": "People use it outside at night, and a white screen spoils their sight for twenty minutes. Anybody who plans at home during the day can switch to the light theme."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Light theme by default in the stargazing app",
+        "short": "On first start the stargazing app is light, and night colours must be turned on by the user.",
+        "body": "Usage data shows that people mostly open the app in the daytime to plan. Dark star maps were hard to read in the sun, and new users thought the screen was broken."
+      }
+    },
+    {
+      "id": "d49",
+      "similar": false,
+      "group": "opposite_en",
+      "a": {
+        "kind": "decision",
+        "title": "Run the warehouse robots backend on Kubernetes",
+        "short": "All backend services for the robots are deployed to a Kubernetes cluster.",
+        "body": "We have nine services with different loads, and restarts, scaling and rolling updates come for free. Two members of the team have run clusters before."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "No Kubernetes for the robots backend, use systemd on two servers",
+        "short": "The services for the warehouse robots run as systemd units on two ordinary machines.",
+        "body": "The cluster itself caused more outages than our software. Load is constant, because the number of robots does not change. A unit file and a copy script are easy to understand at three in the morning."
+      }
+    },
+    {
+      "id": "d50",
+      "similar": false,
+      "group": "opposite_en",
+      "a": {
+        "kind": "decision",
+        "title": "The museum shop applies database migrations at startup",
+        "short": "",
+        "body": "When a new version of the museum shop starts, it first runs all pending migrations.\n\nNobody can forget a step, and the code always finds the schema that it needs. We have one instance, so there is no race."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Database migrations never run at application startup",
+        "short": "Migrations of the museum shop are a separate step before the deployment; the application only checks the schema version.",
+        "body": "A long migration at startup made the health check fail, and the platform killed the process in the middle. As a separate step it can be watched and repeated."
+      }
+    },
+    {
+      "id": "d51",
+      "similar": false,
+      "group": "opposite_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Курьеры пиццерии принимают наличные",
+        "short": "При доставке пиццы можно расплатиться наличными.",
+        "body": "Пятая часть клиентов заказывает только так, в основном пожилые люди и школьники. Курьер получает размен в начале смены и сдаёт выручку вечером."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Доставка пиццы только с безналичной оплатой",
+        "short": "Наличные курьеры не берут: заказ оплачивают картой на сайте или при получении.",
+        "body": "С деньгами в сумке на курьеров дважды нападали, а сдача задерживала каждую доставку. Почти у всех клиентов есть карта, и касса сходится без пересчёта."
+      }
+    },
+    {
+      "id": "d52",
+      "similar": false,
+      "group": "opposite_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Автосохранение в редакторе нот включено",
+        "short": "Редактор нот сам сохраняет партитуру каждые несколько секунд.",
+        "body": "Композиторы теряли часы работы, когда ноутбук выключался. Думать о кнопке сохранения во время сочинения никто не хочет, а вернуться назад можно через историю."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Редактор нот сохраняет партитуру только по команде",
+        "short": "",
+        "body": "Автосохранения нет: файл меняется лишь тогда, когда музыкант нажал «Сохранить».\n\nЛюди пробуют варианты и закрывают файл, чтобы их отбросить. Автоматическая запись портила готовые партитуры случайными правками."
+      }
+    },
+    {
+      "id": "d53",
+      "similar": false,
+      "group": "opposite_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Тела запросов пишем в лог",
+        "short": "Сервис страховых заявок записывает в лог полные тела входящих запросов.",
+        "body": "Партнёры присылают неверные данные и отрицают это. С полным текстом запроса ошибку находим сразу, а доступ к логам есть только у двух дежурных."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Тела запросов в лог не попадают",
+        "short": "В логах сервиса страховых заявок остаются только метод, путь, статус и время ответа.",
+        "body": "В заявках есть паспортные данные и диагнозы, а логи читает половина отдела. Для разбора ошибок хватает номера запроса, по которому партнёр поднимает данные у себя."
+      }
+    },
+    {
+      "id": "d54",
+      "similar": false,
+      "group": "opposite_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Владелец питомца сам переносит запись к ветеринару",
+        "short": "",
+        "body": "Перенести приём можно в приложении, без звонка в клинику.\n\nТелефон в ветклинике занят по утрам, и люди просто не приходили. Когда перенос занимает две минуты, освободившееся время сразу видно другим."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Перенос приёма у ветеринара — только через регистратуру",
+        "short": "В приложении записаться можно, а изменить время визита может лишь администратор клиники.",
+        "body": "Владельцы животных сдвигали операции, не зная о подготовке врача и наркозе. Администратор спросит о причине и проверит, свободна ли операционная."
+      }
+    },
+    {
+      "id": "d55",
+      "similar": false,
+      "group": "opposite_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Фотографии объявлений сжимаем на телефоне",
+        "short": "",
+        "body": "Приложение уменьшает снимок до отправки, и сервер получает уже готовый файл.\n\nЗа городом фотография в десять мегабайт загружается минутами, и продавцы бросали объявление на половине. Телефоны справляются со сжатием за долю секунды."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Сжатие фотографий объявлений — на сервере, а не в приложении",
+        "short": "Телефон отправляет оригинал снимка, а уменьшенные копии делает сервер.",
+        "body": "Дешёвые телефоны сжимали так, что на фото нельзя было прочитать пробег машины. Имея оригинал, мы можем заново сделать копии, когда изменится дизайн объявления."
+      }
+    },
+    {
+      "id": "d56",
+      "similar": false,
+      "group": "opposite_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Сообщение на форуме можно править в любое время",
+        "short": "",
+        "body": "Автор может изменить своё сообщение на форуме рыболовов хоть через год.\n\nСтарые ответы читают годами, и ошибки в них нужно исправлять. Пометка о правке показывает, что текст менялся, этого достаточно."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Через десять минут сообщение на форуме уже нельзя изменить",
+        "short": "Правка сообщений на форуме рыболовов закрывается через 10 минут после публикации.",
+        "body": "Участники спора переписывали свои слова задним числом, и ответы теряли смысл. Опечатку успеваешь заметить сразу, а новые сведения лучше добавить отдельным сообщением."
+      }
+    },
+    {
+      "id": "d57",
+      "similar": false,
+      "group": "opposite_ru",
+      "a": {
+        "kind": "decision",
+        "title": "В турнире по настольному теннису ничьи разрешены",
+        "short": "Матч любительского турнира может закончиться вничью, оба игрока получают по очку.",
+        "body": "Столов всего три, и решающие партии сдвигали расписание до полуночи. Для любителей важнее сыграть со всеми, чем выяснить всё до конца."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Ничьих в турнире по теннису не бывает",
+        "short": "При равном счёте игроки обязательно проводят решающую партию.",
+        "body": "Из-за ничьих трое финишировали с одинаковыми очками, и победителя выбирали жребием. Решающая партия длится десять минут, и вопросов о местах больше нет."
+      }
+    },
+    {
+      "id": "d58",
+      "similar": false,
+      "group": "opposite_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Дубликаты сканов в архиве удаляем автоматически",
+        "short": "",
+        "body": "Если два скана совпадают побайтно или почти неотличимы, программа оставляет один и удаляет остальные.\n\nДубликаты занимали сорок процентов диска, и сотрудникам архива никогда не хватало времени разобрать их вручную."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Архив никогда не удаляет дубликаты сам",
+        "short": "Программа только показывает похожие сканы, а решение об удалении принимает архивист.",
+        "body": "Два почти одинаковых скана могут быть разными экземплярами документа с разными пометками на полях. Место на диске стоит дешевле, чем потерянный лист."
+      }
+    },
+    {
+      "id": "d59",
+      "similar": false,
+      "group": "opposite_cross",
+      "a": {
+        "kind": "decision",
+        "title": "Third-party code is committed to our repository",
+        "short": "The ship simulator keeps the source of all its dependencies in a vendor folder under version control.",
+        "body": "The build must work on a ship without internet and in ten years. Twice a package vanished from the registry. A bigger repository is a small price for that."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Зависимости в репозиторий не кладём",
+        "short": "Исходники сторонних библиотек судового симулятора не хранятся в репозитории: сборка скачивает их по lock-файлу.",
+        "body": "Папка с чужим кодом раздувала каждый запрос на слияние до тысяч строк, а обновления безопасности откладывались месяцами. Точные версии и так записаны в lock-файле."
+      }
+    },
+    {
+      "id": "d60",
+      "similar": false,
+      "group": "opposite_cross",
+      "a": {
+        "kind": "decision",
+        "title": "Статистика в приложении для бега включена по умолчанию",
+        "short": "Приложение собирает обезличенную статистику использования, пока человек её не отключит.",
+        "body": "Когда мы просили разрешения, соглашался один из двадцати, и по этим данным нельзя было понять, какие экраны бросают. Имён и маршрутов в статистике нет."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Usage statistics only with the runner's consent",
+        "short": "",
+        "body": "The running app sends no usage statistics until the user has agreed to it on a separate screen.\n\nRunners trust us with sensitive habits, such as when they leave home. We prefer less data to one article about hidden tracking."
+      }
+    },
+    {
+      "id": "d61",
+      "similar": false,
+      "group": "one_cue_en",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "rust"
+          ],
+          "role": "fix",
+          "failure": "test.failed"
+        },
+        "lesson": "Look at the snapshot diff before you accept it. A changed snapshot may be a real regression in the output.",
+        "evidence": "build 131"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "rust"
+          ],
+          "role": "fix",
+          "failure": "test.failed"
+        },
+        "lesson": "Print the seed of the random generator when a property test fails, and add the failing case as a normal test.",
+        "evidence": "build 160"
+      }
+    },
+    {
+      "id": "d62",
+      "similar": false,
+      "group": "one_cue_en",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "python"
+          ],
+          "role": "fix",
+          "failure": "test.failed"
+        },
+        "lesson": "Clear the module cache with a fixture when a test changes environment variables that are read at import.",
+        "evidence": "run 72"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "python"
+          ],
+          "role": "fix",
+          "failure": "test.failed"
+        },
+        "lesson": "Compare floating point results with pytest.approx and never with the equality operator.",
+        "evidence": "run 95, only on ARM"
+      }
+    },
+    {
+      "id": "d63",
+      "similar": false,
+      "group": "one_cue_en",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "go"
+          ],
+          "role": "fix",
+          "failure": "build.failed"
+        },
+        "lesson": "Set CGO_ENABLED=0 when the binary has to run in a scratch image; otherwise the dynamic loader is missing.",
+        "evidence": "build 48"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "go"
+          ],
+          "role": "fix",
+          "failure": "build.failed"
+        },
+        "lesson": "Run go generate before the build when protobuf files have changed. The generated code is not in the repository.",
+        "evidence": "build 53"
+      }
+    },
+    {
+      "id": "d64",
+      "similar": false,
+      "group": "one_cue_en",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "typescript"
+          ],
+          "role": "fix",
+          "failure": "lint.failed"
+        },
+        "lesson": "Mark promises that you do not wait for with void, and handle their errors in the called function.",
+        "evidence": "lint job 19"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "typescript"
+          ],
+          "role": "fix",
+          "failure": "lint.failed"
+        },
+        "lesson": "Import types with import type. The linter rejects ordinary imports that disappear at runtime.",
+        "evidence": "lint job 33"
+      }
+    },
+    {
+      "id": "d65",
+      "similar": false,
+      "group": "one_cue_en",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "docker"
+          ],
+          "role": null,
+          "failure": "build.failed"
+        },
+        "lesson": "Add node_modules and .git to .dockerignore, because a large build context fills the disk of the runner.",
+        "evidence": "runner 4, disk full"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "docker"
+          ],
+          "role": null,
+          "failure": "build.failed"
+        },
+        "lesson": "Combine apt-get update and apt-get install in one RUN line. A cached package index points to files that no longer exist.",
+        "evidence": "build 612"
+      }
+    },
+    {
+      "id": "d66",
+      "similar": false,
+      "group": "one_cue_en",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "postgresql"
+          ],
+          "role": "fix",
+          "failure": "migration.failed"
+        },
+        "lesson": "Add a new NOT NULL column in three steps: nullable column, backfill in small parts, then the constraint.",
+        "evidence": "migration 0019"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "postgresql"
+          ],
+          "role": "fix",
+          "failure": "migration.failed"
+        },
+        "lesson": "Set a short lock_timeout at the top of a migration, so that it gives up instead of queueing behind a long report.",
+        "evidence": "migration 0031, site down for 4 minutes"
+      }
+    },
+    {
+      "id": "d67",
+      "similar": false,
+      "group": "one_cue_en",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "swift",
+            "ios"
+          ],
+          "role": null,
+          "failure": ""
+        },
+        "lesson": "Update the user interface only from the main actor. Changes from a background task crash at random on older phones.",
+        "evidence": "crash report 208"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "swift",
+            "ios"
+          ],
+          "role": null,
+          "failure": ""
+        },
+        "lesson": "Capture self weakly in closures that are stored, or the screen is never released from memory.",
+        "evidence": "memory test 6"
+      }
+    },
+    {
+      "id": "d68",
+      "similar": false,
+      "group": "one_cue_en",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "java",
+            "gradle"
+          ],
+          "role": "fix",
+          "failure": "dependency.conflict"
+        },
+        "lesson": "Use the platform BOM to align the versions of all Jackson modules; do not set them one by one.",
+        "evidence": "build 777"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "java",
+            "gradle"
+          ],
+          "role": "fix",
+          "failure": "dependency.conflict"
+        },
+        "lesson": "Run the dependencyInsight task to see who brings a library in before you add an exclude rule.",
+        "evidence": "build 790"
+      }
+    },
+    {
+      "id": "d69",
+      "similar": false,
+      "group": "one_cue_en",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "kubernetes"
+          ],
+          "role": "fix",
+          "failure": "deploy.failed"
+        },
+        "lesson": "Give slow services a startup probe. A liveness probe alone kills them before they have finished loading.",
+        "evidence": "rollout 27"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "kubernetes"
+          ],
+          "role": "fix",
+          "failure": "deploy.failed"
+        },
+        "lesson": "Check that the config map exists in the target namespace first; the pod waits for it without a clear error.",
+        "evidence": "rollout 41"
+      }
+    },
+    {
+      "id": "d70",
+      "similar": false,
+      "group": "one_cue_en",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "react"
+          ],
+          "role": "fix",
+          "failure": "test.failed"
+        },
+        "lesson": "Find elements by role and visible label in component tests, not by CSS class, so that a restyling does not break them.",
+        "evidence": "run 311"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "react"
+          ],
+          "role": "fix",
+          "failure": "test.failed"
+        },
+        "lesson": "Wrap the component under test in the router and the theme provider with a shared render helper.",
+        "evidence": "run 328"
+      }
+    },
+    {
+      "id": "d71",
+      "similar": false,
+      "group": "one_cue_en",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "cpp",
+            "cmake"
+          ],
+          "role": null,
+          "failure": "build.failed"
+        },
+        "lesson": "Delete the CMake cache after switching compilers. It remembers the paths of the old one.",
+        "evidence": "build 15"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "cpp",
+            "cmake"
+          ],
+          "role": null,
+          "failure": "build.failed"
+        },
+        "lesson": "List every library that you call directly in target_link_libraries, even when another target already pulls it in.",
+        "evidence": "build 22, linker error on macOS"
+      }
+    },
+    {
+      "id": "d72",
+      "similar": false,
+      "group": "one_cue_en",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "terraform"
+          ],
+          "role": "fix",
+          "failure": "deploy.failed"
+        },
+        "lesson": "Use for_each with stable keys instead of count. Removing one element of a list otherwise recreates all that follow.",
+        "evidence": "apply 9"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "terraform"
+          ],
+          "role": "fix",
+          "failure": "deploy.failed"
+        },
+        "lesson": "Save the plan to a file and apply that file, because the infrastructure may change between the review and the apply.",
+        "evidence": "apply 14"
+      }
+    },
+    {
+      "id": "d73",
+      "similar": false,
+      "group": "one_cue_ru",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "rust"
+          ],
+          "role": "fix",
+          "failure": "build.failed"
+        },
+        "lesson": "Проверяй сборку с отключёнными возможностями крейта: код под cfg часто забывает нужный импорт.",
+        "evidence": "сборка 66"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "rust"
+          ],
+          "role": "fix",
+          "failure": "build.failed"
+        },
+        "lesson": "Если менялась минимальная версия компилятора, обнови её и в файле rust-toolchain, иначе CI возьмёт старую.",
+        "evidence": "сборка 71"
+      }
+    },
+    {
+      "id": "d74",
+      "similar": false,
+      "group": "one_cue_ru",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "python"
+          ],
+          "role": "fix",
+          "failure": "lint.failed"
+        },
+        "lesson": "Не заглушай предупреждение линтера для всего файла, ставь исключение на конкретную строку и пиши причину.",
+        "evidence": "проверка 12"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "python"
+          ],
+          "role": "fix",
+          "failure": "lint.failed"
+        },
+        "lesson": "Не используй список или словарь как значение аргумента по умолчанию: он общий для всех вызовов функции.",
+        "evidence": "проверка 25"
+      }
+    },
+    {
+      "id": "d75",
+      "similar": false,
+      "group": "one_cue_ru",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "kotlin",
+            "android"
+          ],
+          "role": null,
+          "failure": ""
+        },
+        "lesson": "Долгую загрузку файлов отдавай WorkManager: обычный сервис система останавливает, когда приложение свёрнуто.",
+        "evidence": "отчёт о сбое 90"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "kotlin",
+            "android"
+          ],
+          "role": null,
+          "failure": ""
+        },
+        "lesson": "Сохраняй введённый текст формы в SavedStateHandle, чтобы он не пропадал при повороте экрана.",
+        "evidence": "жалоба 34"
+      }
+    },
+    {
+      "id": "d76",
+      "similar": false,
+      "group": "one_cue_ru",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "nginx"
+          ],
+          "role": "fix",
+          "failure": "deploy.failed"
+        },
+        "lesson": "Перед перезагрузкой проверяй конфигурацию командой nginx -t: с ошибкой в файле сервер потом не поднимется.",
+        "evidence": "выкладка 18"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "nginx"
+          ],
+          "role": "fix",
+          "failure": "deploy.failed"
+        },
+        "lesson": "Увеличь client_max_body_size, если загрузка больших файлов отвечает кодом 413, само приложение тут ни при чём.",
+        "evidence": "выкладка 23"
+      }
+    },
+    {
+      "id": "d77",
+      "similar": false,
+      "group": "one_cue_ru",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "php",
+            "laravel"
+          ],
+          "role": "fix",
+          "failure": "test.failed"
+        },
+        "lesson": "Оборачивай каждый тест с базой в транзакцию и откатывай её, чтобы записи не доставались следующему тесту.",
+        "evidence": "прогон 140"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "php",
+            "laravel"
+          ],
+          "role": "fix",
+          "failure": "test.failed"
+        },
+        "lesson": "Подменяй почту и очередь фейками в начале теста, иначе он пытается связаться с настоящим сервером.",
+        "evidence": "прогон 156"
+      }
+    },
+    {
+      "id": "d78",
+      "similar": false,
+      "group": "one_cue_ru",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "vue"
+          ],
+          "role": null,
+          "failure": ""
+        },
+        "lesson": "Задавай элементам списка ключ по идентификатору, а не по номеру, иначе после сортировки поля ввода перепутаются.",
+        "evidence": "ошибка 47"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "vue"
+          ],
+          "role": null,
+          "failure": ""
+        },
+        "lesson": "Снимай подписки и таймеры в onUnmounted: после ухода со страницы они продолжают работать и дёргать сервер.",
+        "evidence": "ошибка 59"
+      }
+    },
+    {
+      "id": "d79",
+      "similar": false,
+      "group": "one_cue_ru",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "ansible"
+          ],
+          "role": "fix",
+          "failure": "deploy.failed"
+        },
+        "lesson": "Запускай плейбук сначала с ключом --check на одном сервере и только потом на всей группе.",
+        "evidence": "выкладка 7"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "ansible"
+          ],
+          "role": "fix",
+          "failure": "deploy.failed"
+        },
+        "lesson": "Права на файлы записывай строкой в кавычках: число без кавычек Ansible читает как десятичное.",
+        "evidence": "выкладка 11"
+      }
+    },
+    {
+      "id": "d80",
+      "similar": false,
+      "group": "one_cue_ru",
+      "a": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "elixir"
+          ],
+          "role": "fix",
+          "failure": "timeout"
+        },
+        "lesson": "Не выполняй медленные запросы внутри GenServer: пока он занят, остальные процессы стоят в очереди к нему.",
+        "evidence": "нагрузочный тест 3"
+      },
+      "b": {
+        "kind": "lesson",
+        "cue": {
+          "areas": [],
+          "stacks": [
+            "elixir"
+          ],
+          "role": "fix",
+          "failure": "timeout"
+        },
+        "lesson": "Увеличь размер пула соединений Ecto, если под нагрузкой процессы ждут базу, хотя сами запросы быстрые.",
+        "evidence": "нагрузочный тест 8"
+      }
+    },
+    {
+      "id": "d81",
+      "similar": false,
+      "group": "unrelated_en",
+      "a": {
+        "kind": "decision",
+        "title": "Ski lifts report their status through a webcam operator",
+        "short": "The status of each ski lift is entered by the person who watches the webcams.",
+        "body": "The lifts are from three manufacturers and have no common interface. One operator sees all of them anyway, and a click per change is cheaper than three integrations."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Ski passes can be paid in instalments from 300 euros",
+        "short": "The ski resort shop offers payment in three parts for expensive passes.",
+        "body": "Families buy season passes for four people at once and often gave up at the total. The payment provider carries the risk, and the fee is smaller than the extra sales."
+      }
+    },
+    {
+      "id": "d82",
+      "similar": false,
+      "group": "unrelated_en",
+      "a": {
+        "kind": "decision",
+        "title": "Choose Tauri for the desktop version of the crossword editor",
+        "short": "The crossword editor for the desktop is packaged with Tauri.",
+        "body": "The editor is already a web page. Tauri uses the browser engine of the system, so the download is 8 MB. Authors work on old laptops with little memory."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Crossword clues are reviewed by two editors",
+        "short": "",
+        "body": "A clue is published only after two editors have solved and accepted it.\n\nReaders write angry letters about wrong clues. The author does not see his own ambiguity, and one reviewer missed it too often."
+      }
+    },
+    {
+      "id": "d83",
+      "similar": false,
+      "group": "unrelated_en",
+      "a": {
+        "kind": "decision",
+        "title": "Charge electric cars by energy, not by time",
+        "short": "Drivers pay for kilowatt-hours at our charging stations.",
+        "body": "Older cars charge slowly, and with a price per minute their owners paid double for the same distance. The meters in the stations are certified for billing."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Station photos are moderated by the community",
+        "short": "",
+        "body": "Any driver can report a wrong photo of a charging station, and three reports hide it.\n\nWe have six thousand locations and no staff to look at pictures. Drivers who are on site know best what the place looks like."
+      }
+    },
+    {
+      "id": "d84",
+      "similar": false,
+      "group": "unrelated_en",
+      "a": {
+        "kind": "decision",
+        "title": "Escape room bookings need at least two players",
+        "short": "The booking form of the escape room does not accept a single person.",
+        "body": "Several puzzles need two people in different corners at the same time. Single visitors got stuck and asked for their money back."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Write the hint system in Lua scripts",
+        "short": "Hints of the escape room are small Lua scripts that the game controller loads at start.",
+        "body": "Puzzle designers change the hints between two groups of visitors. They cannot rebuild the controller, but they can edit a short script and restart it."
+      }
+    },
+    {
+      "id": "d85",
+      "similar": false,
+      "group": "unrelated_en",
+      "a": {
+        "kind": "decision",
+        "title": "The choir library stores sheet music as MusicXML",
+        "short": "Scores are kept as MusicXML, and PDF files are generated from them.",
+        "body": "Singers want their own voice in larger print, and altos sometimes need another key. This is easy with structured notes and impossible with a scanned page."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Send rehearsal attendance to the conductor on Mondays",
+        "short": "",
+        "body": "Every Monday morning the conductor gets one email with the expected attendance of the week.\n\nHe plans the programme on Monday. Single messages for every sick singer were lost in his mailbox."
+      }
+    },
+    {
+      "id": "d86",
+      "similar": false,
+      "group": "unrelated_en",
+      "a": {
+        "kind": "decision",
+        "title": "Use Bazel to build the satellite ground software",
+        "short": "All parts of the ground station software are built with Bazel.",
+        "body": "The code is in C++, Python and VHDL, and only one tool handled all three with correct caching. A clean build fell from fifty minutes to seven."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Operators work with UTC everywhere in the ground station",
+        "short": "Every clock and log in the control room of the satellite shows UTC.",
+        "body": "A pass was missed after the change to summer time, because two screens showed different hours. Passes are predicted in UTC in any case."
+      }
+    },
+    {
+      "id": "d87",
+      "similar": false,
+      "group": "unrelated_en",
+      "a": {
+        "kind": "decision",
+        "title": "Laundry machines show remaining time in five-minute steps",
+        "short": "The laundry room app rounds the remaining time of a machine up to five minutes.",
+        "body": "The machines correct their own estimate all the time, and a countdown that jumps back irritates people. Nobody minds waiting two minutes less."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Rotate the API keys of laundry machines twice a year",
+        "short": "Each washing machine gets a new API key in January and in July.",
+        "body": "Machines stand in open basements where the network box can be opened. A stolen key must not be useful for years, and the technician visits twice a year anyway."
+      }
+    },
+    {
+      "id": "d88",
+      "similar": false,
+      "group": "unrelated_en",
+      "a": {
+        "kind": "decision",
+        "title": "Wine cellar labels are printed with NFC tags",
+        "short": "Each bottle in the cellar app gets a label with an NFC tag.",
+        "body": "Printed codes became unreadable in the damp cellar after a year. A tag can be read in the dark and through dust with an ordinary phone."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Tasting notes are private unless shared",
+        "short": "",
+        "body": "A tasting note in the cellar app is visible only to its author until he shares it.\n\nBeginners did not write anything because experts could read it. Private notes doubled the number of entries in the test group."
+      }
+    },
+    {
+      "id": "d89",
+      "similar": false,
+      "group": "unrelated_en",
+      "a": {
+        "kind": "decision",
+        "title": "Elm is the language of the seat map editor",
+        "short": "The seat map editor of the stadium is written in Elm.",
+        "body": "The editor has many states, and a crash in the middle of a sale is expensive. The compiler forces us to handle every case, and the old version crashed weekly."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Season ticket holders enter the stadium through any gate",
+        "short": "A season ticket is valid at all gates of the stadium.",
+        "body": "Assigning gates was meant to spread the crowd, but the holders come early and are not the problem. Stewards spent their time sending people around the building."
+      }
+    },
+    {
+      "id": "d90",
+      "similar": false,
+      "group": "unrelated_en",
+      "a": {
+        "kind": "decision",
+        "title": "The plant identifier runs its model on the phone",
+        "short": "",
+        "body": "Photos are classified on the device with a small TensorFlow Lite model.\n\nHikers use the plant app where there is no signal. The small model is a little less exact, but an answer in the field is worth more than a perfect one at home."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Sell the plant identifier once, without a subscription",
+        "short": "The plant app has a single price and no monthly fee.",
+        "body": "Most people use it in two summer months and cancelled in autumn. The model runs without servers, so a user costs us nothing after the sale."
+      }
+    },
+    {
+      "id": "d91",
+      "similar": false,
+      "group": "unrelated_en",
+      "a": {
+        "kind": "decision",
+        "title": "Subtitles are edited as WebVTT",
+        "short": "The film festival tool reads and writes subtitles in WebVTT.",
+        "body": "The browser player shows WebVTT without conversion, so translators see their work at once. Subtitles in SRT are converted on import."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Jury votes are secret until the closing ceremony",
+        "short": "",
+        "body": "Nobody, including the festival staff, can see jury votes before the ceremony.\n\nLast year the result was known in the bar two days early. The votes are encrypted with a key that the president of the jury brings to the ceremony."
+      }
+    },
+    {
+      "id": "d92",
+      "similar": false,
+      "group": "unrelated_en",
+      "a": {
+        "kind": "decision",
+        "title": "Snow plough routes are planned with OR-Tools",
+        "short": "The city uses OR-Tools to calculate the routes of its snow ploughs.",
+        "body": "The problem is a known vehicle routing problem, and our own heuristic left some hills for the end. The solver finds a better plan in two minutes."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Residents report icy roads by a web form, not an app",
+        "short": "The winter service offers a simple web form for reports and no mobile app.",
+        "body": "People report ice once or twice in a winter and do not install an app for that. The form opens from a QR code on the grit boxes."
+      }
+    },
+    {
+      "id": "d93",
+      "similar": false,
+      "group": "unrelated_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Каток продаёт билеты на сеансы по 45 минут",
+        "short": "Сеанс на катке длится сорок пять минут, потом лёд заливают.",
+        "body": "За час лёд портится так, что новички падают. Пятнадцать минут перерыва хватает машине на заливку, а посетителям — чтобы разойтись без толпы у гардероба."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Сайт катка переносим на Astro",
+        "short": "",
+        "body": "Новый сайт катка делаем на Astro со статической сборкой.\n\nПрежний движок взламывали два раза за зиму, а обновлять его некому. Страниц всего десять, и меняются они раз в месяц."
+      }
+    },
+    {
+      "id": "d94",
+      "similar": false,
+      "group": "unrelated_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Приложение для грибников показывает карту без интернета",
+        "short": "Карту леса можно скачать заранее и пользоваться ею без связи.",
+        "body": "В лесу сети почти нет, а заблудиться проще всего именно там. Район размером с область занимает около ста мегабайт, это помещается на любой телефон."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Определения грибов подтверждают два эксперта",
+        "short": "",
+        "body": "Фото гриба получает метку «съедобный» только после согласия двух специалистов.\n\nОшибка здесь может стоить жизни. Автоматическое распознавание путает ложные опята с настоящими, поэтому последнее слово остаётся за людьми."
+      }
+    },
+    {
+      "id": "d95",
+      "similar": false,
+      "group": "unrelated_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Табло в аэроклубе работает на Raspberry Pi",
+        "short": "Расписание полётов на стене аэроклуба показывает Raspberry Pi с браузером.",
+        "body": "Обычный компьютер шумел и зависал от жары в ангаре. Плату за небольшие деньги можно держать в запасе и заменить за пять минут."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Пилот подтверждает медицинскую справку раз в год",
+        "short": "Аэроклуб просит загрузить новую медицинскую справку каждые двенадцать месяцев.",
+        "body": "Без действующей справки страховка полёта не работает. За месяц до окончания срока приходит письмо, а после него запись на вылет закрывается."
+      }
+    },
+    {
+      "id": "d96",
+      "similar": false,
+      "group": "unrelated_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Сервис аренды инструмента считает залог по цене новой вещи",
+        "short": "",
+        "body": "Залог за дрель или перфоратор равен половине цены нового инструмента.\n\nФиксированный залог был смешным для дорогих вещей, и три генератора не вернулись. Цену берём из каталога поставщика раз в месяц."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Фронтенд аренды инструмента пишем на Svelte",
+        "short": "Интерфейс проката инструмента делаем на Svelte.",
+        "body": "На складе стоят старые планшеты, и прежняя страница открывалась девять секунд. Svelte почти не добавляет своего кода, и теперь каталог открывается за секунду."
+      }
+    },
+    {
+      "id": "d97",
+      "similar": false,
+      "group": "unrelated_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Записи хорового конкурса слушаем вслепую",
+        "short": "",
+        "body": "Жюри получает записи хоров под номерами, без названий и городов.\n\nИзвестным коллективам невольно ставили больше. Номера раздаёт координатор, который сам не голосует, а список открывают после подсчёта баллов."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Заявки на конкурс хоров принимаем только через форму",
+        "short": "Заявки по электронной почте больше не рассматриваем, есть одна форма на сайте.",
+        "body": "В письмах не хватало то состава, то программы, и координатор неделями собирал недостающее. Форма не отправится, пока не заполнены обязательные поля."
+      }
+    },
+    {
+      "id": "d98",
+      "similar": false,
+      "group": "unrelated_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Данные сейсмостанций пересылаем в формате miniSEED",
+        "short": "Сейсмостанции передают записи в miniSEED.",
+        "body": "Его понимают все программы, которыми пользуются сейсмологи, и он хорошо сжимает спокойные участки. Свой двоичный формат пришлось бы объяснять каждому институту."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Дежурство у сейсмологов — по неделям",
+        "short": "Дежурный по сети сейсмостанций меняется каждый понедельник.",
+        "body": "При суточных сменах никто не доводил неисправность до конца, всё передавали дальше. За неделю человек успевает заказать деталь и проверить ремонт."
+      }
+    },
+    {
+      "id": "d99",
+      "similar": false,
+      "group": "unrelated_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Караоке-бар платит за песни по числу исполнений",
+        "short": "",
+        "body": "С правообладателем рассчитываемся за каждое исполнение, а не за весь каталог.\n\nГости поют одни и те же двести песен, а каталог из сорока тысяч стоил как аренда зала. Счётчик исполнений уже есть в плеере."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Очередь певцов в караоке видна на телефоне",
+        "short": "Гость открывает страницу бара и видит, сколько человек перед ним.",
+        "body": "Люди подходили к ведущему каждые пять минут и мешали ему. Со своим местом в очереди на экране они спокойно сидят за столом и заказывают ещё чай."
+      }
+    },
+    {
+      "id": "d100",
+      "similar": false,
+      "group": "unrelated_ru",
+      "a": {
+        "kind": "decision",
+        "title": "Модели для 3D-печати режем на сервере",
+        "short": "",
+        "body": "Слайсинг моделей выполняет наш сервер, а не компьютер клиента.\n\nНастройки печати зависят от конкретного принтера и пластика, и клиенты в них ошибались. На сервере один проверенный набор профилей для каждой машины."
+      },
+      "b": {
+        "kind": "decision",
+        "title": "Готовые 3D-детали отдаём в мастерской до 21:00",
+        "short": "Забрать напечатанный заказ можно в мастерской каждый день до девяти вечера.",
+        "body": "Большинство клиентов работает до шести и раньше не успевало. Вечером в мастерской всё равно кто-то есть: длинную печать не оставляют без присмотра."
+      }
+    }
+  ]
+}

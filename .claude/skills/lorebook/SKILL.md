@@ -32,6 +32,16 @@ The memory of this project lives in a SQLite store and is exported to .lorebook/
 - Link a decision to its code with `--ref`, an area with `lb area set <area> --path`: a file, a folder or a mask (`'src/train/**'`), relative to the folder of lorebook.toml. Each gives the whole list; `--no-refs` and `--no-paths` clear it. Committed renames are followed, so do not rewrite a ref only because its file moved; fix the ones `lb check` calls missing or unresolved.
 - Other kinds: logic (how something works), map (where things are), plan, doc. `lb add --kind <kind>`.
 - Text from the person word for word: `--human`.
+- A lesson (the project needs the kind `lesson`): `lb add --kind lesson --cue-role <role> --cue-failure <failure> [--cue-area <area>] [--cue-stack <stack>] --lesson "<what to do>" --evidence "<where it was learned>"`. At least one cue field. `lb edit <lesson> --base <version> --cue-role <role>` changes one field, the others stay; `--cue-stack ""` clears one.
+
+## Warnings after a write: exit 8
+
+exit 8 from `lb add` or `lb edit` means the record **is saved** and there is something to look at. Never repeat the command: a second `lb add` makes a second record. With `--json` see `saved`, `new_warnings` and `diagnostics`; use the returned `version` as the base of a correction.
+
+- `similar_record`: another active record seems to say the same. `lb show` both. The same decision: keep one, amend it with `lb edit` or write the new one with `--replaces`, and `lb retire` the one left over. Opposite decisions: the new one replaces the old one, or link them with `lb conflict add` and tell the person; a linked pair is not reported again. Different decisions: leave both. It is an estimate from words; do not change a good text only to silence it.
+- `cue` with the status `unreachable`: no task of the host fits the cue of this lesson. `failed` names the field and the allowed values: correct it with `lb edit <lesson> --base <version> --cue-…`.
+- Notes, nothing to do: `unchecked` (no `--cues` was given) and `legacy_text` (a lesson as free text, which nobody can check).
+- `--cues FILE` on `lb add`, `lb edit` and `lb check` is the host's description of its tasks: `{"combinations": [{"role": ["fix"], "failure": ["test.failed"]}]}`; a field left out may have any value. Use the file the project has; do not invent one. Exit 2: it cannot be read, and nothing was written.
 
 ## Link old records to code
 
@@ -50,7 +60,7 @@ The memory of this project lives in a SQLite store and is exported to .lorebook/
 
 - `lb status`: this branch's memory against main, conflict markers, numbers to move. After pulling main: `lb renumber`.
 - Conflict markers in `.lorebook/conflicts/`: two branches wrote one conflict differently. Read both, keep one with `git checkout --ours` or `--theirs`, then add what the other said with `lb conflict resolve`. `ambiguous_conflict` in `lb check`: resolve all but one of the links of that pair.
-- `lb check` must say "memory ok" before you finish. An open conflict is a warning: it is not an error, name it in your report. With `--json` see `severity`. Exit codes: 0 done, 2 bad arguments, 3 not found, 4 check found problems, 5 stale base, 6 refused by a rule, 7 owned by cm.
+- `lb check` must say "memory ok" before you finish. An open conflict is a warning: it is not an error, name it in your report. Exit 8 with "memory ok" is fine too: look at the similar records and cues that your own records are in. With `--json` see `severity`. Exit codes: 0 done, 2 bad arguments, 3 not found, 4 check found problems, 5 stale base, 6 refused by a rule, 7 owned by cm, 8 done with new warnings.
 
 ## Other repositories
 

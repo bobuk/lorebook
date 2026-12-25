@@ -11,7 +11,7 @@ use rusqlite::params;
 use serde::Serialize;
 
 use crate::chunk::ChunkKind;
-use crate::lexicon::{is_stop, kin, slips, sound, translate, translate_near};
+use crate::lexicon::{is_stop, kin, russian, slips, sound, translate, translate_near};
 use crate::model::State;
 use crate::stems::{Stems, edits, is_cyrillic, plain, unmarked, words};
 use crate::{Result, Store};
@@ -125,6 +125,33 @@ impl Word {
     }
 }
 
+/// What a word means beyond its own stem, as stems with their weights: a Russian word its
+/// English, any word its near meanings. The flag says whether the word lists translate it;
+/// `near` lets a misspelled Russian word take the nearest listed one.
+pub(crate) fn meanings(stems: &Stems, plain: &str, stem: &str, near: bool) -> (Vec<(String, f64)>, bool) {
+    let mut out = Vec::new();
+    if !is_cyrillic(plain) {
+        out.extend(kin(stem).into_iter().map(|k| (k.to_string(), KIN)));
+        return (out, false);
+    }
+    let mut slip = 0;
+    let mut english = translate(plain, stem);
+    if english.is_empty()
+        && near
+        && let Some((words, d)) = translate_near(stem)
+    {
+        (english, slip) = (words, d);
+    }
+    for (i, e) in english.iter().enumerate() {
+        let weight = TRANSLATED - TRANSLATED_STEP * i.min(5) as f64 - SLIP * slip as f64;
+        out.push((stems.text(e), weight.max(COUNTS)));
+    }
+    for k in english.iter().take(KIN_OF).flat_map(|e| kin(&stems.text(e))) {
+        out.push((k.to_string(), KIN));
+    }
+    (out, !english.is_empty())
+}
+
 /// One text of a query, made ready for a set of memories.
 struct Plan {
     words: Vec<Word>,
@@ -174,29 +201,11 @@ impl Plan {
             let en = &stemmers[0];
             let stem = w.ways[0].0.join(" ");
             let found = Self::found(stores, &w, COUNTS)? > 0;
-            let mut met = found;
-            if is_cyrillic(&w.plain) {
-                let mut slip = 0;
-                let mut english = translate(&w.plain, &stem);
-                if english.is_empty()
-                    && !found
-                    && let Some((near, d)) = translate_near(&stem)
-                {
-                    (english, slip) = (near, d);
-                }
-                for (i, e) in english.iter().enumerate() {
-                    let weight = TRANSLATED - TRANSLATED_STEP * i.min(5) as f64 - SLIP * slip as f64;
-                    w.add(en.text(e), weight.max(COUNTS));
-                }
-                met |= !english.is_empty();
-                for k in english.iter().take(KIN_OF).flat_map(|e| kin(&en.text(e))) {
-                    w.add(k.to_string(), KIN);
-                }
-            } else {
-                for k in kin(&stem) {
-                    w.add(k.to_string(), KIN);
-                }
+            let (more, translated) = meanings(en, &w.plain, &stem, !found);
+            for (way, weight) in more {
+                w.add(way, weight);
             }
+            let met = found || translated;
             // A number or a name with digits is never a slip of another one.
             if !met && !w.plain.contains(|c: char| c.is_ascii_digit()) {
                 if vocabulary.is_none() {
@@ -483,6 +492,38 @@ impl Store {
     /// score, then by key and chunk number.
     pub fn search(&self, q: &Query) -> Result<Vec<Hit>> {
         Ok(search_many(&[(None, self)], q)?.into_iter().map(|(_, h)| h).collect())
+    }
+
+    /// The keys of every active record that has a word of a text, by [`Store::search`] with no
+    /// limit. A question in English does not look for Russian words, so here the Russian of the
+    /// text goes along, when the memory has some (`in_russian`).
+    pub(crate) fn records_sharing(&self, text: &str, in_russian: bool) -> Result<Vec<String>> {
+        let stems = Stems::new(self.ix.lang.as_deref());
+        let mut asked = BTreeSet::new();
+        let mut also = Vec::new();
+        let asked_words = words(text).map(plain).filter(|w| in_russian && !is_stop(w));
+        for stem in asked_words.map(|w| stems.of(&w)) {
+            for ru in russian(&stem) {
+                let ru = stems.of(&plain(ru));
+                // Only words the memory has: search looks for the nearest spelling of others.
+                if asked.insert(ru.clone())
+                    && self.count(
+                        "SELECT EXISTS (SELECT 1 FROM chunks_fts WHERE chunks_fts MATCH ?1)",
+                        Some(&format!("stems : \"{ru}\"")),
+                    )? > 0
+                {
+                    also.push(ru);
+                }
+            }
+        }
+        let hits = self.search(&Query {
+            text: text.into(),
+            also: if also.is_empty() { also } else { vec![also.join(" ")] },
+            limit: usize::MAX,
+            per_record: 1,
+            ..Query::default()
+        })?;
+        Ok(hits.into_iter().map(|h| h.key).collect())
     }
 
     /// The records that match a query, best first: one hit per record.

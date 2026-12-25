@@ -22,6 +22,10 @@
 //! notice about every open conflict of what it selects inside the same token budget, and
 //! [`check`] reports each as a finding of [`Severity::Warning`].
 //!
+//! [`Store::add_diagnosed`] and its siblings write as [`Store::add`] does and say what to look
+//! at: active records that seem to say the same, and a lesson whose cue the host never
+//! creates ([`CueSpace`]). [`Store::audit`] and [`check_diagnosed`] look through a whole memory.
+//!
 //! Documents a project has already (instruction files of agents, decision records) become
 //! proposals ([`preview_import`]); a person chooses from the list, [`check_import`] validates
 //! the choice and [`apply_import`] writes all of it or nothing. The sources stay as they are.
@@ -40,6 +44,7 @@ mod conflict;
 mod context;
 mod date;
 mod defrag;
+mod diagnostics;
 mod document_import;
 mod error;
 mod export;
@@ -81,6 +86,10 @@ pub use context::{
 };
 pub use date::{at_of_unix, date_of_unix, is_at, is_date, unix_of_at};
 pub use defrag::{Hint, cited_numbers, hints};
+pub use diagnostics::{
+    Audit, Checked, CueCombination, CueField, CueReport, CueSpace, CueStatus, Diagnostics, FailedCondition,
+    SIMILAR_FROM, SimilarPair, SimilarRecord, Written, check_diagnosed,
+};
 pub use document_import::{
     Candidate, DOCUMENT, Document, DocumentKind, Fragment, FragmentRef, Gone, ImportAction, ImportCue, ImportList,
     ImportOutcome, ImportPlace, ImportPreview, ImportProblem, ImportProposal, ImportStatus, ImportVerb, Memory,

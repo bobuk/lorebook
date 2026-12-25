@@ -105,6 +105,23 @@ pub(crate) fn translate(word: &str, stem: &str) -> Vec<&'static str> {
         .unwrap_or_default()
 }
 
+/// The Russian words an English stem translates, as they are listed.
+pub(crate) fn russian(stem: &str) -> &'static [&'static str] {
+    static R: OnceLock<HashMap<String, Vec<&'static str>>> = OnceLock::new();
+    let by_stem = R.get_or_init(|| {
+        let stems = Stems::new(None);
+        let mut out: HashMap<String, Vec<&'static str>> = HashMap::new();
+        for (ru, en) in LIST.lines().filter_map(|l| l.split_once(':')) {
+            for e in en.split(',') {
+                let words = out.entry(stems.of(&plain(e.trim()))).or_default();
+                words.extend(ru.split(',').map(str::trim));
+            }
+        }
+        out
+    });
+    by_stem.get(stem).map(Vec::as_slice).unwrap_or_default()
+}
+
 /// The English of the listed words nearest to a misspelled one, and the number of slips.
 pub(crate) fn translate_near(stem: &str) -> Option<(Vec<&'static str>, usize)> {
     let l = list();

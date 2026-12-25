@@ -161,6 +161,22 @@ impl NewLesson {
         )
     }
 
+    /// The lesson a record was written from, to change a part of it; its author and date are
+    /// for the new version. `None` when the body has not the form lb and cm write, so
+    /// nothing written by hand gets lost.
+    pub fn of(r: &Record) -> Option<NewLesson> {
+        let cue = Cue::of(r);
+        let lesson = r.short.trim();
+        let head = format!("Cue: {}\nLesson: {lesson}\nEvidence:", cue.line());
+        let evidence = r.body.strip_prefix(&head)?;
+        (r.kind == LESSON && !lesson.is_empty()).then(|| NewLesson {
+            lesson: lesson.into(),
+            evidence: evidence.trim().into(),
+            cue,
+            ..NewLesson::default()
+        })
+    }
+
     /// The record of this lesson, whose cue is cleaned.
     pub(crate) fn record(&self) -> New {
         New {
@@ -176,6 +192,29 @@ impl NewLesson {
             ..New::default()
         }
     }
+}
+
+/// What a lesson tells to do, without its cue and its evidence; `None` when the record is
+/// not a lesson. A lesson written by hand has its text anywhere in the short part or the body.
+pub(crate) fn instruction(r: &Record) -> Option<String> {
+    if r.kind != LESSON {
+        return None;
+    }
+    if let Some(l) = NewLesson::of(r) {
+        return Some(l.lesson);
+    }
+    let told: Vec<&str> = r
+        .body
+        .lines()
+        .filter(|l| !l.starts_with("Cue:") && !l.starts_with("Evidence:"))
+        .map(|l| l.strip_prefix("Lesson:").unwrap_or(l))
+        .collect();
+    let body = told.join("\n").trim().to_string();
+    Some(match r.short.trim() {
+        "" => body,
+        short if body.is_empty() || body.contains(short) || short.contains(&body) => short.to_string(),
+        short => format!("{short}\n{body}"),
+    })
 }
 
 /// A lesson as it is read back.
@@ -280,37 +319,43 @@ impl Store {
         Ok(l)
     }
 
-    /// Writes a lesson, active at once, with the next lesson number (above the floor).
-    pub fn write_lesson(&mut self, cfg: &Config, l: &NewLesson) -> Result<Record> {
-        cfg.kind(LESSON)?;
-        let l = self.checked(l)?;
-        Ok(self.add(cfg, l.record())?.record)
+    /// The record of a lesson, checked: for a caller that adds what a lesson has not, such as
+    /// the lesson it replaces, before [`Store::add`].
+    pub fn lesson_record(&self, l: &NewLesson) -> Result<New> {
+        Ok(self.checked(l)?.record())
     }
 
-    /// A new version of a lesson, only while its current version is `base`.
-    pub fn rewrite_lesson(&mut self, cfg: &Config, key: &str, base: &str, l: &NewLesson) -> Result<Record> {
+    /// The change that makes a record this lesson, checked: for [`Store::edit`].
+    pub fn lesson_edit(&self, key: &str, l: &NewLesson) -> Result<Edit> {
         let l = self.checked(l)?;
         let mut extra = l.cue.to_extra();
         // A new text does not change where an imported lesson came from.
         let cur = self.record(key)?;
         extra.extend(cur.extra.into_iter().filter(|(k, _)| is_provenance(k)));
-        let ch = self.edit(
-            cfg,
-            key,
-            base,
-            Edit {
-                extra: Some(extra),
-                title: Some(l.cue.line()),
-                short: Some(l.lesson.trim().to_string()),
-                body: Some(l.body()),
-                area: Some(l.cue.areas.first().cloned().unwrap_or_default()),
-                author: l.author.clone(),
-                human: l.human,
-                at: l.at.clone(),
-                ..Edit::default()
-            },
-        )?;
-        Ok(ch.record)
+        Ok(Edit {
+            extra: Some(extra),
+            title: Some(l.cue.line()),
+            short: Some(l.lesson.trim().to_string()),
+            body: Some(l.body()),
+            area: Some(l.cue.areas.first().cloned().unwrap_or_default()),
+            author: l.author.clone(),
+            human: l.human,
+            at: l.at.clone(),
+            ..Edit::default()
+        })
+    }
+
+    /// Writes a lesson, active at once, with the next lesson number (above the floor).
+    pub fn write_lesson(&mut self, cfg: &Config, l: &NewLesson) -> Result<Record> {
+        cfg.kind(LESSON)?;
+        let n = self.lesson_record(l)?;
+        Ok(self.add(cfg, n)?.record)
+    }
+
+    /// A new version of a lesson, only while its current version is `base`.
+    pub fn rewrite_lesson(&mut self, cfg: &Config, key: &str, base: &str, l: &NewLesson) -> Result<Record> {
+        let e = self.lesson_edit(key, l)?;
+        Ok(self.edit(cfg, key, base, e)?.record)
     }
 
     /// Brings an earlier version of a lesson back as its new current version (cm's Undo),

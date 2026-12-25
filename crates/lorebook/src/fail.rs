@@ -1,9 +1,14 @@
 //! Exit codes (decision 9): one fixed table.
 //!
 //! 0 done · 1 failed · 2 bad arguments · 3 not found · 4 check found problems ·
-//! 5 stale base · 6 refused by a rule of the memory · 7 the memory belongs to cm
+//! 5 stale base · 6 refused by a rule of the memory · 7 the memory belongs to cm ·
+//! 8 done, with new warnings (never an error: a write is saved)
 
 use lorebook_core::Error;
+
+/// The exit code of a command that did its work and has something to look at: similar
+/// records or a lesson that never applies.
+pub const WARNED: i32 = 8;
 
 /// A failure with its exit code.
 #[derive(Debug)]
