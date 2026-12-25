@@ -203,6 +203,21 @@ fn replaced_and_retired_records_do_not_count() {
 }
 
 #[test]
+fn a_spec_may_say_what_its_decisions_say() {
+    let mut s = store();
+    let spec = New {
+        area: Some("shop".into()),
+        ..new("spec", BACKUP.0, BACKUP.1)
+    };
+    s.add(&cfg(), spec).unwrap();
+    let w = add(&mut s, BACKUP);
+    assert!(found(&w).is_empty(), "{:?}", found(&w));
+    assert_eq!(s.audit(None).unwrap().warnings(), 0);
+    // Two decisions are compared as before.
+    assert_eq!(found(&add(&mut s, BACKUP_AGAIN)), [w.change.record.key]);
+}
+
+#[test]
 fn many_matches_are_all_there_in_a_stable_order() {
     let mut s = store();
     for n in 0..12 {

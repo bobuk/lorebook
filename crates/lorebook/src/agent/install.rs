@@ -26,11 +26,11 @@ const BEGIN: &str = "<!-- lorebook:begin -->";
 const END: &str = "<!-- lorebook:end -->";
 const TOML_BEGIN: &str = "# lorebook:begin";
 const TOML_END: &str = "# lorebook:end";
-const SKILL_FILE: &str = ".claude/skills/lorebook/SKILL.md";
+pub(super) const SKILL_FILE: &str = ".claude/skills/lorebook/SKILL.md";
 const POINTER: &str = "@AGENTS.md\n";
 
 /// The skill as earlier versions of lb wrote it (SHA-256): such a file is lb's own.
-const OLD_SKILLS: [&str; 9] = [
+pub(super) const OLD_SKILLS: [&str; 9] = [
     "9e87140e7ffdeaba74c0871bef797e5233c0bfcdedb08128b334e316cbf76197",
     "505dd4dfb935a57c5ed2e8ceadc1277d6ec6812fcf3740594a4ff1c49c4eff5e",
     "6e109f92bb2295d538ad94962916b5490367484460493b44e5b138626f010794",
@@ -42,7 +42,10 @@ const OLD_SKILLS: [&str; 9] = [
     "57a6999143d9c5c1e0de8e54198e0074303223b6e067b1e4f6d8fbbee509f2df",
 ];
 
-fn sha(text: &str) -> String {
+/// The blocks earlier versions of lb put into AGENTS.md and the others, without their marks.
+pub(super) const OLD_BLOCKS: [&str; 1] = ["5acc2a59aa8d5e5928218609ba00d08a98ca19e4a95fa5c477b63e9b2992278d"];
+
+pub(super) fn sha(text: &str) -> String {
     hex::encode(Sha256::digest(text.as_bytes()))
 }
 
@@ -67,6 +70,14 @@ fn marked(text: &str, begin: &str, end: &str) -> Marked {
         },
         _ => Marked::Broken,
     }
+}
+
+/// What stands between lb's marks, when there is one pair of them.
+pub(super) fn block_in(text: &str) -> Option<&str> {
+    let Marked::At(b, e) = marked(text, BEGIN, END) else {
+        return None;
+    };
+    text[b..e].trim_end().strip_prefix(BEGIN)?.strip_suffix(END)
 }
 
 /// A text with lb's block put in, or put back where it was; `None` when its marks are broken.

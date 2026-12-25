@@ -97,6 +97,47 @@ fn install_sets_up_agents_and_runs_again_safely() {
 }
 
 #[test]
+fn texts_of_an_older_lb_are_renewed_unless_git_tracks_them_or_somebody_changed_them() {
+    let d = project();
+    let p = d.path();
+    ok(p, &["agent", "install", "--agent", "claude"]);
+    let skill = p.join(".claude/skills/lorebook/SKILL.md");
+    let agents = p.join("AGENTS.md");
+    let read = |f: &Path| std::fs::read_to_string(f).unwrap();
+    let new = (read(&skill), read(&agents));
+    let block = include_str!("fixtures/agent/block-old.md").trim_end();
+    let old = (
+        include_str!("fixtures/agent/skill-old.md").to_string(),
+        format!("<!-- lorebook:begin -->\n{block}\n<!-- lorebook:end -->\n"),
+    );
+    let put = |t: &(String, String)| {
+        std::fs::write(&skill, &t.0).unwrap();
+        std::fs::write(&agents, &t.1).unwrap();
+    };
+    let says = |args: &[&str]| String::from_utf8(lb(p, args).stderr).unwrap().contains("older lb");
+    put(&old);
+    assert!(!says(&["status"]));
+    assert_eq!((read(&skill), read(&agents)), new);
+    // The person's own words around the block stay, and their words in lb's texts win.
+    let around = format!("# Rules\n\n{}\nmore\n", old.1);
+    let mine = (format!("{}mine\n", old.0), around);
+    put(&mine);
+    ok(p, &["context", "src/a.rs"]);
+    assert_eq!(read(&skill), mine.0);
+    assert_eq!(read(&agents), format!("# Rules\n\n{}\nmore\n", new.1));
+    // What git tracks is the project's to commit.
+    put(&old);
+    let add = Command::new("git")
+        .args(["add", "AGENTS.md", ".claude"])
+        .current_dir(p)
+        .status();
+    assert!(add.unwrap().success());
+    assert!(says(&["check"]) && says(&["status"]));
+    assert!(!says(&["check", "--json"]) && !says(&["context", "src/a.rs"]));
+    assert_eq!((read(&skill), read(&agents)), old);
+}
+
+#[test]
 fn the_import_task_lists_documents_and_what_memory_has() {
     let d = project();
     let p = d.path();

@@ -2,6 +2,7 @@
 //! hooks that bring memory by themselves ([`hooks`]), the MCP server ([`mcp`]), and the tasks lb
 //! prints for an agent (import of existing documents, cleaning). lb calls no model.
 
+mod current;
 mod hooks;
 mod install;
 mod mcp;
@@ -23,6 +24,7 @@ use crate::out::Out;
 pub const BLOCK: &str = include_str!("block.md");
 pub const SKILL: &str = include_str!("skill.md");
 
+pub use current::{keep_current, note};
 pub use hooks::run as hook;
 pub use install::{install, uninstall};
 pub use mcp::run as mcp;

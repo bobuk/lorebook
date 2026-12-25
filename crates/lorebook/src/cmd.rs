@@ -153,6 +153,14 @@ pub fn show(reader: &Reader, target: &str, full: bool) -> Result<(serde_json::Va
 pub fn run(cli: Cli) -> Result<()> {
     let o = Out { json: cli.json };
     let dir = cli.dir.as_deref();
+    // Before the work and at its end: an agent knows lb by the texts lb put into the project.
+    if matches!(cli.cmd, Cmd::Context { .. } | Cmd::Check { .. } | Cmd::Status) {
+        let old = crate::agent::keep_current(dir);
+        let says = !cli.json && !matches!(cli.cmd, Cmd::Context { .. });
+        if let Some(note) = crate::agent::note(&old).filter(|_| says) {
+            eprintln!("lb: {note}");
+        }
+    }
     match cli.cmd {
         Cmd::Init { cm } => init(&o, dir, cm),
         Cmd::Import {

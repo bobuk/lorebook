@@ -1,7 +1,7 @@
 # How warnings about similar records are measured
 
 `lb add`, `lb edit` and `lb check` compare the active records of a memory by their words and report a pair from a
-similarity of 50 of 100. The comparison uses no model and no network, so it is an estimate. This page says how good it is.
+similarity of 50 of 100. Specs are not compared: a spec tells again what the decisions of its area say. The comparison uses no model and no network, so it is an estimate. This page says how good it is.
 
 ```sh
 cargo test -p lorebook-core --test similarity_quality -- --nocapture

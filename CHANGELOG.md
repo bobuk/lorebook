@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A spec is not compared with other records.** It tells again what the decisions of its area say, so `lb add`, `lb edit`
+  and `lb check` do not warn about such a pair any more.
+- **The texts for agents stay current.** `lb context`, `lb status` and `lb check` renew the skill and the block in AGENTS.md,
+  CLAUDE.md and GEMINI.md that an earlier lb wrote and nobody changed. A file git tracks stays, and `lb status` and
+  `lb check` say to run `lb agent install` and commit (not with `--json`). Nothing in a project with `owner = "cm"`.
 - `lb agent install` also sets up hooks: Claude Code, Codex and Gemini CLI get the memory at the start of a session and
   before the first edit in an area, Cursor at the start. That first edit is refused once, with the memory as the reason,
   so that the model reads it before the change. A text has at most 2000 tokens and comes once in a session; a hook ends

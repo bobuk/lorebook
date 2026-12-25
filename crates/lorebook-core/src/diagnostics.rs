@@ -388,6 +388,12 @@ fn counts(r: &Record) -> bool {
     r.state == State::Active && !is_link(r)
 }
 
+/// Whether a record is compared at all. The spec of an area tells again, in short, what its
+/// decisions say: that is its work, and no repetition to clean.
+fn is_compared(r: &Record) -> bool {
+    counts(r) && r.kind != "spec"
+}
+
 /// The stems of everything a record says: the words its search rows have.
 fn said(reader: &Reader, r: &Record) -> String {
     reader
@@ -417,7 +423,8 @@ fn pairs(records: &[Record], lang: Option<&str>) -> Vec<SimilarPair> {
     for r in &active {
         usual.count(said(&reader, r).split(' ').filter(|s| !s.is_empty()));
     }
-    let sides: Vec<Side> = active.iter().map(|r| reader.side(r, &usual)).collect();
+    let compared = active.iter().filter(|r| is_compared(r));
+    let sides: Vec<Side> = compared.map(|r| reader.side(r, &usual)).collect();
     let settled = settled(records);
     let mut out = Vec::new();
     for (i, k) in similar::near_pairs(&sides) {
@@ -634,7 +641,7 @@ impl Store {
         }
         let cue = cue_report(r, cues);
         let alone = "SELECT NOT EXISTS (SELECT 1 FROM records WHERE state = 'active' AND key != ?1)";
-        if self.conn.query_row(alone, [&r.key], |x| x.get(0))? {
+        if !is_compared(r) || self.conn.query_row(alone, [&r.key], |x| x.get(0))? {
             return Ok(Diagnostics {
                 similar: Vec::new(),
                 cue,
@@ -657,7 +664,7 @@ impl Store {
             if key == r.key || r.replaces.contains(&key) {
                 continue;
             }
-            if !counts(&other) || other.replaces.contains(&r.key) || linked.contains(&key) {
+            if !is_compared(&other) || other.replaces.contains(&r.key) || linked.contains(&key) {
                 continue;
             }
             if let Some(l) = alike(&side, &reader.side(&other, &usual)) {
