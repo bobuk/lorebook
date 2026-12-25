@@ -3,14 +3,14 @@ key = "spec-cli"
 kind = "spec"
 area = "cli"
 state = "active"
-version = "v-88ce811ee2442657"
-seq = 19
-base = "v-cbb53b9b95b5c8fe"
+version = "v-6e564f3a17508b2e"
+seq = 21
+base = "v-88ce811ee2442657"
 author = "worker:work"
 human = false
 adr = false
 title = "cli spec"
-at = 2026-12-25T00:16:34Z
+at = 2026-12-25T03:09:02Z
 ```
 
 # lb command
@@ -32,6 +32,7 @@ at = 2026-12-25T00:16:34Z
 - After `lb add` and `lb edit` code 8 means saved: never repeat the command. `--json` has `saved`, `new_warnings`, `cue_status` and `diagnostics`; every older field stays. (decision "Exit code 8: done, with new warnings")
 - `lb add` and `lb edit` take the fields of a lesson: `--cue-area`, `--cue-stack`, `--cue-role`, `--cue-failure`, `--lesson`, `--evidence`; `--cues FILE` on add, edit and check is the host's description of its tasks. (decision "The host describes its tasks; a lesson no task fits is reported")
 - `lb agent install`, `lb agent uninstall`: `--agent`, `--dry-run`; `--json` lists `changed`, `deleted`, `conflicts` and, for install, the mode and limitations of each client. (new-agent-install)
-- `lb agent hook CLIENT` reads one event from stdin and prints the answer of the client's protocol or nothing (`{}` for Cursor); always exit 0. (new-hook-deadline)
+- `lb agent hook CLIENT` reads one event from stdin and prints the answer of the client's protocol or nothing (`{}` for Cursor); always exit 0. (new-hook-clock)
 - `lb mcp` speaks JSON-RPC over stdin and stdout until stdin ends; tools answer as the commands, errors carry their exit code. (new-session-mcp)
+- lb reads the git dir, the branch and the branches of a plain checkout from its files and asks git in every other case; on macOS it starts the git behind /usr/bin/git directly. (new-git-files)
 

@@ -3,14 +3,14 @@ key = "spec-agents"
 kind = "spec"
 area = "agents"
 state = "active"
-version = "v-54dcde88b8155717"
-seq = 18
-base = "v-f60955b1024f5569"
+version = "v-e03c7c8220e5c3b6"
+seq = 21
+base = "v-54dcde88b8155717"
 author = "worker:work"
 human = false
 adr = false
 title = "agents spec"
-at = 2026-12-25T00:16:33Z
+at = 2026-12-25T03:13:27Z
 ```
 
 # Agents
@@ -33,6 +33,6 @@ at = 2026-12-25T00:16:33Z
 - Install and uninstall change all files or none. Foreign entries and comments stay; what somebody changed is left and reported. (new-agent-install)
 - Hooks give memory at the start of a session and before the first edit in an area: Claude Code, Codex and Gemini CLI both, Cursor the start alone. That first edit is refused once, because only then the model reads the text before the change. (new-agent-hooks)
 - A hook gives at most 2000 tokens, only close matches, and nothing in a project of cm. Silence is no answer: agents still use `lb context`. (new-agent-hooks)
-- A hook ends within 200 ms and never stops the agent: every failure is silence with code 0. (new-hook-deadline)
+- A hook ends within 200 ms and never stops the agent: no answer after 110 ms, every failure is silence with code 0. In a plain checkout git is asked beside the work and does not hold the answer; without it links are as last seen. (new-hook-clock)
 - MCP sends nothing by itself; lb never says that it does. Codex and Cursor get it because their hooks do not do everything. (new-session-mcp, new-agent-hooks)
 
