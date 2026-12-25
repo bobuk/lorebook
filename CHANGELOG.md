@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - **`lb check` finds every similar pair, in any order of the keys.** It could miss a pair whose words are usual in one record
   and rare in the other, such as an English record and its Russian paraphrase, and a copy under another title and opening.

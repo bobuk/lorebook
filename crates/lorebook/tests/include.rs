@@ -118,7 +118,15 @@ fn a_cm_export_is_imported() {
         (Some(3), Some(1))
     );
     assert_eq!(rep["kinds_added"][0], "lesson");
-    ok(&p, &["check"]);
+    // The memory is ok; exit 8 because its lesson and d-0002 say nearly the same.
+    let out = lb(&p, &["check", "--json"]);
+    assert_eq!(out.status.code(), Some(8));
+    let found: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        (&found["errors"], &found["warnings"]),
+        (&0.into(), &0.into()),
+        "{found}"
+    );
     assert_eq!(json(&p, &["show", "d-0002"])["record"]["replaces"][0], "d-0001");
     assert_eq!(
         json(

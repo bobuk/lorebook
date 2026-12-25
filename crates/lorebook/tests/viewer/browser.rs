@@ -97,6 +97,9 @@ impl Page {
                 "--disable-extensions",
                 "--disable-sync",
                 "--hide-scrollbars",
+                // With a HOME of its own Chrome on macOS would wait for a keychain that is not there.
+                "--use-mock-keychain",
+                "--password-store=basic",
                 "--force-device-scale-factor=1",
                 "about:blank",
             ])
