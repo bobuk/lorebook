@@ -3,14 +3,14 @@ key = "spec-index"
 kind = "spec"
 area = "index"
 state = "active"
-version = "v-5d8fe82cef7426d8"
-seq = 39
-base = "v-d99a18f84f5137bd"
-author = "foreman"
+version = "v-3c691c01a6615033"
+seq = 41
+base = "v-5d8fe82cef7426d8"
+author = "worker:work"
 human = false
 adr = false
 title = "index spec"
-at = 2026-12-25T17:07:05Z
+at = 2026-12-26T00:49:11Z
 ```
 
 # Index and search
@@ -37,7 +37,7 @@ at = 2026-12-25T17:07:05Z
 - `Store::deliver` gives a session only what it has not read, by the choice of the context; `sessions.db` keeps what was given, outside the store and the export. A text is claimed, then confirmed; an unconfirmed one comes again. (decision 88)
 - Tokens are counted with a table of o200k_base made by the build script: nothing to load, the counts of tiktoken-rs. (decision 89)
 - Host API: number floor, retire and bring back, versions, journal, translation cache. (decision 47)
-- Hosts write drafts on carriers and land them: numbers, key fixes, export files to write; drafts survive sync. (decision 50)
+- Hosts write drafts on carriers and land them: numbers, key fixes in links and in the text of all live drafts, export files to write; drafts survive sync. A waiting draft keeps its version, a landed record is sealed anew. (decision 50)
 - Every write takes the store's write lock before it reads: parallel writers get each number once, and one edit on a base goes through. (decision 53)
 - Links of records and areas to files are indexed both ways in the store: a cache of the records and git, two git calls for a warm question. (decision 61)
 - A folder has every link with a file in it, also through a mask that starts above it; what a commit did is kept with its parents and read again when they differ. (decision 61)
