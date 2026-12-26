@@ -3,14 +3,14 @@ key = "spec-cli"
 kind = "spec"
 area = "cli"
 state = "active"
-version = "v-a6aa7143861b6b1f"
-seq = 23
-base = "v-6e564f3a17508b2e"
-author = "foreman"
+version = "v-e87609303e382114"
+seq = 25
+base = "v-a6aa7143861b6b1f"
+author = "worker:work"
 human = false
 adr = false
 title = "cli spec"
-at = 2026-12-25T17:07:05Z
+at = 2026-12-26T00:06:56Z
 ```
 
 # lb command
@@ -29,6 +29,7 @@ at = 2026-12-25T17:07:05Z
 - `lb check` reports links that are lost, unclear or cannot be read; a rename is no finding. (decision 65)
 - `lb context` prints its text as it is counted; a budget under the mandatory part exits 6 and names the smallest one that works (`minimum_budget` with --json). The commands it prints run in the folder where it ran, with the same -C. (decision 73)
 - `lb view` serves the memory to the browser of this computer, read only, until Ctrl+C, also when its starter ignores Ctrl+C: 127.0.0.1 alone, a key for each session, a one-time ticket for the opened browser. `--json` prints one line and opens nothing. (decision 79)
+- `lb view` shows the text of a record as formatted Markdown: HTML stays text, images are not loaded, a link leads outside only with `http`, `https` or `mailto` and when a person opens it, a key opens the record of the right memory. (decision new-view-markdown)
 - After `lb add` and `lb edit` code 8 means saved: never repeat the command. `--json` has `saved`, `new_warnings`, `cue_status` and `diagnostics`; every older field stays. (decision 82)
 - `lb add` and `lb edit` take the fields of a lesson: `--cue-area`, `--cue-stack`, `--cue-role`, `--cue-failure`, `--lesson`, `--evidence`; `--cues FILE` on add, edit and check is the host's description of its tasks. (decision 84)
 - `lb agent install`, `lb agent uninstall`: `--agent`, `--dry-run`; `--json` lists `changed`, `deleted`, `conflicts` and, for install, the mode and limitations of each client. (decision 90)
