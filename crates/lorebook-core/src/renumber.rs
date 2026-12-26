@@ -97,6 +97,81 @@ pub fn rewrite_keys(text: &str, keys: &BTreeMap<String, String>) -> String {
     out
 }
 
+/// A new record that got its number: its draft key and the key it has now.
+pub(crate) struct Numbered {
+    pub kind: String,
+    pub from: String,
+    pub to: String,
+    pub number: i64,
+}
+
+/// Rewrites the draft keys of records that got their numbers: "(decision new-foo)" becomes
+/// "(decision 98)", which [`crate::cited_numbers`] reads, any other `new-foo` becomes `d-0098`.
+/// Longer words, paths, addresses and keys of other memories (`port:new-foo`) stay.
+pub(crate) fn rewrite_drafts(text: &str, numbered: &[Numbered]) -> String {
+    let mut hits: BTreeMap<usize, &Numbered> = BTreeMap::new();
+    for n in numbered {
+        for (at, _) in text.match_indices(n.from.as_str()) {
+            if stands_alone(&text[..at], &text[at + n.from.len()..]) {
+                hits.insert(at, n);
+            }
+        }
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut done = 0;
+    for (at, n) in hits {
+        out.push_str(&text[done..at]);
+        if is_cited(&text[..at], &n.kind) {
+            out.push_str(&n.number.to_string());
+        } else {
+            out.push_str(&n.to);
+        }
+        done = at + n.from.len();
+    }
+    out.push_str(&text[done..]);
+    out
+}
+
+/// Whether what is between two texts is a key by itself, as `lb view` tells it: no part of a
+/// longer word, a path or an address. A `_` around it is emphasis.
+fn stands_alone(before: &str, after: &str) -> bool {
+    let word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+    let mut b = before.chars().rev();
+    let mut a = after.chars();
+    let starts = match b.next() {
+        Some('_') => !word(b.next()),
+        c => !word(c) && !c.is_some_and(|c| ":/.\\@-".contains(c)),
+    };
+    let ends = match a.next() {
+        Some('_' | '.' | ':') => !word(a.next()),
+        c => !word(c) && !c.is_some_and(|c| "/@-".contains(c)),
+    };
+    starts && ends
+}
+
+/// Whether a text ends where a number of the kind is read: after "decision " or inside a list
+/// such as "decisions 39, new-foo and ", whose draft keys may get their numbers later.
+fn is_cited(before: &str, kind: &str) -> bool {
+    let mut rest = before;
+    loop {
+        let word = rest
+            .strip_suffix(' ')
+            .and_then(|r| r.strip_suffix(kind).or_else(|| r.strip_suffix('s')?.strip_suffix(kind)));
+        if let Some(b) = word {
+            return !b.chars().next_back().is_some_and(char::is_alphanumeric);
+        }
+        let Some(list) = [", ", " and ", ",", " "].iter().find_map(|sep| rest.strip_suffix(sep)) else {
+            return false;
+        };
+        rest = list.trim_end_matches(|c: char| c.is_alphanumeric() || c == '-' || c == '_');
+        let item = &list[rest.len()..];
+        let number = item.starts_with(|c: char| c.is_ascii_digit()) && !item.contains(char::is_alphabetic);
+        if !number && !item.starts_with("new-") {
+            return false;
+        }
+    }
+}
+
 /// The records a renumbering moved: old key to new key, and old number to new number by kind.
 pub(crate) struct Moved {
     keys: BTreeMap<String, String>,
@@ -292,6 +367,47 @@ mod tests {
             ),
             "See decision 42; decisions 39, 42 and 43. (decision 400) indecision 40"
         );
+    }
+
+    #[test]
+    fn draft_keys_become_numbers_and_keys() {
+        let n = |kind: &str, from: &str, to: &str, number| Numbered {
+            kind: kind.into(),
+            from: from.into(),
+            to: to.into(),
+            number,
+        };
+        let numbered = [
+            n("decision", "new-foo", "d-0098", 98),
+            n("decision", "new-foo-bar", "d-0099", 99),
+            n("lesson", "new-lesson-foo", "lesson-7", 7),
+        ];
+        for (text, want) in [
+            ("(decision new-foo)", "(decision 98)"),
+            ("(decisions 39, new-foo and new-foo-bar)", "(decisions 39, 98 and 99)"),
+            (
+                "(decisions 38-41, new-later, new-foo)",
+                "(decisions 38-41, new-later, 98)",
+            ),
+            ("(decisions d-0039, new-foo)", "(decisions d-0039, d-0098)"),
+            ("indecision new-foo", "indecision d-0098"),
+            ("this decision and new-foo", "this decision and d-0098"),
+            ("(lesson new-lesson-foo)", "(lesson 7)"),
+            ("decision new-lesson-foo", "decision lesson-7"),
+            (
+                "new-foo: `new-foo`, _new-foo_, [[new-foo]].",
+                "d-0098: `d-0098`, _d-0098_, [[d-0098]].",
+            ),
+            ("Решение new-foo, «new-foo»", "Решение d-0098, «d-0098»"),
+        ] {
+            assert_eq!(rewrite_drafts(text, &numbered), want);
+        }
+        for text in [
+            "renew-foo new-foo-baz new-foo_x new-foonew-foo",
+            "drafts/new-foo.md new-foo.md https://a.b/new-foo port:new-foo",
+        ] {
+            assert_eq!(rewrite_drafts(text, &numbered), text);
+        }
     }
 
     #[test]

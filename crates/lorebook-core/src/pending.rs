@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::config::{Config, Var, slug};
 use crate::conflict::{CONFLICT, refuse_link};
 use crate::model::{Record, State, check_links};
+use crate::renumber::{Numbered, rewrite_drafts};
 use crate::store::{Ix, Store};
 use crate::{Error, Result};
 
@@ -62,7 +63,9 @@ pub struct Proposal {
     pub at: String,
 }
 
-/// A draft, by record and version.
+/// A draft, by record and version. The version names the draft on its carrier as it was
+/// proposed, also when a landing of another carrier fixed keys in its text or links; the
+/// record gets the hash of its final content when it lands.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DraftRef {
     pub record: String,
@@ -182,6 +185,36 @@ fn record_id(tx: &Transaction, key: &str) -> Result<Option<i64>> {
     Ok(tx
         .query_row("SELECT id FROM records WHERE key = ?1", [key], |r| r.get(0))
         .optional()?)
+}
+
+/// The live drafts of a carrier in the order they were written: version and record ids.
+fn live(tx: &Transaction, carrier: &str) -> Result<Vec<(i64, i64)>> {
+    let mut st = tx.prepare("SELECT id, record_id FROM versions WHERE carrier = ?1 AND dropped = 0 ORDER BY id")?;
+    let rows = st.query_map([carrier], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// Names the records that got their numbers in the text of every live draft, landing now or
+/// later. The version of a draft stays: its host knows it by that.
+fn name_numbers(tx: &Transaction, numbered: &[Numbered]) -> Result<()> {
+    if numbered.is_empty() {
+        return Ok(());
+    }
+    let texts: Vec<(i64, String, String)> = {
+        let mut st = tx.prepare("SELECT id, short, body FROM versions WHERE carrier IS NOT NULL AND dropped = 0")?;
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?
+    };
+    for (id, short, body) in texts {
+        let new = (rewrite_drafts(&short, numbered), rewrite_drafts(&body, numbered));
+        if new != (short, body) {
+            tx.execute(
+                "UPDATE versions SET short = ?2, body = ?3 WHERE id = ?1",
+                params![id, new.0, new.1],
+            )?;
+        }
+    }
+    Ok(())
 }
 
 impl Store {
@@ -416,8 +449,8 @@ impl Store {
 
     /// Lands carriers in order: their drafts become current versions, new records of
     /// numbered kinds get numbers above the floor and the store's highest (with their keys
-    /// fixed in every link and draft), replaced records are marked. Returns the export
-    /// files that changed.
+    /// fixed in every link and in the links and the text of every live draft), replaced
+    /// records are marked. Returns the export files that changed.
     pub fn land(&mut self, cfg: &Config, carriers: &[String]) -> Result<Landing> {
         let tx = self.write()?;
         // A tracking host lands against what main has, so changes with no carrier land too.
@@ -432,64 +465,70 @@ impl Store {
                 floors.insert(k.clone(), self.number_floor(k)?);
             }
         }
+        // Every number first, so that a text can name a record that lands after it.
+        let mut numbered = Vec::new();
         for carrier in carriers {
-            let drafts: Vec<(i64, i64)> = {
-                let mut st = tx.prepare(
-                    "SELECT v.id, v.record_id FROM versions v WHERE v.carrier = ?1 AND v.dropped = 0 ORDER BY v.id",
-                )?;
-                st.query_map([carrier], |r| Ok((r.get(0)?, r.get(1)?)))?
-                    .collect::<rusqlite::Result<_>>()?
-            };
-            for (vid, rid) in drafts {
-                let d: Row = tx.query_row(&format!("{ROW} WHERE v.id = ?1"), [vid], row)?;
-                let number: Option<i64> =
-                    tx.query_row("SELECT number FROM records WHERE id = ?1", [rid], |r| r.get(0))?;
-                let def = cfg.kind(&d.kind)?;
-                let mut key = d.key.clone();
-                let mut number = number;
-                if def.numbered() && number.is_none() {
-                    let max: Option<i64> =
-                        tx.query_row("SELECT MAX(number) FROM records WHERE kind = ?1", [&d.kind], |r| {
-                            r.get(0)
-                        })?;
-                    let n = max.unwrap_or(0).max(floors.get(&d.kind).copied().unwrap_or(0)) + 1;
-                    key = def.key_template().render(&n.to_string());
-                    number = Some(n);
-                    tx.execute(
-                        "UPDATE records SET key = ?1, number = ?2 WHERE id = ?3",
-                        params![key, n, rid],
-                    )?;
-                    for col in ["from_key", "to_key"] {
-                        tx.execute(
-                            &format!("UPDATE links SET {col} = ?1 WHERE {col} = ?2"),
-                            params![key, d.key],
-                        )?;
-                    }
-                    tx.execute("UPDATE ref_links SET owner = ?1 WHERE owner = ?2", params![key, d.key])?;
-                    tx.execute("UPDATE chunks_fts SET key = ?1 WHERE key = ?2", params![key, d.key])?;
-                    // Other drafts that link to the new record follow its key.
-                    tx.execute(
-                        "UPDATE versions SET links = replace(links, ?1, ?2) WHERE carrier IS NOT NULL AND links IS NOT NULL",
-                        params![format!("\"{}\"", d.key), format!("\"{key}\"")],
-                    )?;
-                    landing.keys.push((d.key.clone(), key.clone()));
+            for (_, rid) in live(&tx, carrier)? {
+                let (from, kind, number): (String, String, Option<i64>) =
+                    tx.query_row("SELECT key, kind, number FROM records WHERE id = ?1", [rid], |r| {
+                        Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+                    })?;
+                let def = cfg.kind(&kind)?;
+                if !def.numbered() || number.is_some() {
+                    continue;
                 }
+                let max: Option<i64> =
+                    tx.query_row("SELECT MAX(number) FROM records WHERE kind = ?1", [&kind], |r| r.get(0))?;
+                let n = max.unwrap_or(0).max(floors.get(&kind).copied().unwrap_or(0)) + 1;
+                let to = def.key_template().render(&n.to_string());
+                tx.execute(
+                    "UPDATE records SET key = ?1, number = ?2 WHERE id = ?3",
+                    params![to, n, rid],
+                )?;
+                for col in ["from_key", "to_key"] {
+                    tx.execute(
+                        &format!("UPDATE links SET {col} = ?1 WHERE {col} = ?2"),
+                        params![to, from],
+                    )?;
+                }
+                tx.execute("UPDATE ref_links SET owner = ?1 WHERE owner = ?2", params![to, from])?;
+                tx.execute("UPDATE chunks_fts SET key = ?1 WHERE key = ?2", params![to, from])?;
+                // Other drafts that link to the new record follow its key.
+                tx.execute(
+                    "UPDATE versions SET links = replace(links, ?1, ?2) WHERE carrier IS NOT NULL AND links IS NOT NULL",
+                    params![format!("\"{from}\""), format!("\"{to}\"")],
+                )?;
+                landing.keys.push((from.clone(), to.clone()));
+                numbered.push(Numbered {
+                    kind,
+                    from,
+                    to,
+                    number: n,
+                });
+            }
+        }
+        name_numbers(&tx, &numbered)?;
+        for carrier in carriers {
+            for (vid, rid) in live(&tx, carrier)? {
+                let d: Row = tx.query_row(&format!("{ROW} WHERE v.id = ?1"), [vid], row)?;
                 let seq: i64 = tx.query_row(
                     "SELECT COALESCE(MAX(seq), 0) + 1 FROM versions WHERE record_id = ?1",
                     [rid],
                     |r| r.get(0),
                 )?;
-                let mut r = Row { key: key.clone(), ..d }.record(seq, number);
+                let mut r = d.record(seq, d.number);
                 r.state = State::Active;
+                // The key, the links and the text may have changed since the draft was written.
+                r.version = r.content_version();
                 tx.execute("DELETE FROM versions WHERE id = ?1", [vid])?;
                 Store::insert_version(&tx, &ix, &r, None)?;
                 for target in &r.replaces {
                     tx.execute(
                         "UPDATE records SET state = 'replaced', replaced_by = ?2 WHERE key = ?1",
-                        params![target, key],
+                        params![target, r.key],
                     )?;
                 }
-                landing.records.push(key);
+                landing.records.push(r.key);
             }
         }
         tx.commit()?;

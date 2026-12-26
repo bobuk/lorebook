@@ -9,6 +9,9 @@
   that leads to no record stays text.
 - HTML in a record is shown as it is written and never runs. Links lead outside only with `http`, `https` and `mailto`, open
   in a new tab when you choose them and do not say where you came from. Images are named, not loaded.
+- lorebook-core: `Store::land` puts the number of a new record also in the text of the drafts that name it by its draft key,
+  whatever their order and carrier: `(decision new-foo)` becomes `(decision 98)`, any other `new-foo` becomes `d-0098`. The
+  version of a landed record is always the hash of its final content; a draft that waits keeps the version its host knows.
 
 ## 0.2.0
 

@@ -1,5 +1,7 @@
 //! Drafts on carriers and their landing: plan-cm, part 2.
 
+use std::collections::BTreeMap;
+
 use lorebook_core::*;
 
 fn cfg() -> Config {
@@ -149,6 +151,154 @@ fn landing_numbers_new_records_fixes_links_and_returns_files() {
         .unwrap();
     assert!(validate(&c, &s.areas().unwrap(), &all).iter().all(|p| !p.fatal));
     assert!(s.carriers("").unwrap().is_empty());
+}
+
+/// A draft of the spec of the area with this text.
+fn spec(body: &str, carrier: &str) -> Proposal {
+    Proposal {
+        short: "Rules, see new-foo.".into(),
+        body: body.into(),
+        ..new("spec", "train spec", carrier)
+    }
+}
+
+/// A draft of the decision new-foo, which names itself.
+fn foo(carrier: &str) -> Proposal {
+    Proposal {
+        subject: Subject::New {
+            kind: "decision".into(),
+            area: Some("train".into()),
+            slug: "foo".into(),
+        },
+        short: "What new-foo says.".into(),
+        body: "`new-foo` holds (decision new-foo).".into(),
+        ..new("decision", "Foo", carrier)
+    }
+}
+
+/// The files of a landing pass the check of the export and load back byte for byte.
+fn assert_sealed(s: &Store, l: &Landing) {
+    let c = cfg();
+    let all: BTreeMap<String, String> = s.export(&c).unwrap().into_iter().map(|f| (f.path, f.text)).collect();
+    for (path, text) in &l.files {
+        assert_eq!(text.as_ref(), all.get(path), "{path}");
+    }
+    let dir = tempfile::tempdir().unwrap();
+    for (path, text) in &all {
+        let path = dir.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    assert_eq!(check(&c, dir.path(), dir.path()).unwrap(), []);
+    let loaded = parse(&c, &all);
+    let mut again = Store::in_memory(&c).unwrap();
+    again.load(&c, &loaded.areas, &loaded.records).unwrap();
+    let back: BTreeMap<String, String> = again
+        .export(&c)
+        .unwrap()
+        .into_iter()
+        .map(|f| (f.path, f.text))
+        .collect();
+    assert_eq!(back, all);
+}
+
+fn names_the_number(order: [&str; 2], carriers: &[&str]) {
+    let mut s = store();
+    let c = cfg();
+    for (i, what) in order.into_iter().enumerate() {
+        let carrier = carriers[i.min(carriers.len() - 1)];
+        let p = match what {
+            "spec" => spec(
+                "- One rule. (decision new-foo)\n- Two rules. (decisions 1, new-foo)",
+                carrier,
+            ),
+            _ => foo(carrier),
+        };
+        s.propose(&c, &p).unwrap();
+    }
+    let carriers: Vec<String> = carriers.iter().map(|c| c.to_string()).collect();
+    let l = s.land(&c, &carriers).unwrap();
+    assert_eq!(l.keys, [("new-foo".to_string(), "d-0003".to_string())]);
+    let r = s.record("spec-train").unwrap();
+    assert_eq!(r.short, "Rules, see d-0003.");
+    assert_eq!(r.body, "- One rule. (decision 3)\n- Two rules. (decisions 1, 3)");
+    assert_eq!(cited_numbers(&r.body, "decision"), [3, 1, 3]);
+    let d = s.record("d-0003").unwrap();
+    assert_eq!(
+        (d.short.as_str(), d.body.as_str()),
+        ("What d-0003 says.", "`d-0003` holds (decision 3).")
+    );
+    assert_eq!(s.chunks("d-0003").unwrap()[0].text, "What d-0003 says.");
+    assert_sealed(&s, &l);
+}
+
+#[test]
+fn landing_names_the_number_in_the_text_in_any_order() {
+    names_the_number(["spec", "foo"], &["ticket:7"]);
+    names_the_number(["foo", "spec"], &["ticket:7"]);
+}
+
+#[test]
+fn landing_names_the_number_in_the_text_across_carriers() {
+    names_the_number(["spec", "foo"], &["ticket:7", "ticket:8"]);
+    names_the_number(["foo", "spec"], &["ticket:7", "ticket:8"]);
+}
+
+#[test]
+fn a_draft_that_waits_gets_the_number_and_keeps_its_version() {
+    let mut s = store();
+    let c = cfg();
+    let waits = s
+        .propose(&c, &spec("- One rule. (decision new-foo)", "ticket:8"))
+        .unwrap();
+    s.propose(&c, &spec("- Dropped. (decision new-foo)", "ticket:9"))
+        .unwrap();
+    s.drop_carrier("ticket:9").unwrap();
+    s.propose(&c, &foo("ticket:7")).unwrap();
+    s.land(&c, &["ticket:7".into()]).unwrap();
+    // The host finds its draft by the version it was given.
+    assert_eq!(s.drafts("ticket:8").unwrap(), std::slice::from_ref(&waits));
+    let d = s.show("spec-train").unwrap();
+    assert_eq!(
+        (d.version.as_str(), d.short.as_str(), d.body.as_str()),
+        (waits.version.as_str(), "Rules, see d-0003.", "- One rule. (decision 3)")
+    );
+    // What was dropped stays as it was.
+    let dropped = s.drafts_of("spec-train").unwrap().pop().unwrap();
+    assert_eq!(
+        (dropped.state, dropped.body.as_str()),
+        (State::Dropped, "- Dropped. (decision new-foo)")
+    );
+    let l = s.land(&c, &["ticket:8".into()]).unwrap();
+    let r = s.record("spec-train").unwrap();
+    assert_eq!(r.body, "- One rule. (decision 3)");
+    assert_eq!(r.version, r.content_version());
+    assert_sealed(&s, &l);
+}
+
+#[test]
+fn landing_changes_only_whole_keys() {
+    let mut s = store();
+    let c = cfg();
+    s.propose(
+        &c,
+        &spec("new-foo-bar, renew-foo and new-foo (decision new-foo-bar)", "ticket:7"),
+    )
+    .unwrap();
+    s.propose(&c, &foo("ticket:7")).unwrap();
+    let mut longer = foo("ticket:8");
+    longer.subject = Subject::New {
+        kind: "decision".into(),
+        area: None,
+        slug: "foo-bar".into(),
+    };
+    s.propose(&c, &longer).unwrap();
+    s.land(&c, &["ticket:7".into()]).unwrap();
+    assert_eq!(
+        s.record("spec-train").unwrap().body,
+        "new-foo-bar, renew-foo and d-0003 (decision new-foo-bar)"
+    );
+    assert_eq!(s.show("new-foo-bar").unwrap().body, "`d-0003` holds (decision 3).");
 }
 
 #[test]
