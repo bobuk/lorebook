@@ -429,7 +429,9 @@ fn a_link_outside_waits_for_a_person_and_tells_nothing() {
         );
         for r in trap.asked() {
             let from_page = r.starts_with("get /opener-");
-            assert!(from_page || !r.contains("referer:"), "{r}");
+            // The page outside asks for its own icon and names itself; the viewer is looked for below.
+            let icon = r.starts_with("get /favicon.ico ");
+            assert!(from_page || icon || !r.contains("referer:"), "{r}");
             assert!(!r.contains(&own) && !r.contains(&v.key), "{r}");
             assert!(!from_page || r.starts_with("get /opener-none-nobody "), "{r}");
         }

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 - **`lb view` shows records as formatted Markdown**: headings, bold and italic, lists, quotes, tables, code and links in place
   of the raw signs, in the text and in the short part. Wide tables and long code scroll by themselves. Titles, paths and

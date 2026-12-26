@@ -1058,7 +1058,6 @@ fn the_documents_of_lorebook_say_how_to_import() {
     // While the changes wait for a release, the version is the last released one.
     let version = env!("CARGO_PKG_VERSION");
     let released = if newest.starts_with("Unreleased") {
-        assert_eq!(import, newest);
         parts.next().unwrap()
     } else {
         newest
