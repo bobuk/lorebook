@@ -12,6 +12,8 @@
 - lorebook-core: `Store::land` puts the number of a new record also in the text of the drafts that name it by its draft key,
   whatever their order and carrier: `(decision new-foo)` becomes `(decision 98)`, any other `new-foo` becomes `d-0098`. The
   version of a landed record is always the hash of its final content; a draft that waits keeps the version its host knows.
+- `lb search-eval --timings` asks a first Russian answer over the budget again, at most 3 times in all, and counts the fastest
+  try: one pause of the machine is no slow search. Every try over the budget is listed in the output. The budget stays 300 ms.
 
 ## 0.2.0
 

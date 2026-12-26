@@ -29,8 +29,9 @@ jobs:
       - run: cargo test --workspace --no-fail-fast
         env:
           GIT_CONFIG_GLOBAL: /dev/null # what lb does must not depend on a user's git config
-      # The first Russian answer within 300 ms and the search floors, on the release build.
-      - run: cargo test --release -p lorebook --test search_eval
+      # The first Russian answer within 300 ms and the search floors, on the release build. One test
+      # at a time: the others would take the processor from the one that measures.
+      - run: cargo test --release -p lorebook --test search_eval -- --test-threads=1
         env:
           GIT_CONFIG_GLOBAL: /dev/null
       # Exit 8: the memory is ok and has similar records to look at.
