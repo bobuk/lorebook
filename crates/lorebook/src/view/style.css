@@ -9,6 +9,7 @@
   --edge: light-dark(#84929b, #6d7b85);
   --accent: light-dark(#0a6170, #7fcbd6);
   --tint: light-dark(#dcecef, #1f3c42);
+  --code: light-dark(#eef2f4, #12171b);
   --warn: light-dark(#85470a, #f0bd7c);
   --warn-tint: light-dark(#faeedd, #3a2d1a);
   --read: Charter, "Bitstream Charter", "Iowan Old Style", "Source Serif 4", "Noto Serif", Georgia, serif;
@@ -110,14 +111,42 @@ button.link .name { color: var(--accent); text-decoration: underline; text-under
 .dead { border-style: dashed; color: var(--soft); }
 .link[aria-current] { background: var(--tint); }
 
-.text { font: 17px/1.6 var(--read); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
-.text .h { font-weight: 700; }
-.text .sign { color: var(--soft); font-weight: 400; }
-.text .gap { line-height: .6; }
-.text .li { padding-inline-start: .8em; text-indent: -.8em; }
-.text .code { padding: 8px 10px; border-radius: 6px; background: var(--pane); font: 13.5px/1.5 var(--mono); }
+.text { font: 17px/1.6 var(--read); overflow-wrap: anywhere; tab-size: 4; }
 .text .part { scroll-margin-top: 12px; }
-.text .reason { margin: 4px 0 14px; padding: 10px 14px; background: var(--tint); border-radius: 6px; }
+.text .part + .part { margin-top: 22px; }
+.text .reason { padding: 10px 14px; background: var(--tint); border-radius: 6px; }
+.text .part > * + *, .text blockquote > * + *, .text li > * + * { margin-top: 10px; }
+.text :is(h3, h4, h5, h6) { margin: 0; font: 650 17px/1.35 var(--read); }
+.text h3 { font-size: 20px; }
+.text h4 { font-size: 18px; }
+.text :is(h5, h6) { color: var(--soft); }
+.text .part > :is(h3, h4, h5, h6) + * { margin-top: 6px; }
+.text :is(ul, ol) { padding-inline-start: 1.5em; }
+.text ul { list-style: disc; }
+.text ul ul { list-style: circle; }
+.text ol { list-style: decimal; }
+.text li + li { margin-top: 4px; }
+.text li > :is(ul, ol) { margin-top: 4px; }
+.text li::marker { color: var(--soft); }
+.text blockquote { margin: 0; padding-inline-start: 14px; border-inline-start: 3px solid var(--edge); color: var(--soft); }
+.text hr { height: 0; border: 0; border-top: 1px solid var(--line); }
+.text code { padding: 1px 4px; border-radius: 4px; background: var(--code); font: .84em/1.5 var(--mono); }
+.text .wide { max-width: 100%; overflow-x: auto; }
+.text pre { margin: 0; padding: 8px 10px; border-radius: 6px; background: var(--code); }
+.text pre code { display: block; width: max-content; padding: 0; background: none; font-size: 13.5px; overflow-wrap: normal; }
+.text table { border-collapse: collapse; font-size: 15px; line-height: 1.45; overflow-wrap: normal; }
+.text :is(th, td) { padding: 5px 10px; border: 1px solid var(--line); text-align: start; vertical-align: top; }
+.text th { background: var(--code); font-weight: 650; }
+.text :is(th, td).center { text-align: center; }
+.text :is(th, td).right { text-align: end; }
+.text .html { font: 13.5px/1.5 var(--mono); white-space: pre-wrap; }
+.text :is(.image, .unlinked) { color: var(--soft); }
+.text a, .ref { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.text a:hover, .ref:hover { text-decoration-thickness: 2px; }
+/* A link inside a sentence is as high as its line, also for a finger: it must not tear the lines apart. */
+.text .ref { display: inline; min-height: 0; padding: 0; border: 0; border-radius: 2px; background: none; font: inherit; text-align: start; }
+.text .ref:focus { background: var(--tint); }
+.text .reason .ref:focus { background: var(--page); }
 .short { margin-bottom: 14px; }
 .steps li { padding: 7px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 16px; font-size: 13px; }

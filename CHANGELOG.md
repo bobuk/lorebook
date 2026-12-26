@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **`lb view` shows records as formatted Markdown**: headings, bold and italic, lists, quotes, tables, code and links in place
+  of the raw signs, in the text and in the short part. Wide tables and long code scroll by themselves. Titles, paths and
+  search results stay plain text.
+- The key of a record in the text (`d-0001`, `port:d-0001`, `[[d-0001]]`) opens that record, in the memory the text means. A key
+  that leads to no record stays text.
+- HTML in a record is shown as it is written and never runs. Links lead outside only with `http`, `https` and `mailto`, open
+  in a new tab when you choose them and do not say where you came from. Images are named, not loaded.
+
 ## 0.2.0
 
 - **`lb check` finds every similar pair, in any order of the keys.** It could miss a pair whose words are usual in one record

@@ -254,6 +254,7 @@ impl Page {
             "Tab" | "Shift+Tab" => ("Tab", 9, ""),
             "ArrowUp" => ("ArrowUp", 38, ""),
             "ArrowDown" => ("ArrowDown", 40, ""),
+            "ArrowRight" => ("ArrowRight", 39, ""),
             "Home" => ("Home", 36, ""),
             "End" => ("End", 35, ""),
             c => (c, c.to_uppercase().bytes().next().unwrap().into(), c),
@@ -268,6 +269,20 @@ impl Page {
         self.call("Input.dispatchKeyEvent", k.clone());
         k["type"] = json!("keyUp");
         self.call("Input.dispatchKeyEvent", k);
+        self.eval("new Promise((r) => setTimeout(r, 30))");
+        self.settle();
+    }
+
+    /// Clicks with the mouse in the middle of an element, as a person does.
+    pub fn click(&mut self, js: &str) {
+        let at = self.eval(&format!(
+            "(() => {{ const e = {js}; e.scrollIntoView({{ block: 'center' }}); const r = e.getClientRects()[0]; \
+             return [r.x + r.width / 2, r.y + r.height / 2]; }})()"
+        ));
+        for kind in ["mouseMoved", "mousePressed", "mouseReleased"] {
+            let m = json!({ "type": kind, "x": at[0], "y": at[1], "button": "left", "clickCount": 1 });
+            self.call("Input.dispatchMouseEvent", m);
+        }
         self.eval("new Promise((r) => setTimeout(r, 30))");
         self.settle();
     }

@@ -4,6 +4,8 @@
 
 #[path = "viewer/browser.rs"]
 mod browser;
+#[path = "viewer/markdown.rs"]
+mod markdown;
 mod viewer;
 
 use std::net::TcpListener;
@@ -152,9 +154,14 @@ fn a_person_with_a_keyboard_finds_a_reason_and_comes_back() {
         four["record"]["title"]
     );
     assert_eq!(
-        page.text("document.querySelector('.text:not(.short)').textContent"),
-        four["record"]["body"],
-        "the whole text, to the character"
+        page.text(
+            "[...document.querySelectorAll('.text:not(.short) :is(h3, p, li, pre)')].map((e) => e.textContent).join('|')"
+        ),
+        "Every held seat is released at once when a sailing is cancelled, and nobody is charged.|Why|\
+         A passenger who pays for a cancelled sailing has to be paid back by hand.|How|\
+         The timetable tells the booking that a sailing is cancelled.|\
+         The booking releases the seats and closes the open payments.|cancel(sailing) -> release(seats)",
+        "the whole text without its signs"
     );
     assert_eq!(page.eval("document.querySelectorAll('.text .reason').length"), 1);
     assert_eq!(page.text("document.querySelector('.row[aria-current]').id"), "row-0");
@@ -738,9 +745,16 @@ fn texts_that_try_to_be_markup_stay_text() {
     page.eval("document.querySelector('.row').click()");
     page.settle();
     assert_eq!(page.text("document.getElementById('record-title').textContent"), bad);
+    // The text is formatted, and what looks like HTML in it is there to the character. Only the
+    // image, which is Markdown, is told in words.
+    let shown = format!(
+        "{}Image: p ({to}/d.png)",
+        bad.strip_suffix(&format!("![p]({to}/d.png)")).unwrap()
+    );
+    let read = "[...document.querySelectorAll('.text:not(.short) :is(h3, p, li, pre)')].map((e) => e.textContent)";
     assert_eq!(
-        page.text("document.querySelector('.text:not(.short)').textContent"),
-        body
+        texts(&page.eval(read)),
+        [shown.clone(), format!("Why {shown}"), shown, bad.clone()]
     );
     assert_eq!(page.text("document.querySelector('.steps li > div').textContent"), bad);
     page.picture("markup-as-text");
@@ -753,7 +767,7 @@ fn texts_that_try_to_be_markup_stay_text() {
     page.key("Enter");
     page.key("Enter");
     assert_eq!(page.text("document.getElementById('record-title').textContent"), bad);
-    let made = "document.querySelectorAll('img, iframe, a, body script').length";
+    let made = "document.querySelectorAll('img, iframe, a, body script, [onerror], [src]:not(head *)').length";
     assert_eq!(page.eval(made), 0);
     assert_eq!(page.text("typeof window.hit"), "undefined");
     page.eval("new Promise((r) => setTimeout(r, 200))");

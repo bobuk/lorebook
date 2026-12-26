@@ -3,13 +3,15 @@
 //! memory itself, carries the key of the session in a header (which another site cannot set
 //! without asking first, and is always refused). No path is ever read from the disk.
 
+use std::collections::BTreeSet;
 use std::io::{Read as _, Write as _};
 use std::net::{Shutdown, TcpListener, TcpStream};
+use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
-use lorebook_core::{Error, Memories, Reader, Selection, States};
+use lorebook_core::{Error, Memories, Page, Reader, Selection, States, split_key};
 use serde_json::{Value, json};
 
 /// The header that carries the key.
@@ -127,7 +129,7 @@ fn talk(mut stream: TcpStream, session: &Session) -> std::io::Result<()> {
         stream,
         "HTTP/1.1 {} {reason}\r\nContent-Type: {}; charset=utf-8\r\nContent-Length: {}\r\n{allow}\
          Cache-Control: no-store\r\nContent-Security-Policy: {POLICY}\r\nX-Content-Type-Options: nosniff\r\n\
-         X-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nCross-Origin-Resource-Policy: same-origin\r\n\
+         X-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nX-DNS-Prefetch-Control: off\r\nCross-Origin-Resource-Policy: same-origin\r\n\
          Cross-Origin-Opener-Policy: same-origin\r\nConnection: close\r\n\r\n",
         a.status,
         a.mime,
@@ -319,7 +321,13 @@ impl Session {
                 let hits = self.reader().search(text, &selection(r)?, HITS).map_err(refused)?;
                 Ok(json!({ "hits": hits, "limit": HITS }))
             }
-            "record" => Ok(json!(self.reader().page(memory, id()?).map_err(refused)?)),
+            "record" => {
+                let reader = self.reader();
+                let page = reader.page(memory, id()?).map_err(refused)?;
+                let mut answer = json!(page);
+                answer["targets"] = json!(targets(&reader, &page).map_err(refused)?);
+                Ok(answer)
+            }
             "history" => {
                 // git may take its time: the memory is free for other requests meanwhile.
                 let trail = self.reader().trail(memory, id()?).map_err(refused)?;
@@ -343,7 +351,7 @@ impl Session {
             let active = of.iter().filter(|l| States::Active.has(l.record.state)).count();
             memories.push(json!({ "name": v.name, "records": of.len(), "active": active }));
         }
-        let kinds: std::collections::BTreeSet<&str> = all.iter().map(|l| l.record.kind.as_str()).collect();
+        let kinds: BTreeSet<&str> = all.iter().map(|l| l.record.kind.as_str()).collect();
         Ok(json!({
             "project": self.name,
             "memories": memories,
@@ -352,6 +360,45 @@ impl Session {
             "areas": reader.areas().map_err(refused)?,
         }))
     }
+}
+
+/// The records that the short part and the text of a record name by key, as they are written there:
+/// `KEY` is of the memory of the record, `name:KEY` of the memory that one includes as `name`. A
+/// key that leads to no record is not in the list, so the page has nothing to open for it.
+fn targets(reader: &Reader, page: &Page) -> lorebook_core::Result<Vec<Value>> {
+    let volume = |name: Option<&str>| reader.volumes().iter().find(|v| v.name.as_deref() == name);
+    let Some(own) = volume(page.memory.as_deref()) else {
+        return Ok(Vec::new());
+    };
+    let folder = |dir: &Path| dir.canonicalize().ok();
+    // An included memory may call the same memory by another name than this project does.
+    let included = |name: &str| {
+        let to = own.cfg.include.iter().find(|i| i.name == name)?;
+        let to = folder(&own.dir.join(&to.path))?;
+        reader.volumes().iter().find(|v| folder(&v.dir).as_ref() == Some(&to))
+    };
+    let r = &page.shown.record;
+    let words: BTreeSet<&str> = [&r.short, &r.body]
+        .into_iter()
+        .flat_map(|t| t.split(|c: char| !c.is_alphanumeric() && !matches!(c, '-' | '_' | ':')))
+        .map(|w| w.trim_matches(['-', '_', ':']))
+        .collect();
+    let mut out = Vec::new();
+    for text in words {
+        let (name, id) = split_key(text);
+        let Some(v) = name.map_or(Some(own), included) else {
+            continue;
+        };
+        if !v.cfg.kinds.values().any(|k| k.key_template().value_of(id).is_some()) {
+            continue;
+        }
+        match v.store.record(id) {
+            Ok(r) => out.push(json!({ "text": text, "memory": v.name, "id": id, "title": r.title })),
+            Err(Error::NotFound(_)) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(out)
 }
 
 fn refused(e: Error) -> Refused {

@@ -21,8 +21,17 @@ other program it starts is `git`. There is one exception, and only while you run
   the address bar and sends it back in a header. Requests with another `Host`, `Origin` or
   `Sec-Fetch-Site` are refused, so other web pages cannot read the memory, also not through a name that
   leads to `127.0.0.1`.
-- The page comes whole from `lb`, loads nothing from outside, and its policy forbids it. Records, paths and
-  search results are shown as text and never as HTML. Answers are marked `no-store`.
+- The page comes whole from `lb`, loads nothing from outside, and its policy forbids it. Titles, paths and
+  search results are plain text. Answers are marked `no-store`.
+- The text of a record is shown as formatted Markdown. The page makes each element itself and puts the text
+  in as text: HTML in a record is never parsed, it is shown as it is written. A record can give a page only
+  headings, paragraphs, emphasis, lists, quotes, tables, code and links; an image is shown as its description
+  and address and is not loaded.
+- A link leads outside only when its address, as the browser reads it, has the scheme `http`, `https` or
+  `mailto`; any other one, and one with hidden characters, is text. Nothing is asked from its address until
+  you click it or press Enter on it. It then opens in a new tab that does not learn the address of the
+  viewer and cannot reach its tab. The full address is in the tooltip: look at it, because the text of a link is
+  what its author wrote. The key of a record opens that record inside the viewer.
 
 Whoever has the printed address can read the memory until Ctrl+C, but only on this computer: do not share
 it. The programs of your own account are trusted, and so are the extensions of your browser.
@@ -63,5 +72,5 @@ connection or starts a program other than `git`, except for `lb view` as describ
 
 For `lb view`: it answers on an address other than `127.0.0.1` or after it was stopped; it gives something of
 the memory without the key or to another web site; it changes a record, the configuration or the export; it
-gives a file that is not part of the page; a record runs as code in the page or makes the browser ask for
-something outside.
+gives a file that is not part of the page; a record runs as code in the page, becomes a link with
+another scheme, or makes the browser ask for something outside before you open a link.

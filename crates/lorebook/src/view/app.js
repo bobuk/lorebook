@@ -1,5 +1,6 @@
-// The page of `lb view`. Everything a memory says goes into the page as text nodes: records,
-// paths and hits are never read as markup. Queries and keys stay out of the address and the
+// The page of `lb view`. Everything a memory says goes into the page as text nodes, never as
+// HTML: the Markdown of a record becomes elements that this file makes, and titles, paths and
+// hits stay plain. Queries and keys stay out of the address and the
 // title, where a browser would remember them.
 "use strict";
 
@@ -65,7 +66,8 @@
       else if (value === true) e.setAttribute(name, "");
       else if (value !== false && value != null) e.setAttribute(name, value);
     }
-    e.append(...inside.flat().filter((x) => x != null && x !== false));
+    // One by one: a long text has more parts than a call may have arguments.
+    for (const x of inside.flat()) if (x != null && x !== false) e.append(x);
     return e;
   }
 
@@ -365,54 +367,467 @@
     }
   }
 
+  // ---- the text of a record ----
+
+  // Markdown becomes elements that are made here, one by one, and every character of the record
+  // goes in as text: nothing is ever parsed as HTML. What is not understood stays as written.
+
+  /** Headings that say why, in the languages of the search. */
+  const WHY = /^((why|reasons?|rationale|because)\b|почему|зачем|причин[аы]|обоснование)/i;
+  /** Quotes and lists inside each other, and emphasis inside emphasis; what is deeper is text. */
+  const DEEPEST = 12;
+  const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*))?$/;
+  const FENCE = /^[ \t]*(`{3,}|~{3,})(.*)$/;
+  const QUOTE = /^ {0,3}>[ \t]?/;
+  const ITEM = /^( {0,3})([-*+]|(\d{1,9})[.)])([ \t]+|$)/;
+  /** What opens a block of HTML. It is shown as it is, up to its end or to an empty line. */
+  const HTML = new RegExp("^ {0,3}<(?:(script|pre|style|textarea)(?=[\\s>]|$)|(!--)|[?]|![a-z]|/?(?:address|article|"
+    + "aside|base|body|center|dd|details|dialog|div|dl|dt|embed|fieldset|figcaption|figure|footer|form|frame|frameset|"
+    + "h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|meta|nav|object|ol|optgroup|option|p|param|section|"
+    + "source|summary|svg|table|tbody|td|tfoot|th|thead|title|tr|track|ul|video)(?=[\\s/>]|$))", "i");
+
+  const isBlank = (line) => !line.trim();
+  const isRule = (line) => /^ {0,3}[-*_]/.test(line) && /^(-{3,}|\*{3,}|_{3,})$/.test(line.replace(/[ \t]/g, ""));
+
+  function fenceOf(line) {
+    const [, sign, info] = FENCE.exec(line) ?? [];
+    return sign && !(sign[0] === "`" && info.includes("`")) ? sign : "";
+  }
+  const isFenceEnd = (line, sign) => {
+    const t = line.trim();
+    return t.length >= sign.length && t === sign[0].repeat(t.length);
+  };
+
+  /** Columns of white space before the text of a line; a tab goes to the next fourth one. */
+  function indentOf(line) {
+    let n = 0;
+    for (const c of line) {
+      if (c === " ") n += 1;
+      else if (c === "\t") n += 4 - (n % 4);
+      else break;
+    }
+    return n;
+  }
+
+  /** The line without its first `n` columns of white space, or without what it has of them. */
+  function dedent(line, n) {
+    let at = 0, col = 0;
+    for (; col < n && (line[at] === " " || line[at] === "\t"); at++) col += line[at] === "\t" ? 4 - (col % 4) : 1;
+    return " ".repeat(Math.max(0, col - n)) + line.slice(at);
+  }
+
+  /** The cells of a row of a table; `\|` is a bar inside a cell. */
+  function cellsOf(line) {
+    const cells = [""];
+    const t = line.trim();
+    for (let i = t[0] === "|" ? 1 : 0; i < t.length; i++) {
+      if (t[i] === "\\" && t[i + 1] === "|") cells[cells.length - 1] += t[++i];
+      else if (t[i] === "\\" && i + 1 < t.length) cells[cells.length - 1] += t[i] + t[++i];
+      else if (t[i] !== "|") cells[cells.length - 1] += t[i];
+      else if (i < t.length - 1) cells.push("");
+    }
+    return cells.map((c) => c.trim());
+  }
+
+  /** The sides of the columns when a table starts here, else null. */
+  function tableAt(lines, i) {
+    const rule = lines[i + 1];
+    if (!lines[i].includes("|") || !rule?.includes("|")) return null;
+    const signs = cellsOf(rule);
+    if (!signs.every((c) => /^:?-+:?$/.test(c)) || signs.length !== cellsOf(lines[i]).length) return null;
+    return signs.map((c) => (c.endsWith(":") ? (c[0] === ":" ? "center" : "right") : ""));
+  }
+
+  /** Whether a block starts at this line, which ends the paragraph before it. */
+  function startsAt(lines, i) {
+    const line = lines[i];
+    const item = ITEM.exec(line);
+    return HEADING.test(line) || !!fenceOf(line) || QUOTE.test(line) || isRule(line) || HTML.test(line)
+      || (!!item && item[0].length < line.length && (!item[3] || Number(item[3]) === 1)) || !!tableAt(lines, i);
+  }
+
+  /** The lines as blocks. */
+  function blocksOf(lines, depth = 0) {
+    const out = [];
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      const sign = fenceOf(line);
+      const heading = HEADING.exec(line);
+      const html = HTML.exec(line);
+      const sides = tableAt(lines, i);
+      if (isBlank(line)) {
+        i++;
+      } else if (sign) {
+        const code = [];
+        const by = indentOf(line);
+        for (i++; i < lines.length && !isFenceEnd(lines[i], sign); i++) code.push(dedent(lines[i], by));
+        i++;
+        out.push({ is: "code", text: code.join("\n") });
+      } else if (indentOf(line) >= 4) {
+        const code = [];
+        for (; i < lines.length && (isBlank(lines[i]) || indentOf(lines[i]) >= 4); i++) code.push(dedent(lines[i], 4));
+        out.push({ is: "code", text: code.join("\n").trimEnd() });
+      } else if (heading) {
+        out.push({ is: "heading", level: heading[1].length, text: (heading[2] ?? "").trim() });
+        i++;
+      } else if (isRule(line)) {
+        out.push({ is: "rule" });
+        i++;
+      } else if (html) {
+        const end = html[1] ? `</${html[1].toLowerCase()}>` : html[2] ? "-->" : "";
+        const raw = [];
+        for (let over = false; i < lines.length && !over && (end || !isBlank(lines[i])); i++) {
+          raw.push(lines[i]);
+          over = !!end && lines[i].toLowerCase().includes(end);
+        }
+        out.push({ is: "html", text: raw.join("\n") });
+      } else if (depth < DEEPEST && QUOTE.test(line)) {
+        const inside = [];
+        for (; i < lines.length && !isBlank(lines[i]); i++) {
+          if (!QUOTE.test(lines[i]) && (isBlank(inside.at(-1)) || startsAt(lines, i))) break;
+          inside.push(lines[i].replace(QUOTE, ""));
+        }
+        out.push({ is: "quote", inside: blocksOf(inside, depth + 1) });
+      } else if (depth < DEEPEST && ITEM.test(line)) {
+        const list = listAt(lines, i, depth);
+        out.push(list.block);
+        i = list.end;
+      } else if (sides) {
+        const rows = [];
+        const head = cellsOf(line);
+        for (i += 2; i < lines.length && !isBlank(lines[i]) && !startsAt(lines, i); i++) rows.push(cellsOf(lines[i]));
+        out.push({ is: "table", head, sides, rows });
+      } else {
+        const text = [line];
+        for (i++; i < lines.length && !isBlank(lines[i]) && !startsAt(lines, i); i++) text.push(lines[i]);
+        out.push({ is: "text", text: text.map((l) => l.trimStart()).join("\n").trimEnd() });
+      }
+    }
+    return out;
+  }
+
+  function listAt(lines, i, depth) {
+    const [, , first, number] = ITEM.exec(lines[i]);
+    const items = [];
+    let width = 0, sign = "", loose = false, gap = false;
+    for (; i < lines.length; i++) {
+      const line = lines[i];
+      const item = items.at(-1);
+      const next = ITEM.exec(line);
+      if (isBlank(line)) {
+        item.push("");
+        gap = true;
+        continue;
+      }
+      if (item && indentOf(line) >= width) {
+        const own = dedent(line, width);
+        item.push(own);
+        if (sign) sign = isFenceEnd(own, sign) ? "" : sign;
+        else sign = fenceOf(own);
+      } else if (next && next[2].at(-1) === first.at(-1) && !isRule(line)) {
+        loose ||= gap;
+        const before = next[1].length + next[2].length;
+        const after = indentOf(line.slice(before));
+        // More than four columns are code inside the item.
+        width = before + (after > 4 || before + next[4].length === line.length ? 1 : after);
+        items.push([dedent(line.slice(before), width - before)]);
+        sign = fenceOf(items.at(-1)[0]);
+      } else if (!sign && !gap && !startsAt(lines, i)) {
+        item.push(line);
+      } else {
+        break;
+      }
+      gap = false;
+    }
+    const inside = items.map((l) => blocksOf(l, depth + 1));
+    loose ||= inside.some((b) => b.filter((x) => x.is === "text").length > 1);
+    return { end: i, block: { is: "list", start: number && Number(number), loose, inside } };
+  }
+
+  /** The only addresses outside that the page links to. */
+  const OUTSIDE = new Set(["http:", "https:", "mailto:"]);
+
+  /** The address as the browser will read it, or "" when it does not lead outside by one of them. */
+  function outside(to) {
+    // The browser drops these, and then javascript: may be behind them.
+    if (/[\p{Cc}\p{Cf}\p{Z}]/u.test(to)) return "";
+    let url;
+    try { url = new URL(to); } catch { return ""; }
+    return OUTSIDE.has(url.protocol) ? url.href : "";
+  }
+
+  const quoted = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+  const brief = (to) => (to.length > 120 ? `${to.slice(0, 120)}…` : to);
+  const plain = (text) => text.replace(/\\([!-/:-@[-`{-~])/g, "$1");
+  /** The rest of a link after its label: the address, bare or in <>, and a title. */
+  const TARGET = /\(\s{0,9}(?:<([^<>\n]*)>|((?:[^\s()<>\\]|\\.|\((?:[^\s()<>\\]|\\.)*\))*))(?:\s{1,9}(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'))?\s{0,9}\)/y;
+  const TAG = /<[/]?[a-z][a-z0-9:-]*(?:[^<>"']|"[^"]*"|'[^']*')*>|<[!?][^<>]*>/iy;
+  /** What is inside these is no text for a reader, so it is not read as Markdown either. */
+  const RAW = /<(script|style|textarea)(?=[\s>])[^]{0,9999}?<[/]\1>/iy;
+  const KEYED = /\[\[([^[\]\n|]{1,200})(?:\|([^[\]\n]{1,200}))?\]\]/y;
+  const ADDRESS = /<([a-z][a-z0-9+.-]{1,31}:[^\s<>]*)>/iy;
+
+  /**
+   * The text of one record. `targets` are the records its keys lead to, as lb looked them up in
+   * the memory of the record; a key that is not among them stays text.
+   */
+  function writer(targets) {
+    const known = new Map(targets.map((t) => [t.text, t]));
+    const keys = [...known.keys()].sort((a, b) => b.length - a.length).map(quoted).join("|");
+    // A key inside a path, an address or a longer word is no link, nor is one of an unknown memory.
+    const some = keys && `|(?<![\\p{L}\\p{N}:/.\\\\@-]|[\\p{L}\\p{N}]_)(?:${keys})(?![\\p{L}\\p{N}-]|_[\\p{L}\\p{N}]|[/@]|[.:][\\p{L}\\p{N}])`;
+    const special = new RegExp(`[\\\\\`<![*_~\\n]|(?<![\\p{L}\\p{N}_])(?:https?://|mailto:)[^\\s<>"'\`[\\]\\\\|]+${some}`, "gu");
+    let links = 0, scrolls = 0;
+
+    const toRecord = (t, label) => button({
+      id: `ref-${links++}`, class: "ref", title: `${fullKey(t.memory, t.id)} · ${t.title}`, on: () => open(t.memory, t.id),
+    }, label);
+
+    const toOutside = (href, inside) => el("a", {
+      id: `out-${links++}`, href, title: href, target: "_blank", rel: "noopener noreferrer", referrerpolicy: "no-referrer",
+    }, inside);
+
+    /** A line of text as elements. A link has no other link inside. */
+    function inline(text, linked = false) {
+      // Open emphasis: every level has its sign and what was written since.
+      const levels = [{ sign: "", n: 0, inside: [] }];
+      const add = (x) => {
+        const to = levels.at(-1).inside;
+        if (typeof x === "string" && typeof to.at(-1) === "string") to[to.length - 1] += x;
+        else if (x !== "") to.push(x);
+      };
+      const close = (to) => {
+        while (levels.length > to) {
+          const { sign, n, inside } = levels.pop();
+          add(sign.repeat(n));
+          inside.forEach(add);
+        }
+      };
+
+      const ticks = new Map();
+      for (const m of text.matchAll(/`+/g)) ticks.set(m[0].length, m.index);
+      /** The end of the code that starts here, or -1. */
+      const codeEnd = (i, n) => {
+        if ((ticks.get(n) ?? -1) <= i) return -1;
+        const run = /`+/g;
+        run.lastIndex = i + n;
+        for (let m = run.exec(text); m; m = run.exec(text)) if (m[0].length === n) return m.index;
+        return -1;
+      };
+      const runAt = (i) => {
+        let end = i + 1;
+        while (text[end] === text[i]) end++;
+        return end - i;
+      };
+
+      let pairs = null;
+      /** The bracket that closes this one. Brackets in code do not count. */
+      const pairOf = (i) => {
+        if (!pairs) {
+          pairs = new Map();
+          const waiting = [];
+          for (let j = 0; j < text.length; j++) {
+            if (text[j] === "\\") j++;
+            else if (text[j] === "[") waiting.push(j);
+            else if (text[j] === "]" && waiting.length) pairs.set(waiting.pop(), j);
+            else if (text[j] === "`") {
+              const n = runAt(j);
+              const end = codeEnd(j, n);
+              j = (end < 0 ? j : end) + n - 1;
+            }
+          }
+        }
+        return pairs.get(i) ?? -1;
+      };
+      const match = (what, i) => { what.lastIndex = i; return what.exec(text); };
+
+      const emphasis = (i, n) => {
+        const sign = text[i];
+        const [before, after] = [text[i - 1] ?? " ", text[i + n] ?? " "];
+        const space = /\s/, mark = /[\p{P}\p{S}]/u;
+        const left = !space.test(after) && (!mark.test(after) || space.test(before) || mark.test(before));
+        const right = !space.test(before) && (!mark.test(before) || space.test(after) || mark.test(after));
+        const word = sign === "_";
+        const opens = left && (!word || !right || mark.test(before));
+        const closes = right && (!word || !left || mark.test(after));
+        let rest = n;
+        while (closes && rest) {
+          const fits = (l) => l.sign === sign && !((opens || l.both) && (l.all + n) % 3 === 0 && (l.all % 3 || n % 3));
+          const at = levels.findLastIndex(fits);
+          if (at < 0) break;
+          close(at + 1);
+          const level = levels.at(-1);
+          const use = Math.min(level.n, rest, 2);
+          const made = el(use === 2 ? "strong" : "em", {}, level.inside);
+          level.n -= use;
+          rest -= use;
+          level.inside = [made];
+          if (!level.n) {
+            levels.pop();
+            add(made);
+          }
+        }
+        if (rest && opens && levels.length <= DEEPEST) levels.push({ sign, n: rest, all: n, both: closes, inside: [] });
+        else if (rest) add(sign.repeat(rest));
+      };
+
+      /** Writes what starts at `i` and says where it ends. */
+      const at = (i, found) => {
+        const c = text[i];
+        if (known.has(found)) {
+          add(linked ? found : toRecord(known.get(found), found));
+          return i + found.length;
+        }
+        if (found.length > 1) {
+          // Signs at the end belong to the sentence, and so does a bracket that nothing opened.
+          const count = (sign) => found.split(sign).length - 1;
+          let spare = count(")") - count("(");
+          let end = found.length;
+          for (; end > 1; end--) {
+            if (found[end - 1] === ")" ? spare-- <= 0 : !".,;:!?*_~".includes(found[end - 1])) break;
+          }
+          const to = found.slice(0, end);
+          const href = !linked && outside(to);
+          add(href ? toOutside(href, to) : to);
+          return i + to.length;
+        }
+        if (c === "\\") {
+          if (text[i + 1] === "\n") add(el("br"));
+          else if (/[!-/:-@[-`{-~]/.test(text[i + 1] ?? "")) add(text[i + 1]);
+          else return add(c), i + 1;
+          return i + 2;
+        }
+        if (c === "\n") {
+          const last = levels.at(-1).inside.at(-1);
+          add(typeof last === "string" && last.endsWith("  ") ? el("br") : "\n");
+          return i + 1;
+        }
+        if (c === "`") {
+          const n = runAt(i);
+          const end = codeEnd(i, n);
+          if (end < 0) return add("`".repeat(n)), i + n;
+          const code = text.slice(i + n, end).replace(/\n/g, " ");
+          add(el("code", {}, /^ .*[^ ].* $/.test(code) ? code.slice(1, -1) : code));
+          return end + n;
+        }
+        if (c === "<") {
+          const address = match(ADDRESS, i);
+          const href = address && !linked && outside(address[1]);
+          const raw = address ?? match(RAW, i) ?? match(TAG, i);
+          add(href ? toOutside(href, address[1]) : raw ? raw[0] : c);
+          return i + (raw ? raw[0].length : 1);
+        }
+        if (c === "[" || (c === "!" && text[i + 1] === "[")) {
+          const image = c === "!";
+          const key = !image && match(KEYED, i);
+          if (key) {
+            const t = known.get(key[1].trim().replace(/#\d+$/, ""));
+            add(t && !linked ? toRecord(t, (key[2] ?? key[1]).trim()) : key[0]);
+            return i + key[0].length;
+          }
+          const start = image ? i + 2 : i + 1;
+          const end = pairOf(start - 1);
+          const target = end >= 0 && match(TARGET, end + 1);
+          if (!target || (linked && !image)) return add(image ? "![" : c), start;
+          const label = text.slice(start, end);
+          const to = target[1] ?? plain(target[2]);
+          const href = !image && outside(to);
+          // An image is never asked for, and an address that is not allowed is no link: both are said.
+          if (image) add(el("span", { class: "image" }, `Image: ${plain(label) || "no description"}`, to && ` (${brief(to)})`));
+          else if (href) add(toOutside(href, inline(label || href, true)));
+          else add(el("span", { class: "unlinked" }, inline(label, true), ` (${brief(to)})`));
+          return target.index + target[0].length;
+        }
+        const n = runAt(i);
+        if (c === "*" || c === "_") emphasis(i, n);
+        else add(c.repeat(n));
+        return i + n;
+      };
+
+      let i = 0;
+      while (i < text.length) {
+        const next = match(special, i);
+        add(text.slice(i, next?.index ?? text.length));
+        i = next ? at(next.index, next[0]) : text.length;
+      }
+      close(1);
+      return levels[0].inside;
+    }
+
+    /** What may be wider than the page scrolls by itself, see `reachable`. */
+    const wide = (tag, label, ...inside) =>
+      el(tag, { id: `wide-${scrolls++}`, class: "wide", role: "group", "aria-label": label }, ...inside);
+
+    /** One block. `top` is the largest heading of the text: it comes right under the section's own. */
+    function draw(b, top) {
+      const within = (inside) => inside.map((x) => draw(x, top));
+      switch (b.is) {
+        case "heading": {
+          const level = Math.max(3, 3 + b.level - top);
+          const text = b.text.replace(/(?:^|(?<![ \t])[ \t]+)#+$/, "");
+          return el(`h${Math.min(level, 6)}`, { "aria-level": level > 6 && level }, inline(text));
+        }
+        case "code": return wide("pre", "Code", el("code", {}, b.text));
+        case "rule": return el("hr");
+        case "html": return el("p", { class: "html" }, b.text);
+        case "quote": return el("blockquote", {}, within(b.inside));
+        case "list": {
+          const items = b.inside.map((inside) =>
+            el("li", {}, inside.flatMap((x) => (x.is === "text" && !b.loose ? inline(x.text) : draw(x, top)))));
+          return b.start == null ? el("ul", {}, items) : el("ol", { start: b.start !== 1 && b.start }, items);
+        }
+        case "table": {
+          const cells = (tag, row) => el("tr", {}, row.map((c, n) =>
+            el(tag, { class: b.sides[n] || false, scope: tag === "th" && "col" }, inline(c))));
+          return wide("div", "Table", el("table", {}, el("thead", {}, cells("th", b.head)),
+            b.rows.length > 0 && el("tbody", {}, b.rows.map((r) => cells("td", r)))));
+        }
+        default: return el("p", {}, inline(b.text));
+      }
+    }
+
+    /** Markdown as a box with a part for every heading. */
+    return (text, look = "text") => {
+      const blocks = blocksOf(text.split(/\r?\n/));
+      const top = Math.min(6, ...blocks.filter((b) => b.is === "heading").map((b) => b.level));
+      const box = el("div", { class: look, lang: "" });
+      let part = el("div", { class: "part" });
+      for (const b of blocks) {
+        const made = draw(b, top);
+        if (b.is === "heading") {
+          if (part.childNodes.length) box.append(part);
+          part = el("div", { class: WHY.test(made.textContent) ? "part reason" : "part", tabindex: -1 });
+          part.dataset.heading = b.text;
+        }
+        part.append(made);
+      }
+      box.append(part);
+      return box;
+    };
+  }
+
+  /** A box that scrolls sideways is a stop of the Tab key, one that shows everything is not. */
+  function reachable(box) {
+    if (box.scrollWidth > box.clientWidth) box.tabIndex = 0;
+    else if (box !== document.activeElement) box.removeAttribute("tabindex");
+  }
+  const resized = new ResizeObserver((all) => all.forEach((e) => reachable(e.target)));
+
+  function watchWide() {
+    resized.disconnect();
+    for (const box of $("detail").querySelectorAll(".wide")) {
+      reachable(box);
+      resized.observe(box);
+    }
+  }
+
   // ---- a record ----
 
   function open(name, id, heading) {
     const o = here.view.open;
     if (o && !narrow.matches && o.memory === name && o.id === id && o.heading === heading) $("record-title")?.focus();
     else go({ open: { memory: name, id, heading } }, { focus: "record-title" });
-  }
-
-  /** Headings that say why, in the languages of the search. */
-  const WHY = /^((why|reasons?|rationale|because)\b|почему|зачем|причин[аы]|обоснование)/i;
-
-  /** The text as it was written, every character of it; only the look of its lines differs. */
-  function prose(text) {
-    const box = el("div", { class: "text", lang: "" });
-    let part = el("div", { class: "part" });
-    let block = null;
-    let fence = "";
-    const add = (look, line) => {
-      if (!block || block.className !== look || look === "li" || look === "h") {
-        block = el("div", { class: look });
-        part.append(block);
-      }
-      block.append(line);
-    };
-    for (const line of text.match(/[^\n]*\n|[^\n]+$/g) ?? []) {
-      const edge = /^\s*(```|~~~)/.exec(line)?.[1];
-      if (fence || edge) {
-        add("code", line);
-        if (!fence) fence = edge;
-        else if (edge === fence) { fence = ""; block = null; }
-        continue;
-      }
-      const [, sign, heading] = /^(#{1,6}\s+)(.*?)\s*$/.exec(line) ?? [];
-      if (sign) {
-        if (part.childNodes.length) box.append(part);
-        part = el("div", { class: WHY.test(heading) ? "part reason" : "part", tabindex: -1 });
-        part.dataset.heading = heading;
-        block = null;
-        add("h", el("span", { class: "sign" }, sign));
-        block.append(line.slice(sign.length));
-      } else if (!line.trim()) {
-        add("gap", line);
-      } else {
-        add(/^\s*([-*+]|\d+[.)])\s/.test(line) ? "li" : "p", line);
-      }
-    }
-    box.append(part);
-    return box;
   }
 
   function linkTo(name, r, n, how) {
@@ -464,6 +879,7 @@
     }
     box.replaceChildren(trailBack(), ...inside);
     box.scrollTop = 0;
+    watchWide();
     if (page) drawHistory(o, turn);
   }
 
@@ -500,7 +916,9 @@
           el("ul", { class: "links" }, link(by ?? { id: r.replaced_by, title: null })))
         : el("p", { class: "note" }, "This record was retired. Nothing replaces it."));
     }
-    const text = prose(r.body);
+    const write = writer(page.targets);
+    const short = r.short && write(r.short, "text short");
+    const text = write(r.body);
     if (o.heading) {
       const found = [...text.querySelectorAll(".part")].find((p) => p.dataset.heading === o.heading);
       if (found) {
@@ -514,7 +932,7 @@
       parts.push(section("s-why", "Because of", el("ul", { class: "links" }, page.why.map((x) => link(x)))));
     }
     parts.push(section("s-text", "Text",
-      r.short && el("div", { class: "text short", lang: "" }, r.short), text));
+      short, text));
     const already = new Set(page.why.map((x) => x.id));
     const named = page.named.filter((x) => !already.has(x.id));
     if (named.length) {

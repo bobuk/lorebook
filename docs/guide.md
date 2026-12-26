@@ -332,6 +332,8 @@ record, its reason, the code it is about, links in both directions, what it repl
 commits. Memories that you include with `[[include]]` are there too; `name:d-0001` is a record of the memory `name`.
 
 - Keys: `/` goes to the search, `↑` and `↓` move in a list, `Enter` opens, `Esc` goes back to where you were.
+- The text of a record is formatted Markdown. A key in it, such as `d-0001`, `name:d-0001` or `[[d-0001]]`, opens that record.
+  A link outside opens in a new tab, and only when you choose it. HTML is shown as it is written, and an image by its name.
 - If the browser does not open, open the printed address yourself. The part after `#` is the key of this session. Do not
   share it: until Ctrl+C, whoever has it can read the memory on this computer.
 - `lb view --json` prints the address as one line of JSON and opens no browser. `lb -C <folder> view` shows the memory of

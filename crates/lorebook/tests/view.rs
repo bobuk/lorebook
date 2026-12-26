@@ -281,6 +281,7 @@ fn only_the_page_itself_can_read() {
             "frame-ancestors 'none'",
             "x-content-type-options: nosniff",
             "referrer-policy: no-referrer",
+            "x-dns-prefetch-control: off",
             "cross-origin-resource-policy: same-origin",
         ] {
             assert!(r.head.contains(h), "{h}: {}", r.head);
@@ -528,7 +529,9 @@ fn it_says_what_the_commands_say() {
         let key = memory.map_or(id.to_string(), |m| format!("{m}:{id}"));
         let mut ask = vec![("id", id)];
         ask.extend(memory.map(|m| ("memory", m)));
-        let page = v.read("record", &ask);
+        let mut page = v.read("record", &ask);
+        // What the keys in its text lead to is for the page of the viewer alone.
+        assert!(page.as_object_mut().unwrap().remove("targets").is_some());
         let cli = p.json(&dir, &["show", &key]);
         for (field, value) in cli.as_object().unwrap() {
             assert_eq!(&page[field], value, "{key} {field}");
