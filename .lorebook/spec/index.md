@@ -3,14 +3,14 @@ key = "spec-index"
 kind = "spec"
 area = "index"
 state = "active"
-version = "v-3c691c01a6615033"
-seq = 41
-base = "v-5d8fe82cef7426d8"
+version = "v-eae3dee2b5207c43"
+seq = 43
+base = "v-3c691c01a6615033"
 author = "worker:work"
 human = false
 adr = false
 title = "index spec"
-at = 2026-12-26T00:49:11Z
+at = 2026-12-26T18:06:00Z
 ```
 
 # Index and search
@@ -24,7 +24,7 @@ at = 2026-12-26T00:49:11Z
 - A Russian question finds English records by bundled word lists: no model, no network. The lists are written without sight of the evaluation questions. (decision 67)
 - Active records come before replaced ones; equal scores go by memory, key and chunk number. (decision 67)
 - Cyrillic words take Russian stems, [search] language is for other scripts; queries may carry other texts; search_records gives one hit per record. (decisions 48, 67)
-- lb search-eval measures search on a frozen corpus; CI refuses less than the floors and a first Russian answer over 300 ms. Goal: Hit@5 of 90%; held out it is 84%. (decision 67)
+- lb search-eval measures search on a frozen corpus; CI refuses less than the floors and a first Russian answer over 300 ms in each of 3 tries. Goal: Hit@5 of 90%; held out it is 84%. (decision 67) (decision new-first-answer-tries)
 - Included memories: searched with this one and ranked as one memory, keys name:KEY; read only. (decisions 42, 67)
 - `Reader` reads this memory and its includes for `lb show`, `lb search` and `lb view`: a record is named by its memory and its key, history comes from the git of its own memory. (decision 76)
 - lb context has a strict budget of the whole text, 4000 tokens by default. A budget under the mandatory part is refused with the smallest one that works, without a partial context. (decision 73)
