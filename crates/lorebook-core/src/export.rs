@@ -250,13 +250,19 @@ impl Store {
 
     /// Brings the store up to the export on disk: files whose size and modification time
     /// are as the store last saw them are not read; when any file's text differs, the whole
-    /// memory is loaded again. Returns whether it was.
+    /// memory is loaded again. Returns whether it was. Files that changed are read only while
+    /// no other process changes the memory ([`Store::lock`]): it may be about to write them.
     pub fn sync(&mut self, cfg: &Config, root: &Path) -> Result<bool> {
+        // A file can go away while they are listed; then they are read again under the lock.
+        if stat_files(root).is_ok_and(|stats| self.file_states().is_ok_and(|known| as_known(&stats, &known))) {
+            return Ok(false);
+        }
+        let _held = self.lock()?;
         self.sync_with(cfg, root, None)
     }
 
-    /// [`Store::sync`]; `within` is the write transaction of the caller, else each write
-    /// takes its own.
+    /// [`Store::sync`] for a caller that holds the memory; `within` is its write transaction,
+    /// else each write takes its own.
     pub(crate) fn sync_with(&self, cfg: &Config, root: &Path, within: Option<&Transaction>) -> Result<bool> {
         let write = |all: &dyn Fn(&Transaction) -> Result<()>| -> Result<()> {
             match within {
@@ -271,11 +277,7 @@ impl Store {
         };
         let stats = stat_files(root)?;
         let known = self.file_states()?;
-        let same_stats = stats.len() == known.len()
-            && stats
-                .iter()
-                .all(|(p, (size, mtime))| known.get(p).is_some_and(|k| k.size == *size && k.mtime == *mtime));
-        if same_stats {
+        if as_known(&stats, &known) {
             return Ok(false);
         }
         let files = read_files(root)?;
@@ -349,6 +351,14 @@ pub(crate) fn stat(path: &Path) -> Result<(i64, i64)> {
         .map(|d| d.as_nanos() as i64)
         .unwrap_or(-1);
     Ok((m.len() as i64, mtime))
+}
+
+/// Whether the files are as the store last saw them, by size and modification time.
+fn as_known(stats: &BTreeMap<String, (i64, i64)>, known: &BTreeMap<String, FileState>) -> bool {
+    stats.len() == known.len()
+        && stats
+            .iter()
+            .all(|(p, (size, mtime))| known.get(p).is_some_and(|k| k.size == *size && k.mtime == *mtime))
 }
 
 /// The size and modification time of every export file.

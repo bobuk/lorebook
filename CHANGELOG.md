@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Several lb at one moment lose no record.** While one command saved a record, another one could load the memory from its
+  files before the new file was there. The record was lost although `lb add` had reported it as saved, and its number was
+  given again. A command that changes a memory now holds it until its files are written, and the others wait up to 10 s.
+  Every lb that uses the memory needs this version: an older one does not know the lock.
+- Two processes that open a new store together, as after a clone, no longer fail with `store migration` or
+  `database is locked`.
+- lorebook-core: `Store::lock` and `Store::begin` with `Held`. A host that writes the store and its export takes the lock
+  itself.
+
 ## 0.2.1
 
 - **`lb view` shows records as formatted Markdown**: headings, bold and italic, lists, quotes, tables, code and links in place

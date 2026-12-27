@@ -943,6 +943,7 @@ fn forget_store(path: &Path, folders: &[PathBuf]) {
         c.pragma_update_and_check(None, "journal_mode", "DELETE", |r| r.get::<_, String>(0))
     });
     if alone.is_ok_and(|mode| mode == "delete") && std::fs::remove_file(path).is_ok() {
+        std::fs::remove_file(path.with_extension("lock")).ok();
         for d in folders.iter().rev() {
             std::fs::remove_dir(d).ok();
         }
@@ -967,6 +968,7 @@ fn written(
     let old = Config::parse(config)?;
     let (new_config, cfg) = config_for(config, steps)?;
     let store = Store::open(&place.store, &old)?;
+    let _held = store.lock()?;
     let tx = store.write()?;
     // Everything was checked on a copy; under the lock it must still be so.
     store.sync_with(&old, &place.export, Some(&tx))?;

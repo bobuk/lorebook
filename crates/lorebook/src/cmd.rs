@@ -86,8 +86,10 @@ pub struct Done {
 
 /// Adds a record and writes its export files.
 pub fn save_new(dir: Option<&Path>, c: &mut Ctx, new: New, cues: Option<&CueSpace>) -> Result<Done> {
+    let held = c.begin()?;
     let w = c.store.add_diagnosed(&c.cfg, new, cues)?;
     let written = export(c, &w.change.touched)?;
+    drop(held);
     let r = &w.change.record;
     let notes = git_cmd::same_topic(dir, &r.kind, r.area.as_deref(), &r.title);
     let mut json = json!({ "key": w.key, "version": w.version, "touched": w.change.touched, "written": written, "same_topic_pending": notes });
@@ -102,8 +104,10 @@ pub fn save_new(dir: Option<&Path>, c: &mut Ctx, new: New, cues: Option<&CueSpac
 
 /// Changes a record on the version that was read and writes its export files.
 pub fn save_edit(c: &mut Ctx, key: &str, base: &str, edit: Edit, cues: Option<&CueSpace>) -> Result<Done> {
+    let held = c.begin()?;
     let w = c.store.edit_diagnosed(&c.cfg, key, base, edit, cues)?;
     let written = export(c, &w.change.touched)?;
+    drop(held);
     let what = if w.saved { "changed" } else { "unchanged" };
     let mut json = json!({ "key": w.key, "version": w.version, "changed": w.saved, "written": written });
     written_json(&mut json, &w);
@@ -208,6 +212,7 @@ pub fn run(cli: Cli) -> Result<()> {
                     format!("{key} belongs to another repository: write it with lb -C <its folder>")
                 ));
             }
+            let _held = c.begin()?;
             let open_ids = |c: &Ctx| -> Result<Vec<String>> {
                 let of = c.store.conflicts_of(&key)?;
                 Ok(of.into_iter().filter(|x| x.is_open()).map(|x| x.id).collect())
@@ -613,6 +618,7 @@ fn finish(c: Ctx, warnings: usize) -> Result<()> {
 fn conflict(o: &Out, dir: Option<&Path>, cmd: ConflictCmd) -> Result<()> {
     let mut c = open(dir)?;
     writable(&c)?;
+    let _held = c.begin()?;
     let done = |c: &mut Ctx, ch: &ConflictChange, changed: &str, verb: &str| -> Result<()> {
         let written = export(c, &ch.touched)?;
         let now = !ch.touched.is_empty();
@@ -690,6 +696,7 @@ fn import(o: &Out, dir: Option<&Path>, src: &Path) -> Result<()> {
             format!("{} is not a cm export (no decisions/ or areas/)", src.display())
         ));
     }
+    let _held = c.begin()?;
     // cm's kinds go into lorebook.toml once the import is done, so the memory can hold them.
     let mut added = Vec::new();
     for (name, def) in lorebook_core::cm_kinds() {
@@ -778,6 +785,7 @@ fn area(o: &Out, dir: Option<&Path>, cmd: Option<AreaCmd>) -> Result<()> {
         }
         Some(AreaCmd::Add { key, a }) => {
             writable(&c)?;
+            let _held = c.begin()?;
             let title = a
                 .title
                 .clone()
@@ -799,6 +807,7 @@ fn area(o: &Out, dir: Option<&Path>, cmd: Option<AreaCmd>) -> Result<()> {
         }
         Some(AreaCmd::Set { key, a }) => {
             writable(&c)?;
+            let _held = c.begin()?;
             let mut area = c.store.area(&key)?;
             apply(&mut area, a);
             c.store.put_area(area)?;

@@ -259,6 +259,7 @@ fn apply(o: &Out, dir: Option<&Path>, file: &Path, select: &[String], dry: bool,
         at: today(),
     };
     let co = Checkout::open(&c.repo, &c.cfg);
+    let _held = c.begin()?;
     let done = c.store.apply_refs(&co, &chosen, &by, dry)?;
     let written = if dry {
         Vec::new()

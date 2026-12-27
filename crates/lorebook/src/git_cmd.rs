@@ -105,12 +105,20 @@ pub fn renumber_cmd(o: &Out, dir: Option<&Path>, dry: bool) -> Result<()> {
     if r.cfg.owner.is_some() && !dry {
         crate::cmd::writable_cfg(&r.cfg)?;
     }
-    let moves = renumber(&r.git, &r.cfg, &r.folder, &r.root, dry)?;
-    if !dry && !moves.is_empty() {
-        // Conflicts that are never exported are only in the store: they follow first.
-        Store::open(&store_path(&r.repo)?, &r.cfg)?.follow_moves(&r.cfg, &moves)?;
-        drop(open(dir)?); // load the moved records
-    }
+    let moves = if dry {
+        renumber(&r.git, &r.cfg, &r.folder, &r.root, true)?
+    } else {
+        let mut store = Store::open(&store_path(&r.repo)?, &r.cfg)?;
+        let held = store.lock()?;
+        let moves = renumber(&r.git, &r.cfg, &r.folder, &r.root, false)?;
+        if !moves.is_empty() {
+            // Conflicts that are never exported are only in the store: they follow first.
+            store.follow_moves(&r.cfg, &moves)?;
+            drop(held);
+            drop(open(dir)?); // load the moved records
+        }
+        moves
+    };
     let verb = if dry { "would move" } else { "moved" };
     let text = if moves.is_empty() {
         "no number of this branch is taken on main".to_string()

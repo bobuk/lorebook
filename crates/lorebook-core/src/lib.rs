@@ -59,6 +59,7 @@ mod import;
 mod landed;
 mod lessons;
 mod lexicon;
+mod lock;
 mod model;
 mod pending;
 mod refs;
@@ -109,6 +110,7 @@ pub use head::{read_area, read_record, write_area, write_record};
 pub use history::{Drift, LinkState, RenameStep, Stale, StaleLink, Step, history, stale};
 pub use import::{Imported, break_cycles, cm_files, complete_replaces, import_cm};
 pub use lessons::{Cue, LESSON, Lesson, NewLesson, Work, score};
+pub use lock::Held;
 pub use model::{Area, LinkExpr, Record, State};
 pub use pending::{DraftRef, Landing, Proposal, Subject};
 pub use refs::{

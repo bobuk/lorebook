@@ -4,7 +4,7 @@
 use std::path::{Component, Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
-use lorebook_core::{Config, Git, GitSetup, Reader, Store, Volume};
+use lorebook_core::{Config, Git, GitSetup, Held, Reader, Store, Volume};
 use sha2::{Digest, Sha256};
 
 pub const CONFIG: &str = "lorebook.toml";
@@ -17,6 +17,14 @@ pub struct Ctx {
     /// The export root.
     pub root: PathBuf,
     pub store: Store,
+}
+
+impl Ctx {
+    /// Starts a change of the memory ([`Store::begin`]). Keep what it returns until the export
+    /// files are written, and wait for nothing meanwhile: every other lb waits.
+    pub fn begin(&mut self) -> Result<Held> {
+        Ok(self.store.begin(&self.cfg, &self.root)?)
+    }
 }
 
 /// The folder to start from: -C or the current one.

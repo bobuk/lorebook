@@ -2,7 +2,7 @@
 //! versions; the current one is cut into chunks. Links are kept for the current version.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params};
 use serde::Serialize;
@@ -28,6 +28,8 @@ pub struct FileState {
 pub struct Store {
     pub(crate) conn: Connection,
     pub(crate) ix: Ix,
+    /// The file of [`Store::lock`]; a store in memory or one that is only read has none.
+    pub(crate) lock: Option<PathBuf>,
 }
 
 /// How versions are indexed: the chunk size and the language of non-ASCII words.
@@ -162,9 +164,17 @@ impl Store {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
+        let lock = path.with_extension("lock");
         let conn = Connection::open(path)?;
+        // Only one process makes a new store or brings an older one up to date.
+        let _held = match crate::schema::migrations().pending_migrations(&conn)? {
+            0 => None,
+            _ => Some(crate::lock::hold(Some(&lock))?),
+        };
         conn.pragma_update(None, "journal_mode", "WAL")?;
-        Self::init(conn, cfg)
+        let mut s = Self::init(conn, cfg)?;
+        s.lock = Some(lock);
+        Ok(s)
     }
 
     /// The records of a store file, read without changing the file or anything next to it: no
@@ -188,6 +198,7 @@ impl Store {
         let conn = Connection::open_with_flags(uri, flags)?;
         conn.busy_timeout(std::time::Duration::from_secs(10))?;
         Ok(Store {
+            lock: None,
             conn,
             ix: Ix {
                 limit: cfg.tokens.chunk,
@@ -214,6 +225,7 @@ impl Store {
         conn.pragma_update(None, "foreign_keys", true)?;
         crate::schema::migrations().to_latest(&mut conn)?;
         let mut s = Store {
+            lock: None,
             conn,
             ix: Ix {
                 limit: cfg.tokens.chunk,
