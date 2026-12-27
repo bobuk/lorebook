@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Several memories in one worktree no longer share a store.** Each `lorebook.toml` in a subfolder has its own store in the
+  git dir. Before, `lb show d-0001` at the root could give the record of an included memory with the same key. The store of
+  the memory at the root stays where it was, and the export does not change.
+
 ## 0.2.1
 
 - **`lb view` shows records as formatted Markdown**: headings, bold and italic, lists, quotes, tables, code and links in place

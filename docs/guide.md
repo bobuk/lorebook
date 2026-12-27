@@ -196,8 +196,12 @@ memory ok
 
 | | Where | In git |
 | --- | --- | --- |
-| The **store** | `.git/lorebook/store.db`, one for each worktree | never: `lb` makes it again from the export |
+| The **store** | `.git/lorebook/store.db` for the memory at the root of a worktree | never: `lb` makes it again from the export |
 | The **export** | `.lorebook/`, one text file for each record | committed with the code |
+
+Each `lorebook.toml` in a subfolder has its own store at `.git/lorebook/<hash>/store.db`. The hash is of the folder's
+path relative to the worktree root. For example, `lb -C books/train` and an `[[include]]` with `path = "books/train"`
+at the root use the same store. Moving the folder changes the store path; records with `export = false` stay in the old store.
 
 Every `lb` command first loads into the store what git changed in the export, so you never have to think of the store.
 Read and write the memory with `lb`, not by hand in `.lorebook/`.

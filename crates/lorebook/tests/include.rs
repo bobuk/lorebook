@@ -151,6 +151,32 @@ fn a_cm_export_is_imported() {
 }
 
 #[test]
+fn memories_in_one_worktree_can_share_a_record_key() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path();
+    project(root);
+    ok(root, &["add", "--title", "Root", "--text", "Root policy."]);
+    let cfg = root.join("lorebook.toml");
+    let mut text = std::fs::read_to_string(&cfg).unwrap();
+    for name in ["train", "ferry"] {
+        let path = format!("{name}/rules");
+        let book = root.join(&path);
+        std::fs::create_dir_all(&book).unwrap();
+        ok(&book, &["init"]);
+        ok(&book, &["add", "--title", name, "--text", &format!("{name} policy.")]);
+        text += &format!("\n[[include]]\nname = \"{name}\"\npath = \"{path}\"\n");
+    }
+    std::fs::write(cfg, text).unwrap();
+
+    for (key, title) in [("d-0001", "Root"), ("train:d-0001", "train"), ("ferry:d-0001", "ferry")] {
+        assert_eq!(json(root, &["show", key])["record"]["title"], title);
+    }
+    let results = json(root, &["search", "ferry"]);
+    assert_eq!(results["hits"][0]["key"], "ferry:d-0001");
+    assert!(root.join(".git/lorebook/store.db").is_file());
+}
+
+#[test]
 fn an_included_memory_is_searched_and_shown() {
     let d = tempfile::tempdir().unwrap();
     let main = d.path().join("main");

@@ -80,14 +80,21 @@ fn git_program() -> PathBuf {
     "git".into()
 }
 
-/// The store of a memory. In a git checkout it lives in the git dir of the worktree (until
-/// branches are carriers, stage 3 of the roadmap); outside git in the user's data folder.
+/// Each memory has its own store in the git dir of the worktree, or outside git in the user's data folder.
 pub fn store_path(repo: &Path) -> Result<PathBuf> {
     let git = Git {
         dir: repo.to_path_buf(),
     };
     if let Some(dir) = git.git_dir() {
-        return Ok(dir.join("lorebook").join("store.db"));
+        let mut path = dir.join("lorebook");
+        // Keep the root store in place. Direct access and includes must agree even through ../ or a symlink.
+        let folder = repo.canonicalize()?;
+        let relative = folder.strip_prefix(git.toplevel()?.canonicalize()?)?;
+        if !relative.as_os_str().is_empty() {
+            let id = hex::encode(&Sha256::digest(relative.as_os_str().as_encoded_bytes())[..8]);
+            path.push(id);
+        }
+        return Ok(path.join("store.db"));
     }
     let data = dirs::data_dir().context("no data folder for the store")?;
     let id = hex::encode(&Sha256::digest(repo.to_string_lossy().as_bytes())[..8]);
